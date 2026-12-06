@@ -1,4 +1,4 @@
 {"rule":{"id":"cfb-strong-totals","label":"College football totals, strong expert lean","league":"ncaaf","market":"total","stake":1,"minPicks":5,"minShare":0.75},"bets":[
-{"id":"cfb-strong-totals:an309985","gameId":"an309985","date":"2026-12-05","start":"2026-12-05T21:00:00.000Z","away":"TEX","home":"UGA","side":"under","line":43.5,"odds":-110,"stake":1,"experts":{"on":6,"of":6},"loggedAt":"2026-12-05T10:00:09.633Z"},
-{"id":"cfb-strong-totals:an310024","gameId":"an310024","date":"2026-12-05","start":"2026-12-06T01:00:00.000Z","away":"UNT","home":"UTSA","side":"over","line":57.5,"odds":-110,"stake":1,"experts":{"on":5,"of":5},"loggedAt":"2026-12-05T10:00:09.633Z"}
+{"id":"cfb-strong-totals:an309985","gameId":"an309985","date":"2026-12-05","start":"2026-12-05T21:00:00.000Z","away":"TEX","home":"UGA","side":"under","line":43.5,"odds":-110,"stake":1,"experts":{"on":6,"of":6},"loggedAt":"2026-12-05T10:00:09.633Z","result":"lost","final":{"away":17,"home":34},"close":43.5,"profit":-1},
+{"id":"cfb-strong-totals:an310024","gameId":"an310024","date":"2026-12-05","start":"2026-12-06T01:00:00.000Z","away":"UNT","home":"UTSA","side":"over","line":57.5,"odds":-110,"stake":1,"experts":{"on":5,"of":5},"loggedAt":"2026-12-05T10:00:09.633Z","result":"won","final":{"away":38,"home":39},"close":57.5,"profit":0.91}
 ]}
