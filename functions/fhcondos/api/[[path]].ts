@@ -177,7 +177,8 @@ async function putHub(request: Request, bucket: R2Bucket): Promise<Response> {
   const ifMatch = request.headers.get("If-Match");
   if (!ifMatch) return json({ error: "if-match-required" }, 428);
   let written: R2Object | null;
-  if (ifMatch === '"new"') {
+  // Cloudflare may turn a strong ETag into a weak one (W/"...") on the way through, so compare without the prefix.
+  if (ifMatch.replace(/^W\//, "") === '"new"') {
     if (await bucket.head(KEY)) return conflict();
     written = await bucket.put(KEY, JSON.stringify(hub), { httpMetadata: { contentType: "application/json" } });
   } else {

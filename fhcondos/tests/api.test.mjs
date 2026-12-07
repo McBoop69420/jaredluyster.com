@@ -248,3 +248,9 @@ test("files: oversize uploads are refused by declared length", async () => {
   const res = await call(e, "file/big", { method: "PUT", headers: { "Content-Length": String(51 * 1024 * 1024) }, body: "x" });
   assert.equal(res.status, 413);
 });
+
+test("a weakened first-save ETag (W/\"new\") still counts as the first save", async () => {
+  const e = env();
+  const res = await call(e, "hub", { method: "PUT", headers: { "If-Match": 'W/"new"' }, body: JSON.stringify(emptyHub()) });
+  assert.equal(res.status, 200);
+});
