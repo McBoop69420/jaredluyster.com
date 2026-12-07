@@ -57,11 +57,12 @@
     docs: {
       title: "Documents",
       single: "document",
-      empty: "No documents yet. Link bylaws, rules, minutes, the budget and the insurance certificate.",
+      empty: "No documents yet. Upload bylaws, rules, minutes, the budget and the insurance certificate.",
       fields: [
         { key: "title", label: "Title", type: "text", required: true },
-        { key: "url", label: "Link (https://...)", type: "url", required: true },
-        { key: "category", label: "Category (Rules, Minutes, Financial...)", type: "text" }
+        { key: "category", label: "Category (Rules, Minutes, Financial...)", type: "text" },
+        { key: "file", label: "File (PDF, Word, Excel, images; up to 50 MB)", type: "file" },
+        { key: "url", label: "Or a link to the document instead (https://...)", type: "url" }
       ]
     },
     contacts: {
@@ -148,6 +149,27 @@
     });
   }
 
+  var MAX_FILE = 50 * 1024 * 1024;
+
+  function fmtSize(n) {
+    if (n >= 1048576) return (n / 1048576).toFixed(1) + " MB";
+    if (n >= 1024) return Math.round(n / 1024) + " KB";
+    return n + " bytes";
+  }
+
+  function uploadFile(id, file) {
+    return fetch(API + "file/" + encodeURIComponent(id), {
+      method: "PUT",
+      headers: { "Content-Type": file.type || "application/octet-stream", "X-File-Name": encodeURIComponent(file.name) },
+      body: file
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) { var e = new Error(data.error || "http-" + res.status); e.status = res.status; throw e; }
+        return data.file;
+      });
+    });
+  }
+
   function newId() {
     return "x" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   }
@@ -176,12 +198,19 @@
       else if (f.type === "select") {
         input = el("select", { id: id, name: f.key }, f.options.map(function (o) { return el("option", { value: o[0], text: o[1] }); }));
       } else if (f.type === "check") input = el("input", { id: id, name: f.key, type: "checkbox" });
+      else if (f.type === "file") input = el("input", { id: id, name: f.key, type: "file" });
       else input = el("input", { id: id, name: f.key, type: f.type === "date" ? "date" : f.type === "url" ? "url" : "text" });
       if (f.required) input.required = true;
       if (f.type === "check") input.checked = value === true;
-      else input.value = value || "";
+      else if (f.type !== "file") input.value = value || "";
       if (f.type === "check") box.appendChild(el("label", null, [input, f.label]));
-      else { box.appendChild(el("label", { for: id, text: f.label })); box.appendChild(input); }
+      else {
+        box.appendChild(el("label", { for: id, text: f.label }));
+        box.appendChild(input);
+        if (f.type === "file" && item && item.file) {
+          box.appendChild(el("p", { class: "meta", text: "Current file: " + item.file.name + " (" + fmtSize(item.file.size) + "). Choose another to replace it." }));
+        }
+      }
     });
     dialog.showModal();
   }
@@ -189,6 +218,7 @@
   function collect(cfg, base) {
     var out = Object.assign({}, base);
     cfg.fields.forEach(function (f) {
+      if (f.type === "file") return; // handled by the submit step: the bytes go up before the record is saved
       var input = document.getElementById("f-" + f.key);
       out[f.key] = f.type === "check" ? input.checked : input.value.trim();
     });
@@ -201,14 +231,29 @@
     var section = editing.section;
     var cfg = SECTIONS[section];
     var item = collect(cfg, editing.item || { id: newId() });
-    var hub = JSON.parse(JSON.stringify(state.hub));
-    var arr = hub[section];
-    var at = arr.findIndex(function (x) { return x.id === item.id; });
-    if (at >= 0) arr[at] = item; else arr.push(item);
-    save(hub).then(function () { dialog.close(); }).catch(function (e) {
-      document.getElementById("editErr").textContent = failMessage(e);
+    var picker = document.getElementById("f-file");
+    var chosen = picker && picker.files && picker.files[0] ? picker.files[0] : null;
+    var err = document.getElementById("editErr");
+    if (section === "docs") {
+      if (!chosen && !item.file && !item.url) { err.textContent = "Choose a file or paste a link."; return; }
+      if (chosen && chosen.size > MAX_FILE) { err.textContent = "That file is " + fmtSize(chosen.size) + ". The limit is 50 MB."; return; }
+      if (chosen) { item.url = ""; }
+    }
+    var submit = form.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    err.textContent = chosen ? "Uploading..." : "";
+
+    var upload = chosen ? uploadFile(item.id, chosen).then(function (file) { item.file = file; }) : Promise.resolve();
+    upload.then(function () {
+      var hub = JSON.parse(JSON.stringify(state.hub));
+      var arr = hub[section];
+      var at = arr.findIndex(function (x) { return x.id === item.id; });
+      if (at >= 0) arr[at] = item; else arr.push(item);
+      return save(hub);
+    }).then(function () { dialog.close(); }).catch(function (e) {
+      err.textContent = e.status === 413 ? "That file is too big (50 MB limit)." : failMessage(e);
       if (e.status === 412) load().then(function () { dialog.close(); });
-    });
+    }).then(function () { submit.disabled = false; });
   });
   document.getElementById("editCancel").addEventListener("click", function () { dialog.close(); });
 
@@ -217,7 +262,11 @@
     if (!window.confirm('Delete "' + label + '"? This can\'t be undone.')) return;
     var hub = JSON.parse(JSON.stringify(state.hub));
     hub[section] = hub[section].filter(function (x) { return x.id !== item.id; });
-    save(hub).catch(function (e) { window.alert(failMessage(e)); if (e.status === 412) load(); });
+    save(hub).then(function () {
+      if (section === "docs" && item.file) {
+        return api("file/" + encodeURIComponent(item.id), { method: "DELETE" }).catch(function () { /* the record is gone; a stray file is harmless */ });
+      }
+    }).catch(function (e) { window.alert(failMessage(e)); if (e.status === 412) load(); });
   }
 
   function markDone(item) {
@@ -346,9 +395,13 @@
     if (!state.hub.docs.length) s.appendChild(el("p", { class: "empty", text: SECTIONS.docs.empty }));
     var grid = el("div", { class: "grid" });
     state.hub.docs.slice().sort(function (a, b) { return (a.category + a.title).localeCompare(b.category + b.title); }).forEach(function (d) {
+      var link = d.file
+        ? el("a", { href: API + "file/" + encodeURIComponent(d.id), target: "_blank", rel: "noopener", text: d.title })
+        : el("a", { href: d.url, target: "_blank", rel: "noopener noreferrer", text: d.title });
       grid.appendChild(el("div", { class: "card" }, [
         d.category ? el("p", { class: "meta", text: d.category }) : null,
-        el("h3", null, [el("a", { href: d.url, target: "_blank", rel: "noopener noreferrer", text: d.title })]),
+        el("h3", null, [link]),
+        el("p", { class: "meta", text: d.file ? d.file.name + " (" + fmtSize(d.file.size) + ")" : "Link" }),
         editActions("docs", d)
       ]));
     });
@@ -387,7 +440,7 @@
         btn("Edit page title and intro", "", editSettings)
       ]));
     }
-    [renderAttention, renderNotices, renderUpkeep, renderProjects, renderDocs, renderContacts].forEach(function (fn) {
+    [renderDocs, renderAttention, renderNotices, renderUpkeep, renderProjects, renderContacts].forEach(function (fn) {
       main.appendChild(fn());
     });
   }

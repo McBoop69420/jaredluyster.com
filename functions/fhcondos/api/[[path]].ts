@@ -16,9 +16,12 @@
 //   GET  hub            the hub, its ETag, and whether this login may edit
 //   PUT  hub            replace it (If-Match: the ETag it loaded, or "new" for the first save)
 //   POST complete/<id>  mark an upkeep item done today; a repeating one moves to its next date
+//   GET    file/<id>    a stored document (any signed-in owner); PDFs and images show in the page, the rest download
+//   PUT    file/<id>    store or replace a document (editors; raw body, X-File-Name header, 50 MB)
+//   DELETE file/<id>    remove it (editors)
 
 import { parseAllowlist, verifyAccessJwt, type AccessEnv } from "../../redzone/_lib/access.ts";
-import { completeUpkeep, emptyHub, isId, normalizeHub, todayIn, type Hub } from "../_lib/hub.ts";
+import { completeUpkeep, emptyHub, INLINE_TYPES, isId, normalizeHub, safeFileName, todayIn, type Hub } from "../_lib/hub.ts";
 
 interface Env {
   FHCONDOS?: R2Bucket;
@@ -37,6 +40,7 @@ const DEV_HOSTS = new Set(["localhost", "127.0.0.1", "fhcondos.localhost"]);
 const TIME_ZONE = "America/New_York";
 const KEY = "hub.json";
 const MAX_BYTES = 1024 * 1024;
+const MAX_FILE_BYTES = 50 * 1024 * 1024; // per document
 
 export const onRequest = async (context: Context): Promise<Response> => {
   const { request, env } = context;
@@ -75,8 +79,63 @@ export const onRequest = async (context: Context): Promise<Response> => {
     if (!canEdit) return json({ error: "forbidden" }, 403);
     return complete(env.FHCONDOS, seg[1]);
   }
+  if (seg.length === 2 && seg[0] === "file" && isId(seg[1])) {
+    const key = `files/${seg[1]}`;
+    if (method === "GET" || method === "HEAD") return getFile(env.FHCONDOS, key, method);
+    if (method === "PUT" || method === "DELETE") {
+      if (!canEdit) return json({ error: "forbidden" }, 403);
+      if (method === "DELETE") {
+        await env.FHCONDOS.delete(key);
+        return json({ ok: true });
+      }
+      return putFile(request, env.FHCONDOS, key);
+    }
+    return json({ error: "method-not-allowed" }, 405, { Allow: "GET, HEAD, PUT, DELETE" });
+  }
   return json({ error: "not-found" }, 404);
 };
+
+// A document the owners keep here: the bytes go in the private bucket under files/<doc id>, and
+// are only ever served through this Function (so only a signed-in owner can fetch them).
+async function putFile(request: Request, bucket: R2Bucket, key: string): Promise<Response> {
+  const declared = Number(request.headers.get("Content-Length") ?? "0");
+  if (declared > MAX_FILE_BYTES) return json({ error: "too-large" }, 413);
+  const body = await request.arrayBuffer();
+  if (body.byteLength === 0) return json({ error: "empty" }, 400);
+  if (body.byteLength > MAX_FILE_BYTES) return json({ error: "too-large" }, 413);
+  const type = (request.headers.get("Content-Type") ?? "").split(";")[0].trim().toLowerCase() || "application/octet-stream";
+  let name = "document";
+  try {
+    name = safeFileName(decodeURIComponent(request.headers.get("X-File-Name") ?? ""));
+  } catch {
+    // a malformed escape: keep the default name
+  }
+  await bucket.put(key, body, { httpMetadata: { contentType: type }, customMetadata: { name } });
+  return json({ ok: true, file: { name, size: body.byteLength, type } });
+}
+
+async function getFile(bucket: R2Bucket, key: string, method: string): Promise<Response> {
+  const obj = await bucket.get(key);
+  if (!obj) return json({ error: "not-found" }, 404);
+  const type = obj.httpMetadata?.contentType ?? "";
+  const inline = INLINE_TYPES.has(type);
+  const name = safeFileName(obj.customMetadata?.name ?? "document");
+  return new Response(method === "HEAD" ? null : obj.body, {
+    headers: {
+      "Content-Type": inline ? type : "application/octet-stream",
+      // Download unless it is a type that is safe to show in the page; the name is sanitized and
+      // sent in both the plain and the UTF-8 form.
+      "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${name.replace(/[^\x20-\x7e]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+      "X-Content-Type-Options": "nosniff",
+      // Downloads get a sandbox as belt and braces. It is left off the types shown in the page:
+      // Chrome-based browsers refuse to display a PDF from a sandboxed response, and a PDF or
+      // image can't run script on this origin anyway (and nosniff stops type guessing).
+      ...(inline ? {} : { "Content-Security-Policy": "sandbox; default-src 'none'" }),
+      "Cache-Control": "private, no-store",
+      ETag: obj.httpEtag,
+    },
+  });
+}
 
 type Reader = { ok: true; email: string } | { ok: false; status: 401 | 503; error: string };
 

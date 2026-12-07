@@ -44,7 +44,10 @@ export type Project = {
   due: string;
   notes: string;
 };
-export type DocLink = { id: string; title: string; url: string; category: string };
+// A document is either an uploaded file (kept in the private bucket under files/<id>) or a link
+// to somewhere else. `file` is the page's record of the upload; the bytes are served by the API.
+export type DocFile = { name: string; size: number; type: string };
+export type DocLink = { id: string; title: string; url: string; category: string; file: DocFile | null };
 export type Contact = { id: string; name: string; role: string; phone: string; email: string; notes: string };
 export type Settings = { name: string; intro: string };
 export type Hub = {
@@ -90,6 +93,30 @@ export function safeUrl(v: unknown): string {
   if (/^https?:\/\//i.test(s)) return s;
   if (s.startsWith("/") && !s.startsWith("//")) return s;
   return "";
+}
+
+export function normalizeFile(v: unknown): DocFile | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const f = v as Record<string, unknown>;
+  const name = str(f.name, 200);
+  const size = typeof f.size === "number" && Number.isFinite(f.size) && f.size >= 0 ? Math.floor(f.size) : 0;
+  if (!name) return null;
+  return { name, size, type: str(f.type, 100) };
+}
+
+// Types a browser may show inside the page (everything else downloads). Never HTML or SVG:
+// an uploaded page opened inline would run on the hub's own origin.
+export const INLINE_TYPES = new Set(["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"]);
+
+// The name a download is saved under: no path pieces, quotes or control characters.
+export function safeFileName(name: string): string {
+  const cleaned = name
+    .replace(/[\\/]/g, "_")
+    .replace(/[\u0000-\u001f\u007f"]/g, "")
+    .replace(/^\.+/, "")
+    .trim()
+    .slice(0, 200);
+  return cleaned || "document";
 }
 
 function list<T extends { id: string }>(v: unknown, each: (item: Record<string, unknown>) => T | null): T[] {
@@ -165,8 +192,9 @@ export function normalizeHub(input: unknown): Hub | null {
     docs: list(o.docs, (d) => {
       const title = str(d.title, MAX.title);
       const url = safeUrl(d.url);
-      if (!title || !url) return null;
-      return { id: String(d.id ?? ""), title, url, category: str(d.category, MAX.short) };
+      const file = normalizeFile(d.file);
+      if (!title || (!url && !file)) return null;
+      return { id: String(d.id ?? ""), title, url: file ? "" : url, category: str(d.category, MAX.short), file };
     }),
     contacts: list(o.contacts, (c) => {
       const name = str(c.name, MAX.title);

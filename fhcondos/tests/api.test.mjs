@@ -7,7 +7,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { onRequest } from "../../functions/fhcondos/api/[[path]].ts";
-import { addMonths, completeUpkeep, emptyHub, nextDue, normalizeHub, safeUrl } from "../../functions/fhcondos/_lib/hub.ts";
+import { addMonths, completeUpkeep, emptyHub, nextDue, normalizeHub, safeFileName, safeUrl } from "../../functions/fhcondos/_lib/hub.ts";
 
 function fakeR2() {
   const store = new Map();
@@ -18,16 +18,19 @@ function fakeR2() {
     async get(key) {
       const v = store.get(key);
       if (!v) return null;
-      return { ...meta(key, v), text: async () => v.text };
+      return { ...meta(key, v), body: v.text, httpMetadata: v.httpMetadata, customMetadata: v.customMetadata, text: async () => (typeof v.text === "string" ? v.text : new TextDecoder().decode(v.text)) };
     },
     async head(key) {
       const v = store.get(key);
       return v ? meta(key, v) : null;
     },
+    async delete(key) {
+      store.delete(key);
+    },
     async put(key, value, opts = {}) {
       const cur = store.get(key);
       if (opts.onlyIf?.etagMatches && (!cur || cur.etag !== opts.onlyIf.etagMatches)) return null;
-      const v = { text: value, etag: `e${++n}` };
+      const v = { text: value, etag: `e${++n}`, httpMetadata: opts.httpMetadata, customMetadata: opts.customMetadata };
       store.set(key, v);
       return meta(key, v);
     },
@@ -170,4 +173,78 @@ test("complete/<id> advances a repeating item and 404s an unknown one", async ()
   assert.ok(hub.upkeep[0].lastDone);
   assert.equal((await call(e, "complete/nope", { method: "POST" })).status, 404);
   assert.equal((await call(e, "complete/dues", { method: "GET" })).status, 405);
+});
+
+test("documents: a doc needs a file or a link; file records are cleaned", () => {
+  const hub = normalizeHub({
+    docs: [
+      { id: "a", title: "Bylaws", file: { name: "bylaws.pdf", size: 1234.7, type: "application/pdf" } },
+      { id: "b", title: "Neither" },
+      { id: "c", title: "Both", url: "https://example.com/x", file: { name: "x.pdf", size: 5 } },
+      { id: "d", title: "Bad file", file: { size: 5 } },
+    ],
+  });
+  assert.deepEqual(hub.docs.map((d) => d.id), ["a", "c"]);
+  assert.equal(hub.docs[0].file.size, 1234);
+  assert.equal(hub.docs[1].url, ""); // an uploaded file wins over a link
+});
+
+test("safeFileName strips paths, quotes and control characters", () => {
+  assert.equal(safeFileName(String.raw`..\..\evil"name.pdf`), "_.._evilname.pdf");
+  assert.equal(safeFileName("../../etc/passwd"), "_.._etc_passwd");
+  assert.equal(safeFileName(""), "document");
+  assert.equal(safeFileName("Minutes 2026.pdf"), "Minutes 2026.pdf");
+});
+
+test("files: editors upload, readers download, everything is gated and safe", async () => {
+  const bucket = fakeR2();
+  const editor = env({}, bucket);
+  const reader = env({ FHCONDOS_DEV_EMAIL: "owner@example.com" }, bucket);
+  const bytes = new TextEncoder().encode("%PDF-1.4 hello");
+
+  const up = await call(editor, "file/bylaws", {
+    method: "PUT",
+    headers: { "Content-Type": "application/pdf", "X-File-Name": encodeURIComponent("By laws é.pdf") },
+    body: bytes,
+  });
+  assert.equal(up.status, 200);
+  const meta = (await up.json()).file;
+  assert.equal(meta.size, bytes.byteLength);
+  assert.equal(meta.type, "application/pdf");
+
+  // a reader can fetch it, inline because it is a PDF, locked down
+  const got = await call(reader, "file/bylaws");
+  assert.equal(got.status, 200);
+  assert.equal(got.headers.get("Content-Type"), "application/pdf");
+  assert.match(got.headers.get("Content-Disposition"), /^inline;/);
+  assert.equal(got.headers.get("X-Content-Type-Options"), "nosniff");
+  assert.equal(got.headers.get("Content-Security-Policy"), null); // a sandbox would stop the PDF viewer
+  assert.equal(got.headers.get("Cache-Control"), "private, no-store");
+
+  // a reader cannot upload or delete
+  assert.equal((await call(reader, "file/bylaws", { method: "PUT", body: bytes })).status, 403);
+  assert.equal((await call(reader, "file/bylaws", { method: "DELETE" })).status, 403);
+
+  // HTML never renders inline: it downloads as opaque bytes
+  await call(editor, "file/page", { method: "PUT", headers: { "Content-Type": "text/html", "X-File-Name": "x.html" }, body: "<script>alert(1)</script>" });
+  const html = await call(reader, "file/page");
+  assert.equal(html.headers.get("Content-Type"), "application/octet-stream");
+  assert.match(html.headers.get("Content-Disposition"), /^attachment;/);
+  assert.match(html.headers.get("Content-Security-Policy"), /sandbox/);
+
+  // empty, missing, bad ids and wrong host
+  assert.equal((await call(editor, "file/empty", { method: "PUT", body: "" })).status, 400);
+  assert.equal((await call(reader, "file/nothere")).status, 404);
+  assert.equal((await call(reader, "file/BAD_ID")).status, 404);
+  assert.equal((await call(reader, "file/bylaws", { host: PROD })).status, 401);
+
+  // delete removes it
+  assert.equal((await call(editor, "file/bylaws", { method: "DELETE" })).status, 200);
+  assert.equal((await call(reader, "file/bylaws")).status, 404);
+});
+
+test("files: oversize uploads are refused by declared length", async () => {
+  const e = env();
+  const res = await call(e, "file/big", { method: "PUT", headers: { "Content-Length": String(51 * 1024 * 1024) }, body: "x" });
+  assert.equal(res.status, 413);
 });
