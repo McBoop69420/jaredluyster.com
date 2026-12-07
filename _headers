@@ -26,3 +26,9 @@
 # speaking last week's protocol, so keep these short-lived rather than cache-busted.
 /roto/*
   Cache-Control: public, max-age=60, must-revalidate
+
+# The condo owners' hub is private (Access-gated on its own host) and should never be indexed;
+# its static shell is also reachable at /fhcondos/ on the apex, which this covers too.
+/fhcondos/*
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: private, no-store

@@ -51,3 +51,15 @@ bucket_name = "jaredluyster-comic"
 # [[r2_buckets]]
 # binding = "REDZONE_BETS"
 # bucket_name = "jaredluyster-redzone-bets"
+
+# fhcondos.jaredluyster.com's PRIVATE hub document (functions/fhcondos/api/[[path]].ts): notices,
+# upkeep calendar, projects, documents and contacts for the condo owners. Not in the repo (public).
+# Until the block below is uncommented the endpoint answers 503 "not-configured" (fails closed).
+#
+# ORDER MATTERS: create the bucket BEFORE uncommenting and pushing. Pages fails the deploy of the
+# WHOLE site if a bound R2 bucket doesn't exist. See DEPLOY.md, "Condo Owners Hub".
+#   1. wrangler r2 bucket create jaredluyster-fhcondos
+#   2. uncomment, then push:
+# [[r2_buckets]]
+# binding = "FHCONDOS"
+# bucket_name = "jaredluyster-fhcondos"
