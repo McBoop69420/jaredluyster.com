@@ -60,6 +60,6 @@ bucket_name = "jaredluyster-comic"
 # WHOLE site if a bound R2 bucket doesn't exist. See DEPLOY.md, "Condo Owners Hub".
 #   1. wrangler r2 bucket create jaredluyster-fhcondos
 #   2. uncomment, then push:
-# [[r2_buckets]]
-# binding = "FHCONDOS"
-# bucket_name = "jaredluyster-fhcondos"
+[[r2_buckets]]
+binding = "FHCONDOS"
+bucket_name = "jaredluyster-fhcondos"
