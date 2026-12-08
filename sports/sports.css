@@ -619,10 +619,21 @@ a.game.sb:hover{background:var(--sb-black);color:#fff;transform:none}
 .sb-side .sb-well svg{display:block;width:100%;height:auto}
 .sb-side .sb-rec{text-align:center;margin-top:5px}
 /* The big board's field sits in the black under the scores */
-.sb-fieldslot{flex:1;display:flex;flex-direction:column;justify-content:center;padding:4px 22px 18px}
-.sb-fieldslot .field{border-color:var(--paper);height:24px}
-.sb-fieldslot .field-ez{background:var(--sb-maroon);color:#fff}
-.sb-fieldslot .field-tick{color:#b9b2a6;font-size:9px}
+.sb-fieldslot{flex:1;display:flex;flex-direction:column;justify-content:center;padding:8px 22px 22px;
+  --fh:clamp(52px,7vw,96px)}
+.sb-fieldslot .field-wrap{margin:0}
+.sb-fieldslot .field{height:var(--fh);border:3px solid var(--paper);
+  background:repeating-linear-gradient(90deg,transparent 0,transparent calc(8.333% - 2px),rgba(28,32,36,.35) calc(8.333% - 2px),rgba(28,32,36,.35) 8.333%),var(--paper)}
+.sb-fieldslot .field-ez{background:var(--sb-maroon);color:#fff;font-size:clamp(11px,1.5vw,18px);letter-spacing:.06em}
+.sb-fieldslot .field-fd{width:5px;margin-left:-2.5px;top:-6px;bottom:-6px;background:var(--sb-gold);box-shadow:0 0 0 1.5px var(--ink)}
+.sb-fieldslot .field-ball--logo{width:calc(var(--fh) * .55);height:calc(var(--fh) * .55);margin:calc(var(--fh) * -.275) 0 0 calc(var(--fh) * -.275)}
+.sb-fieldslot .field-ball--logo img{width:100%;height:100%;filter:drop-shadow(1px 1px 0 rgba(0,0,0,.35))}
+.sb-fieldslot .field-ball::after{margin-top:-8px;border-width:8px}
+.sb-fieldslot .field-ball--r::after{border-left-width:10px}
+.sb-fieldslot .field-ball--l::after{border-right-width:10px}
+.sb-fieldslot .field-ticks{height:24px}
+.sb-fieldslot .field-tick{top:6px;color:#d8d1c4;font-size:clamp(11px,1.3vw,15px);font-family:var(--font-display)}
+.sb-fieldslot .field-holder--empty{height:calc(var(--fh) + 24px)}
 .sb-lines{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--n),minmax(24px,44px)) 52px;padding-top:10px;font-family:system-ui,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
 .sb-c{display:flex;align-items:center;justify-content:center;min-height:38px;font-size:20px;border-left:1px solid rgba(255,255,255,.35)}
 .sb-c.sb-h{min-height:22px;font-size:13px;font-weight:700}
