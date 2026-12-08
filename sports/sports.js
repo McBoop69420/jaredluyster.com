@@ -889,16 +889,26 @@
       ? Object.fromEntries([away, home].map(c => [String((c.team && c.team.id) || c.id), { abbr: teamAbbr(c), logo: teamLogo(c) }]))
       : null;
 
+    // Card extras: the short name for the scoreboard plates, the team color
+    // for its bar, and points by period for the big board's line score.
+    const sideOf = c => ({
+      name: c.team.displayName, short: c.team.shortDisplayName || c.team.displayName,
+      abbr: teamAbbr(c), logo: teamLogo(c), rec: recOf(c), score: c.score, winner: !!c.winner,
+      rank: rankOf(c), poss: possOf(c), color: teamColor(c.team),
+      lines: (c.linescores || []).map(l => l.displayValue != null ? l.displayValue : l.value),
+    });
+
     return {
       eventId: ev.id,
       leagueKey,
       leagueLabel: label || null,
       boxScoreEventId: leagueKey === "baseball/mlb" && state === "post" ? ev.id : null,
       state,
+      period: status.period || 0,
       isPlayoff,
       isPostseason: isPostseasonEvent(ev),
-      away: { name: away.team.displayName, abbr: teamAbbr(away), logo: teamLogo(away), rec: recOf(away), score: away.score, winner: !!away.winner, rank: rankOf(away), poss: possOf(away) },
-      home: { name: home.team.displayName, abbr: teamAbbr(home), logo: teamLogo(home), rec: recOf(home), score: home.score, winner: !!home.winner, rank: rankOf(home), poss: possOf(home) },
+      away: sideOf(away),
+      home: sideOf(home),
       dateET: dt ? dt.toLocaleDateString("en-CA", { timeZone: "America/New_York" }) : null, // YYYY-MM-DD
       kickoffMs: dt ? dt.getTime() : null,
       startTime,
@@ -917,63 +927,107 @@
     };
   }
 
-  // Seven-segment readout as inline SVG: every segment is drawn, unlit ones as a faint
-  // ghost, lit ones glowing (see .seg-on / .seg-off). Handles digits, ":", ".", "'" and "+".
-  const SEG_ON = { 0: "abcdef", 1: "bc", 2: "abged", 3: "abgcd", 4: "fgbc", 5: "afgcd", 6: "afgedc", 7: "abc", 8: "abcdefg", 9: "abcdfg" };
-  function segPoly(a, b, fixed, horiz) {
-    // A pointed bar from a..b along one axis, centred on `fixed` on the other.
-    const p = horiz
-      ? [[a, fixed], [a + 1, fixed - 1], [b - 1, fixed - 1], [b, fixed], [b - 1, fixed + 1], [a + 1, fixed + 1]]
-      : [[fixed, a], [fixed + 1, a + 1], [fixed + 1, b - 1], [fixed, b], [fixed - 1, b - 1], [fixed - 1, a + 1]];
-    return p.map(q => q[0] + "," + q[1]).join(" ");
-  }
-  const SEG_GEO = {
-    a: segPoly(1.3, 8.7, 1, true), g: segPoly(1.3, 8.7, 9, true), d: segPoly(1.3, 8.7, 17, true),
-    f: segPoly(1.3, 8.7, 1, false), b: segPoly(1.3, 8.7, 9, false),
-    e: segPoly(9.3, 16.7, 1, false), c: segPoly(9.3, 16.7, 9, false),
+  // ---- Scoreboard cards --------------------------------------------------
+  // Scores are drawn as a 5x7 dot-matrix sign. Lit and unlit dots are one
+  // <path> each, so a card costs two SVG nodes per score, not seventy.
+  const LED_FONT = {
+    0: ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
+    1: ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
+    2: ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
+    3: ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
+    4: ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
+    5: ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
+    6: ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
+    7: ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+    8: ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
+    9: ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
+    "-": ["00000", "00000", "00000", "11111", "00000", "00000", "00000"],
   };
-  function sevenSegHtml(str) {
-    let x = 0;
-    const parts = [];
-    const seg = (cls, pts, dx) => '<polygon class="' + cls + '" points="' + pts + '"' + (dx ? ' transform="translate(' + dx + ' 0)"' : "") + "/>";
-    String(str).split("").forEach(ch => {
-      if (/\d/.test(ch)) {
-        const on = SEG_ON[ch];
-        ["a", "b", "c", "d", "e", "f", "g"].forEach(k =>
-          parts.push(seg(on.indexOf(k) >= 0 ? "seg-on" : "seg-off", SEG_GEO[k], x)));
-        x += 12;
-      } else if (ch === ":") {
-        parts.push('<rect class="seg-on" x="' + (x + 1) + '" y="4.5" width="2" height="2"/><rect class="seg-on" x="' + (x + 1) + '" y="11.5" width="2" height="2"/>');
-        x += 5;
-      } else if (ch === ".") {
-        parts.push('<rect class="seg-on" x="' + (x + 0.5) + '" y="15.5" width="2" height="2"/>');
-        x += 4;
-      } else if (ch === "'" || ch === "’") {
-        parts.push('<rect class="seg-on" x="' + (x + 0.5) + '" y="0" width="1.6" height="5"/>');
-        x += 4;
-      } else if (ch === "+") {
-        parts.push('<rect class="seg-on" x="' + (x + 1) + '" y="8" width="6" height="2"/><rect class="seg-on" x="' + (x + 3) + '" y="6" width="2" height="6"/>');
-        x += 9;
-      } else if (ch === " ") x += 3;
+  function ledSvg(value, slots) {
+    const str = String(value).padStart(slots, " ");
+    let on = "", off = "";
+    [...str].forEach((ch, i) => {
+      const glyph = LED_FONT[ch];
+      for (let y = 0; y < 7; y++) {
+        for (let x = 0; x < 5; x++) {
+          const d = "M" + ((i * 6 + x) * 10 + 1.3) + " " + (y * 10 + 5) + "a3.7 3.7 0 1 0 7.4 0a3.7 3.7 0 1 0-7.4 0";
+          if (glyph && glyph[y][x] === "1") on += d; else off += d;
+        }
+      }
     });
-    const w = Math.max(x - 1, 1);
-    return '<svg class="seg-display" viewBox="0 0 ' + w + ' 18" width="' + (w * 20 / 18).toFixed(1) + '" height="20" role="img" aria-label="' + esc(str) + '">' + parts.join("") + "</svg>";
+    return '<svg class="led" viewBox="0 0 ' + ((str.length * 6 - 1) * 10) + ' 70" aria-hidden="true">' +
+      '<path class="led-off" d="' + off + '"/><path class="led-on" d="' + on + '"/></svg>';
   }
 
-  // "11:05 • P1" drawn as a scoreboard: lit digits in a dark box, period beside it.
-  // Anything that isn't a plain clock (innings, "Halftime", "End of 2nd") stays text.
-  function gameClockHtml(g) {
+  // ESPN's team color, for the team's bar. The card is black, so a near-black
+  // color swaps to the team's alternate, or to grey if that is dark too.
+  function colorLum(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+  }
+  function teamColor(team) {
+    const hex = v => /^[0-9a-f]{6}$/i.test(v || "") ? "#" + v : null;
+    const main = hex(team && team.color), alt = hex(team && team.alternateColor);
+    if (main && colorLum(main) >= 25) return main;
+    if (alt && colorLum(alt) >= 25) return alt;
+    return "#4a4a4a";
+  }
+
+  // Regulation periods, for the big board's line score.
+  function regulationPeriods(k) {
+    if (k.indexOf("soccer/") === 0 || k === "basketball/mens-college-basketball") return 2;
+    if (k.indexOf("hockey/") === 0) return 3;
+    if (k.indexOf("baseball/") === 0) return 9;
+    return 4;
+  }
+  function periodLabels(g) {
+    const k = g.leagueKey, reg = regulationPeriods(k);
+    const len = Math.max(reg, g.away.lines.length, g.home.lines.length);
+    const extra = k.indexOf("soccer/") === 0 ? "ET" : "OT";
+    return Array.from({ length: len }, (_, i) =>
+      i < reg || k.indexOf("baseball/") === 0 ? String(i + 1) : extra + (i === reg ? "" : i - reg + 1));
+  }
+
+  // "11:05 • P1" becomes "1ST 11:05" for the status banner. Anything that isn't
+  // a plain clock (innings, "Halftime", "End of 2nd") is shown as ESPN words it.
+  function periodName(k, n) {
+    if (k.indexOf("soccer/") === 0) return n === 1 ? "1H" : n === 2 ? "2H" : n <= 4 ? "ET" : "PK";
+    if (k === "basketball/mens-college-basketball") return n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "OT" : (n - 2) + "OT";
+    if (k.indexOf("football/") === 0 || k.indexOf("basketball/") === 0) return n <= 4 ? "Q" + n : n === 5 ? "OT" : (n - 4) + "OT";
+    return "P" + n;
+  }
+  function statusLabel(g) {
+    if (g.state !== "in") return g.statusText;
     const m = /^(\d{1,2}:\d{2}|\d{1,2}\.\d|\d{1,3}['’]?(?:\s*\+\s*\d{1,2}['’]?)?)\s*•\s*P(\d+)$/.exec(g.statusText || "");
-    if (!m) return '<span class="status-text">' + esc(g.statusText) + '</span>';
-    const n = Number(m[2]);
-    const k = g.leagueKey || "";
-    let per;
-    if (k.indexOf("soccer/") === 0) per = n === 1 ? "1H" : n === 2 ? "2H" : n <= 4 ? "ET" : "PK";
-    else if (k === "basketball/mens-college-basketball") per = n <= 2 ? (n === 1 ? "1ST" : "2ND") : (n === 3 ? "OT" : "OT" + (n - 2));
-    else if (k.indexOf("football/") === 0 || k.indexOf("basketball/") === 0) per = n <= 4 ? "Q" + n : (n === 5 ? "OT" : "OT" + (n - 4));
-    else per = "P" + n;   // hockey
-    return '<span class="game-clock"><span class="game-clock-time">' + sevenSegHtml(m[1]) + '</span>' +
-      '<span class="game-clock-per">' + esc(per) + '</span></span>';
+    return m ? periodName(g.leagueKey || "", Number(m[2])) + " " + m[1] : g.statusText;
+  }
+
+  // The line along the bottom of a card: who leads, or when it starts.
+  function resultLine(g) {
+    if (g.state === "pre") {
+      const mins = g.kickoffMs ? Math.round((g.kickoffMs - Date.now()) / 60000) : null;
+      if (mins == null || mins < 0 || mins >= 24 * 60) return g.broadcast ? "On " + g.broadcast : "";
+      if (mins < 60) return "Starts in " + mins + " min";
+      return "Starts in " + Math.floor(mins / 60) + " hr" + (mins % 60 ? " " + (mins % 60) + " min" : "");
+    }
+    const a = Number(g.away.score), h = Number(g.home.score);
+    if (!Number.isFinite(a) || !Number.isFinite(h)) return "";
+    const done = g.state === "post";
+    if (a === h) return done ? (g.leagueKey.indexOf("soccer/") === 0 ? "Draw" : "Tied") : "All square";
+    const lead = a > h ? g.away : g.home;
+    return lead.short + (done ? " win by " : " lead by ") + Math.abs(a - h);
+  }
+
+  // One sticker per card at most, so they stay worth reading.
+  function cardSticker(g) {
+    if (g.isMyGame) return { text: "My team", tone: "red" };
+    if (g.stakes && g.state !== "post") return { text: g.stakes, tone: "" };
+    if (g.state === "in" && g.period >= regulationPeriods(g.leagueKey) && g.leagueKey.indexOf("baseball/") !== 0) {
+      const gap = Math.abs(Number(g.away.score) - Number(g.home.score));
+      const tight = /^(hockey|soccer)\//.test(g.leagueKey) ? 1 : 3;
+      if (Number.isFinite(gap) && gap <= tight) return { text: "Down to the wire", tone: "red" };
+    }
+    return null;
   }
 
   function teamCell(t) {
@@ -1003,12 +1057,6 @@
     return wrap;
   }
   function badge(abbr) { return el("span", "team-badge", monogram(abbr)); }
-
-  function scoreNum(t) {
-    const s = el("span", "score-num" + (t.winner ? " win" : (t.score != null && t.score !== "") ? " lose" : ""));
-    s.textContent = (t.score == null || t.score === "") ? "–" : t.score;
-    return s;
-  }
 
   function baseballSituationPanel(situation) {
     const panel = el("div", "baseball-situation");
@@ -1162,12 +1210,17 @@
     return details;
   }
 
-  function gameCard(g, leagueLabel) {
+  // A game as a scoreboard card. Compact by default: one row per team with a
+  // dot-matrix score. opts.big draws the full board instead (Spotlight's top
+  // game): big scores, both logos, and a line score by period.
+  function gameCard(g, leagueLabel, opts) {
+    const big = !!(opts && opts.big);
     // Where to watch only matters before/during a game — once it's final,
     // nobody's tuning in, and the box score below needs its own clickable
     // <details> (which can't nest inside an <a>).
     const linkable = !!g.gameLink && g.state !== "post";
-    const card = el(linkable ? "a" : "div", "game" + (g.state === "in" ? " game--live" : g.state === "post" ? " game--final" : "") + (g.isMyGame ? " game--me" : ""));
+    const stateCls = g.state === "in" ? " game--live" : g.state === "post" ? " game--final" : " game--pre";
+    const card = el(linkable ? "a" : "div", "game sb" + stateCls + (big ? " game--big" : "") + (g.isMyGame ? " game--me" : ""));
     if (linkable) {
       card.href = g.gameLink;
       card.target = "_blank";
@@ -1178,27 +1231,112 @@
     card.dataset.league = g.competitionKey || g.leagueKey; // International: the real ESPN competition
     card.dataset.state = g.state;
     if (g.competition || g.leagueLabel) card.dataset.leagueLabel = g.competition || g.leagueLabel;
-    if (leagueLabel) {
-      const tag = g.note ? leagueLabel + " · " + g.note : leagueLabel;
-      card.appendChild(el("div", "spotlight-league-tag", esc(tag)));
-    }
-    const m = el("div", "matchup");
-    const aT = el("div", "team team--away"); aT.appendChild(teamCell(g.away));
-    const hT = el("div", "team team--home"); hT.appendChild(teamCell(g.home));
-    const score = el("div", "score");
-    if (g.state === "pre") {
-      score.appendChild(el("span", "score-vs", "vs"));
+
+    // Top strip: status banner on the left, league and channel on the right.
+    const top = el("div", "sb-top");
+    const status = el("div", "sb-status");
+    if (g.state === "in") status.appendChild(el("span", "sb-dot"));
+    status.appendChild(document.createTextNode(statusLabel(g)));
+    top.appendChild(status);
+    const meta = el("div", "sb-meta");
+    if (leagueLabel) meta.appendChild(el("span", "sb-league", esc(leagueLabel)));
+    if (g.broadcast && g.state !== "post") meta.appendChild(el("span", "sb-tv", esc(g.broadcast)));
+    top.appendChild(meta);
+    card.appendChild(top);
+
+    const noScore = t => g.state === "pre" || t.score == null || t.score === "";
+    const slots = Math.max(2, ...[g.away, g.home].map(t => noScore(t) ? 2 : String(t.score).length));
+    const lost = t => g.state === "post" && !t.winner && (g.away.winner || g.home.winner);
+    const well = t => {
+      const w = el("div", "sb-well");
+      w.setAttribute("role", "img");
+      w.setAttribute("aria-label", t.name + ": " + (noScore(t) ? "no score yet" : t.score));
+      w.innerHTML = ledSvg(noScore(t) ? "--" : t.score, slots);
+      return w;
+    };
+    const logo = t => {
+      const wrap = el("span", "sb-logo");
+      const abbr = () => el("span", "sb-abbr", esc(monogram(t.abbr)));
+      if (t.logo) {
+        const img = el("img");
+        img.src = t.logo; img.alt = ""; img.loading = "lazy";
+        img.onerror = () => { img.replaceWith(abbr()); };
+        wrap.appendChild(img);
+      } else {
+        wrap.appendChild(abbr());
+      }
+      return wrap;
+    };
+    // The team's name on a bar in its own color.
+    const bar = t => {
+      const b = el("span", "sb-bar");
+      b.style.setProperty("--tc", t.color);
+      b.style.setProperty("--tk", colorLum(t.color) > 150 ? "#131113" : "#fff");
+      if (t.rank) b.appendChild(el("span", "sb-rank", "#" + t.rank));
+      b.appendChild(el("span", "sb-name", esc(t.short)));
+      if (t.poss) {
+        const poss = el("span", "sb-poss");
+        poss.setAttribute("role", "img");
+        poss.setAttribute("aria-label", "Possession: " + t.poss);
+        b.appendChild(poss);
+      }
+      return b;
+    };
+    const rec = t => t.rec ? el("div", "sb-rec", esc(t.rec.replace(/^Record /, ""))) : null;
+
+    if (big) {
+      const board = el("div", "sb-board");
+      const side = t => {
+        const s = el("div", "sb-side" + (lost(t) ? " sb-lost" : ""));
+        s.appendChild(bar(t));
+        s.appendChild(well(t));
+        const r = rec(t);
+        if (r) s.appendChild(r);
+        return s;
+      };
+      board.append(logo(g.away), side(g.away), side(g.home), logo(g.home));
+      card.appendChild(board);
     } else {
-      score.appendChild(scoreNum(g.away));
-      score.appendChild(el("span", "score-vs", "–"));
-      score.appendChild(scoreNum(g.home));
+      [g.away, g.home].forEach(t => {
+        const row = el("div", "sb-row" + (lost(t) ? " sb-lost" : ""));
+        const who = el("div", "sb-who");
+        who.appendChild(bar(t));
+        const r = rec(t);
+        if (r) who.appendChild(r);
+        row.append(logo(t), who, well(t));
+        card.appendChild(row);
+      });
     }
-    m.appendChild(aT); m.appendChild(score); m.appendChild(hT);
-    card.appendChild(m);
-    const st = el("div", "status" + (g.state === "in" ? " status--live" : ""));
-    if (g.state === "in") st.innerHTML = '<span class="live-dot"></span>' + gameClockHtml(g);
-    else st.textContent = g.statusText;
-    card.appendChild(st);
+
+    // Blue strip: the line score (big board only), then who leads.
+    const blue = el("div", "sb-blue");
+    if (big) {
+      const labels = periodLabels(g);
+      const lines = el("div", "sb-lines");
+      lines.style.setProperty("--n", labels.length);
+      lines.appendChild(el("span", "sb-c sb-blank"));
+      labels.forEach(l => lines.appendChild(el("span", "sb-c sb-h", esc(l))));
+      lines.appendChild(el("span", "sb-c sb-h sb-tot", "T"));
+      [g.away, g.home].forEach(t => {
+        lines.appendChild(bar(t));
+        labels.forEach((_, i) => {
+          const v = t.lines[i];
+          lines.appendChild(el("span", "sb-c" + (g.state === "in" && g.period === i + 1 ? " sb-cur" : ""), v == null ? "" : esc(v)));
+        });
+        lines.appendChild(el("span", "sb-c sb-tot", noScore(t) ? "" : esc(t.score)));
+      });
+      blue.appendChild(lines);
+    }
+    const sticker = cardSticker(g);
+    const foot = el("div", "sb-foot");
+    foot.appendChild(el("span", "sb-result", esc(resultLine(g))));
+    if (g.note && !(sticker && sticker.text === g.note)) foot.appendChild(el("span", "sb-note", esc(g.note)));
+    blue.appendChild(foot);
+    card.appendChild(blue);
+    if (sticker) card.appendChild(el("span", "sb-sticker" + (sticker.tone ? " sb-sticker--" + sticker.tone : ""), esc(sticker.text)));
+
+    // Paper strip for the game's details: field, plays, bases, box score.
+    const extra = el("div", "sb-extra");
     // A live football card always keeps the situation line, blank between
     // plays, so the card doesn't shrink and grow as ESPN's feed comes and goes.
     if (g.footballSituation || (g.state === "in" && g.leagueKey.indexOf("football/") === 0)) {
@@ -1206,7 +1344,7 @@
       if (fs && fs.field) {
         const fw = el("div", "field-holder");
         fw.innerHTML = fieldHtml(fs.field);
-        card.appendChild(fw);
+        extra.appendChild(fw);
       }
       if (fs && fs.board) {
         const b = fs.board;
@@ -1214,21 +1352,18 @@
         const bd = el("div", "down-board" + (fs.redZone ? " down-board--redzone" : ""));
         bd.setAttribute("aria-label", fs.text);
         bd.innerHTML = cell("DOWN", b.down) + cell("TO GO", b.toGo) + (b.spot ? cell("BALL ON", b.spot) : "");
-        card.appendChild(bd);
+        extra.appendChild(bd);
       } else {
-        card.appendChild(el("div", "football-situation" + (fs && fs.redZone ? " football-situation--redzone" : ""),
+        extra.appendChild(el("div", "football-situation" + (fs && fs.redZone ? " football-situation--redzone" : ""),
           fs ? esc(fs.text) : "&nbsp;"));
       }
     }
-    if (g.broadcast && g.state !== "post") {
-      card.appendChild(el("div", "broadcast", esc(g.broadcast)));
-    }
-    if (g.baseballSituation) card.appendChild(baseballSituationPanel(g.baseballSituation));
-    if (g.playTeams) card.appendChild(recentPlaysList(g));
-    if (g.lineScore) card.appendChild(finalLineScoreTable(g.lineScore));
-    if (g.boxScoreEventId) card.appendChild(detailedBoxScoreDetails(g.boxScoreEventId));
+    if (g.baseballSituation) extra.appendChild(baseballSituationPanel(g.baseballSituation));
+    if (g.playTeams) extra.appendChild(recentPlaysList(g));
+    if (g.lineScore) extra.appendChild(finalLineScoreTable(g.lineScore));
+    if (g.boxScoreEventId) extra.appendChild(detailedBoxScoreDetails(g.boxScoreEventId));
+    if (extra.childNodes.length) card.appendChild(extra);
     return card;
-
   }
 
   // ---- Spotlight: live games + my-team games, across every league -------
@@ -1432,7 +1567,7 @@
       const others = entries.filter(e => !e.g.isMyGame && !e.spotlightExempt)
         .slice(0, Math.max(0, MAX_SPOTLIGHT_GAMES - mine.length - cycleCardSlot));
       mine.concat(others).sort((a, b) => entries.indexOf(a) - entries.indexOf(b))
-        .forEach(({ g, label }) => grid.appendChild(gameCard(g, label)));
+        .forEach(({ g, label }, i) => grid.appendChild(gameCard(g, label, { big: i === 0 })));
     }
     // The cycling card always renders last, so it lands in the final grid
     // slot (bottom-right in the normal 2-column layout).

@@ -1,28 +1,46 @@
 :root{
-  --ink:#131113;--ink-raised:#1c191c;--paper:#f3ede0;--muted:#8f867a;
-  --accent:#f2971d;--accent-ink:#1c1206;--border-w:3px;
-  --card:#ece0c8;--highlight:#fbe6c8;--live:#ff4422;
+  --ink:#131113;--ink-raised:#1c191c;--paper:#ece7da;--muted:#857c70;
+  --accent:#c0362d;--accent-ink:#fff;--border-w:3px;
+  --card:#ece0c8;--highlight:#f6e3b4;--live:#e2361f;
+  /* scoreboard colors */
+  --sb-black:#151515;--sb-well:#070707;--sb-red:#d63b2f;--sb-maroon:#6b1a2e;--sb-navy:#2f3f66;
+  --sb-blue:#123aa8;--sb-gold:#ffd24a;--sb-led:#ff5a24;--sb-led-off:#2b1b17;
   --font-display:"Space Grotesk","Arial Black",sans-serif;
   --font-body:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --font-marker:"Permanent Marker","Marker Felt",cursive;
+  --font-hand:"Patrick Hand","Comic Sans MS",cursive;
+  --font-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .07 0 0 0 0 .05 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 *{box-sizing:border-box} html,body{margin:0;padding:0}
 body{
-  background:var(--ink);color:var(--ink);
+  background:var(--ink) radial-gradient(rgba(255,255,255,.07) 1px,transparent 1.5px) 0 0/9px 9px;color:var(--ink);
   font-family:var(--font-body);line-height:1.5;
   padding:18px 12px 50px;
 }
 .paper{
-  max-width:1160px;margin:0 auto;background:var(--paper);
-  padding:20px 28px 38px;box-shadow:10px 10px 0 var(--accent);border:var(--border-w) solid var(--ink);
+  max-width:1160px;margin:0 auto;background:var(--paper) var(--grain);
+  padding:20px 28px 38px;box-shadow:11px 11px 0 var(--accent);border:var(--border-w) solid var(--ink);
 }
 .toprule{height:4px;background:var(--accent);margin-bottom:8px}
-.masthead{position:relative;text-align:center;border-bottom:var(--border-w) solid var(--ink);padding-bottom:9px}
+.masthead{position:relative;text-align:center;border-bottom:var(--border-w) solid var(--ink);padding-bottom:12px}
 h1{
   font-family:var(--font-display);font-weight:700;
   font-size:clamp(42px,8vw,78px);letter-spacing:-.02em;line-height:.95;
   text-transform:uppercase;margin:10px 0 6px;
 }
 h1 .accent-box{display:inline-block;background:var(--accent);color:var(--accent-ink);padding:0 .14em;transform:rotate(-1deg)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* Masthead: cut-out ransom-note letters */
+h1.ransom{margin:14px 0 12px;line-height:1;letter-spacing:0}
+.ransom-letters{display:inline-flex;gap:5px}
+.ransom-letters span{display:block;padding:2px .13em 6px;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink)}
+.ransom-letters span:nth-child(1){background:var(--sb-maroon);color:#f7efe3;transform:rotate(-5deg);font-family:"Fraunces",Georgia,serif;font-weight:600}
+.ransom-letters span:nth-child(2){background:#fff;transform:rotate(3deg) translateY(4px);font-family:var(--font-marker);font-weight:400}
+.ransom-letters span:nth-child(3){background:var(--sb-blue);color:#fff;transform:rotate(-2deg)}
+.ransom-letters span:nth-child(4){background:var(--ink);color:var(--sb-led);transform:rotate(4deg);font-family:var(--font-mono);font-weight:500}
+.ransom-letters span:nth-child(5){background:var(--sb-red);color:#fff;transform:rotate(-3deg) translateY(3px);font-family:"Fraunces",Georgia,serif;font-weight:600}
+.ransom-letters span:nth-child(6){background:var(--sb-gold);transform:rotate(2deg);font-family:var(--font-marker);font-weight:400}
 .dateline{font-size:15px;font-style:italic;color:var(--muted)}
 .strip{
   display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:8px;
@@ -137,19 +155,8 @@ a:hover{background:var(--accent);color:var(--accent-ink)}
 .score-vs{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.1em}
 .status{text-align:center;font-size:11px;color:var(--muted)}
 .status--live{color:var(--live);font-weight:700}
-/* Scoreboard clock: lit digits on a dark panel, period tag beside it. */
+
 .status--live .status-text{color:var(--live)}
-.status--live:has(.game-clock) .live-dot{display:none}
-.game-clock{display:inline-flex;align-items:center;gap:8px;vertical-align:middle}
-.game-clock-time{display:block;padding:3px 8px;border:2px solid var(--ink);background:#14171a}
-.seg-display{display:block;transform:skewX(-7deg);overflow:visible}
-.seg-on{fill:#ffb21e;filter:drop-shadow(0 0 2px rgba(255,178,30,.75))}
-.seg-off{fill:rgba(255,178,30,.1)}
-/* The period tag is a hand-painted sign: cream board, wobbly edge, marker lettering. */
-.game-clock-per{display:inline-block;padding:2px 8px 1px;transform:rotate(-4deg);background:#f3e9cf;
-  border:2px solid #14171a;border-radius:4px 7px 5px 8px / 7px 4px 8px 5px;box-shadow:1px 2px 0 rgba(20,23,26,.45);
-  color:#c23a1e;font-family:"Permanent Marker","Marker Felt",cursive;font-size:14px;line-height:1.25;letter-spacing:.02em;
-  text-shadow:.5px .5px 0 rgba(194,58,30,.45)}
 .football-situation{text-align:center;font-size:11px;font-weight:700;color:var(--ink);margin-top:-4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .football-situation--redzone{color:var(--live)}
 /* Down & distance as a stadium scoreboard: three lit readouts on a dark panel. */
@@ -510,3 +517,144 @@ table.value-slate tr.picks-detail td{white-space:normal;background:var(--card);p
 .tier--elevated{background:var(--card);color:var(--ink)}
 .tier--stressed{background:var(--highlight);color:#8a6414}
 .tier--burnt{background:#fdeaea;color:var(--live)}
+
+/* ==== Zine scoreboard ======================================================
+   Scoreboard colors (dot-matrix scores, team-color bars, blue strip) cut and
+   pasted onto the paper: hard shadows, tape, a slight tilt, marker type.
+   Game cards are .game.sb (gameCard in sports.js); the Betting page's bet
+   cards still use the plain .game styles above. */
+
+/* Chips and tabs sit slightly crooked, like they were pasted on */
+.chip:nth-child(3n),.section-tab:nth-child(odd){transform:rotate(-1.2deg)}
+.chip:nth-child(3n+1),.section-tab:nth-child(even){transform:rotate(1deg)}
+.chip:hover,.section-tab:hover{transform:translate(1px,1px)}
+.chip[aria-pressed="true"]{background:var(--sb-blue);color:#fff}
+.refresh-btn{box-shadow:4px 4px 0 var(--sb-red)}
+
+/* Section heads: marker pennant + a hand-drawn squiggle */
+.spotlight{border:0;background:none;padding:0;box-shadow:none;margin-bottom:30px}
+.spotlight-head,.league-head{display:flex;align-items:center;justify-content:flex-start;gap:14px;border:0;padding:0;margin:6px 0 24px}
+.spotlight-head::after,.league-head::after{content:"";flex:1;height:12px;min-width:40px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='12'%3E%3Cpath d='M0 7q15-7 30 0t30 0' fill='none' stroke='%23131113' stroke-width='3'/%3E%3C/svg%3E") repeat-x}
+.spotlight-head>div{display:flex;align-items:center;gap:10px}
+.spotlight-kicker{background:var(--sb-gold);color:var(--ink);box-shadow:2px 2px 0 var(--ink);font-family:var(--font-hand);font-size:15px;font-weight:400;text-transform:none;letter-spacing:0;padding:0 9px;transform:rotate(4deg);order:2}
+.spotlight-head h2,.league-name{display:inline-block;margin:0;padding:5px 18px;border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);
+  font-family:var(--font-marker);font-weight:400;font-size:22px;line-height:1.2;letter-spacing:.03em;text-transform:uppercase;color:#fff;transform:rotate(-2deg)}
+.spotlight-head h2{background:var(--sb-maroon)}
+.league-name{background:var(--sb-navy)}
+.standings-head{color:var(--sb-maroon)}
+
+/* The card */
+.games-grid{grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:30px 26px}
+.game.sb{position:relative;display:flex;flex-direction:column;gap:0;padding:0;margin-top:6px;
+  background:var(--sb-black);color:#fff;border:3px solid var(--ink);box-shadow:7px 7px 0 var(--ink);
+  font-family:var(--font-display);line-height:1.2;transition:transform .15s ease}
+.game.sb:nth-child(odd){transform:rotate(-.6deg)}
+.game.sb:nth-child(even){transform:rotate(.5deg)}
+a.game.sb{border-bottom:3px solid var(--ink)}
+a.game.sb:hover{background:var(--sb-black);color:#fff;transform:none}
+.game.sb.game--me{box-shadow:7px 7px 0 var(--sb-red)}
+/* A strip of tape holding it down */
+.game.sb::before{content:"";position:absolute;width:92px;height:24px;top:-14px;left:50%;margin-left:-46px;z-index:2;pointer-events:none;
+  background:rgba(214,196,140,.72);transform:rotate(-3deg);clip-path:polygon(3% 0,100% 4%,96% 30%,100% 55%,97% 100%,0 96%,4% 68%,0 40%)}
+
+.sb-top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px 9px;
+  background:var(--paper) var(--grain);color:var(--ink);border-bottom:3px solid var(--ink)}
+.sb-status{display:flex;align-items:center;gap:7px;padding:2px 11px;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);
+  background:var(--sb-navy);color:#fff;font-family:var(--font-marker);font-size:15px;line-height:1.35;white-space:nowrap;transform:rotate(-2.5deg)}
+.game--live .sb-status{background:var(--live)}
+.game--final .sb-status{background:var(--sb-maroon)}
+.sb-dot{width:8px;height:8px;border-radius:50%;background:#fff;animation:sbpulse 1.4s ease-in-out infinite}
+@keyframes sbpulse{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.sb-dot{animation:none}}
+.sb-meta{display:flex;flex-direction:column;align-items:flex-end;min-width:0;text-align:right}
+.sb-league{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.sb-tv{font-family:var(--font-hand);font-size:15px;line-height:1.1;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+
+/* Team rows (compact card) */
+.sb-row{display:flex;align-items:center;gap:10px;padding:8px 12px}
+.sb-row+.sb-row{border-top:2px solid #2c2c2c}
+.sb-logo{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#fff;border:2px solid var(--ink);box-shadow:2px 2px 0 #000;overflow:hidden}
+.sb-logo img{width:78%;height:78%;object-fit:contain}
+.sb-abbr{color:var(--ink);font-size:10px;font-weight:700}
+.sb-who{flex:1;min-width:0}
+.sb-bar{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;width:max-content;padding:4px 20px 4px 9px;
+  background:var(--tc);color:var(--tk);font-size:14px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;line-height:1.15;
+  clip-path:polygon(0 0,100% 3%,calc(100% - 9px) 30%,100% 52%,calc(100% - 10px) 76%,100% 100%,0 97%)}
+.sb-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-rank{flex:none;font-size:.78em;padding:0 3px;background:var(--ink);color:var(--sb-gold)}
+.sb-poss{flex:none;width:11px;height:7px;border-radius:50%;background:var(--sb-gold);border:1.5px solid var(--ink);box-sizing:content-box}
+.sb-rec{margin-top:3px;font-family:var(--font-hand);font-size:14px;line-height:1;opacity:.7}
+.sb-well{flex:none;background:var(--sb-well);border:2px solid #262626;padding:6px 8px}
+.sb-row .sb-well svg{display:block;height:28px;width:auto}
+.led{filter:drop-shadow(0 0 4px rgba(255,90,36,.55))}
+.led-on{fill:var(--sb-led)}
+.led-off{fill:var(--sb-led-off)}
+.sb-lost .sb-well,.sb-lost .sb-logo{opacity:.5}
+.game--final .sb-row:not(.sb-lost) .sb-well,.game--final .sb-side:not(.sb-lost) .sb-well{position:relative}
+.game--final .sb-row:not(.sb-lost) .sb-well::after,.game--final .sb-side:not(.sb-lost) .sb-well::after{content:"";position:absolute;inset:-6px -7px;
+  border:3px solid var(--sb-gold);border-radius:48% 52% 45% 55%/55% 45% 55% 45%;transform:rotate(-5deg);pointer-events:none}
+/* A tie has no winner to circle */
+.game--final:not(:has(.sb-lost)) .sb-well::after{display:none}
+
+/* Blue strip */
+.sb-blue{margin-top:auto;padding:0 12px;background:var(--sb-blue) radial-gradient(rgba(0,0,0,.28) 1.3px,transparent 1.8px) 0 0/7px 7px;border-top:3px solid var(--ink)}
+.sb-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:36px;padding:5px 0;font-family:var(--font-hand);font-size:17px;line-height:1.1}
+.sb-note{font-family:var(--font-display);font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;text-align:right;opacity:.8}
+
+/* Sticker in the corner: my team, a title game, a close finish */
+.sb-sticker{position:absolute;z-index:3;top:-22px;right:-10px;max-width:70%;padding:2px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  background:var(--sb-gold);color:var(--ink);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font-family:var(--font-marker);font-size:13px;transform:rotate(3deg)}
+.sb-sticker--red{background:var(--sb-red);color:#fff}
+
+/* Paper strip for details: field, plays, bases, box score, bets */
+.sb-extra,.game.sb>.bet-strip{display:flex;flex-direction:column;gap:8px;padding:9px 12px 10px;background:var(--paper) var(--grain);color:var(--ink);border-top:3px solid var(--ink);font-family:var(--font-body)}
+.game.sb>.bet-strip{flex-direction:row;margin:0;border-top:2px dashed var(--ink)}
+.sb-extra>*{border-top:0;margin-top:0}
+.sb-extra .recent-plays{font-family:var(--font-mono)}
+.sb-extra .play{font-size:10px}
+.sb-extra .play-clock{color:var(--sb-red)}
+
+/* The big board: Spotlight's top game */
+.sb-board{display:grid;grid-template-columns:auto minmax(0,280px) minmax(0,280px) auto;justify-content:center;gap:14px;align-items:center;padding:18px 16px 14px}
+.sb-board .sb-logo{width:clamp(48px,7vw,80px);height:auto;aspect-ratio:1;box-shadow:3px 3px 0 #000}
+.sb-side{min-width:0;display:flex;flex-direction:column;align-items:stretch}
+.sb-side .sb-bar{width:auto;justify-content:center;padding:5px 8px;clip-path:none;border:2px solid var(--ink);position:relative;z-index:1;transform:rotate(-1.4deg)}
+.sb-side+.sb-side .sb-bar{transform:rotate(1.4deg)}
+.sb-side .sb-well{padding:10px 14px}
+.sb-side .sb-well svg{display:block;width:100%;height:auto}
+.sb-side .sb-rec{text-align:center;margin-top:5px}
+.sb-lines{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--n),minmax(24px,44px)) 52px;padding-top:10px;font-family:system-ui,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+.sb-c{display:flex;align-items:center;justify-content:center;min-height:38px;font-size:20px;border-left:1px solid rgba(255,255,255,.35)}
+.sb-c.sb-h{min-height:22px;font-size:13px;font-weight:700}
+.sb-c.sb-blank{border:0}
+.sb-c.sb-tot{background:var(--paper);color:var(--ink);font-weight:700}
+.sb-c.sb-cur{background:rgba(255,255,255,.16);color:var(--sb-gold)}
+.sb-lines .sb-bar{align-self:center;justify-self:start;margin:4px 10px 4px 0;width:max-content;font-size:13px}
+.sb-lines .sb-rank,.sb-lines .sb-poss{display:none}
+
+/* Spotlight: the top game takes two columns and two rows when there are three */
+.spotlight .games-grid{grid-auto-flow:dense}
+.game--big{grid-column:1 / -1}
+.game.sb.game--big{transform:rotate(-.3deg)}
+@media(min-width:1100px){.game--big{grid-column:span 2;grid-row:span 2}}
+
+/* "More from your teams": the rotating card's label */
+.game.sb .spotlight-cycle-head{margin:0;padding:6px 12px;background:var(--ink);color:var(--paper)}
+.game.sb .spotlight-cycle-kicker{color:var(--sb-gold)}
+.game.sb.spotlight-cycle{border-style:dashed}
+
+@media(max-width:620px){
+  .paper{background:var(--paper) var(--grain)}
+  .ransom-letters{gap:3px}
+  .ransom-letters span{border-width:2px;box-shadow:3px 3px 0 var(--ink)}
+  .games-grid{gap:28px 0}
+  .game.sb{box-shadow:5px 5px 0 var(--ink)}
+  .sb-board{gap:8px;padding:16px 10px 12px}
+  .sb-side .sb-well{padding:6px 8px}
+  .sb-lines{grid-template-columns:minmax(0,1fr) repeat(var(--n),minmax(20px,34px)) 40px}
+  .sb-c{font-size:16px;min-height:32px}
+  .sb-lines .sb-bar{font-size:11px;padding-right:14px}
+  .spotlight-head h2,.league-name{font-size:19px}
+  .sb-sticker{right:4px}
+}
