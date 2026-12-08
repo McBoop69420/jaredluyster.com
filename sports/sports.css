@@ -175,6 +175,7 @@ a:hover{background:var(--accent);color:var(--accent-ink)}
 .field-ticks{position:relative;height:11px}
 .field-tick{position:absolute;top:1px;transform:translateX(-50%);font-size:8px;font-weight:700;line-height:1;color:var(--muted)}
 .field-holder{margin-top:-2px}
+.field-gain,.field-spot{display:none}
 .live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--live);margin-right:4px;vertical-align:middle}
 .broadcast{text-align:center;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin-top:2px}
 .recent-plays{list-style:none;margin:0;padding:5px 0 0;border-top:1px dotted #b3a98e;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;font-family:var(--font-body)}
@@ -619,18 +620,24 @@ a.game.sb:hover{background:var(--sb-black);color:#fff;transform:none}
 .sb-side .sb-well svg{display:block;width:100%;height:auto}
 .sb-side .sb-rec{text-align:center;margin-top:5px}
 /* The big board's field sits in the black under the scores */
-.sb-fieldslot{flex:1;display:flex;flex-direction:column;justify-content:center;padding:8px 22px 22px;
+.sb-fieldslot{flex:1;display:flex;flex-direction:column;justify-content:center;padding:calc(var(--fh) * .5 + 16px) 22px 22px;
   --fh:clamp(52px,7vw,96px)}
 .sb-fieldslot .field-wrap{margin:0}
 .sb-fieldslot .field{height:var(--fh);border:3px solid var(--paper);
   background:repeating-linear-gradient(90deg,transparent 0,transparent calc(8.333% - 2px),rgba(28,32,36,.35) calc(8.333% - 2px),rgba(28,32,36,.35) 8.333%),var(--paper)}
 .sb-fieldslot .field-ez{background:var(--sb-maroon);color:#fff;font-size:clamp(11px,1.5vw,18px);letter-spacing:.06em}
-.sb-fieldslot .field-fd{width:5px;margin-left:-2.5px;top:-6px;bottom:-6px;background:var(--sb-gold);box-shadow:0 0 0 1.5px var(--ink)}
-.sb-fieldslot .field-ball--logo{width:calc(var(--fh) * .55);height:calc(var(--fh) * .55);margin:calc(var(--fh) * -.275) 0 0 calc(var(--fh) * -.275)}
-.sb-fieldslot .field-ball--logo img{width:100%;height:100%;filter:drop-shadow(1px 1px 0 rgba(0,0,0,.35))}
+/* Short yardage packs the ball and the line into a yard or two, so the team
+   logo rides above the field as a marker, a small ball sits on the spot, and
+   the yards still to gain are shaded between it and the gold line. */
+.sb-fieldslot .field-fd{width:5px;margin-left:-2.5px;top:0;bottom:-8px;background:var(--sb-gold);box-shadow:0 0 0 1.5px var(--ink);z-index:1}
+.sb-fieldslot .field-gain{display:block;position:absolute;top:0;bottom:0;background:rgba(255,210,74,.45)}
+.sb-fieldslot .field-spot{display:block;position:absolute;top:50%;z-index:2;width:16px;height:10px;margin:-6px 0 0 -9px;border-radius:50%;background:#7a3b1d;border:2px solid var(--ink)}
+.sb-fieldslot .field-ball--logo{top:auto;bottom:calc(100% + 9px);width:calc(var(--fh) * .5);height:calc(var(--fh) * .5);margin:0 0 0 calc(var(--fh) * -.25)}
+.sb-fieldslot .field-ball--logo img{width:100%;height:100%;filter:drop-shadow(1px 1px 0 rgba(0,0,0,.5))}
+.sb-fieldslot .field-ball--logo::before{content:"";position:absolute;left:50%;top:100%;margin-left:-1.5px;width:3px;height:9px;background:var(--paper)}
 .sb-fieldslot .field-ball::after{margin-top:-8px;border-width:8px}
-.sb-fieldslot .field-ball--r::after{border-left-width:10px}
-.sb-fieldslot .field-ball--l::after{border-right-width:10px}
+.sb-fieldslot .field-ball--r::after{border-left:10px solid var(--paper);margin-left:4px}
+.sb-fieldslot .field-ball--l::after{border-right:10px solid var(--paper);margin-right:4px}
 .sb-fieldslot .field-ticks{height:24px}
 .sb-fieldslot .field-tick{top:6px;color:#d8d1c4;font-size:clamp(11px,1.3vw,15px);font-family:var(--font-display)}
 .sb-fieldslot .field-holder--empty{height:calc(var(--fh) + 24px)}
