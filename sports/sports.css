@@ -5,10 +5,11 @@
   /* scoreboard colors */
   --sb-black:#151515;--sb-well:#070707;--sb-red:#d63b2f;--sb-maroon:#6b1a2e;--sb-navy:#2f3f66;
   --sb-blue:#123aa8;--sb-gold:#ffd24a;--sb-led:#ff5a24;--sb-led-off:#2b1b17;
-  --font-display:"Space Grotesk","Arial Black",sans-serif;
+  /* One legible family everywhere. Only the masthead's cut-out letters mix fonts. */
   --font-body:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-  --font-marker:"Permanent Marker","Marker Felt",cursive;
-  --font-hand:"Patrick Hand","Comic Sans MS",cursive;
+  --font-display:var(--font-body);
+  /* Card stock: smooth, brighter and finely woven, so cards read apart from the page's grainy paper */
+  --card-stock:repeating-linear-gradient(0deg,rgba(70,50,20,.05) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,rgba(70,50,20,.04) 0 1px,transparent 1px 4px),#f8f4ea;
   --font-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
   --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .07 0 0 0 0 .05 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
@@ -36,11 +37,11 @@ h1.ransom{margin:14px 0 12px;line-height:1;letter-spacing:0}
 .ransom-letters{display:inline-flex;gap:5px}
 .ransom-letters span{display:block;padding:2px .13em 6px;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink)}
 .ransom-letters span:nth-child(1){background:var(--sb-maroon);color:#f7efe3;transform:rotate(-5deg);font-family:"Fraunces",Georgia,serif;font-weight:600}
-.ransom-letters span:nth-child(2){background:#fff;transform:rotate(3deg) translateY(4px);font-family:var(--font-marker);font-weight:400}
+.ransom-letters span:nth-child(2){background:#fff;transform:rotate(3deg) translateY(4px);font-family:"Permanent Marker","Marker Felt",cursive;font-weight:400}
 .ransom-letters span:nth-child(3){background:var(--sb-blue);color:#fff;transform:rotate(-2deg)}
 .ransom-letters span:nth-child(4){background:var(--ink);color:var(--sb-led);transform:rotate(4deg);font-family:var(--font-mono);font-weight:500}
 .ransom-letters span:nth-child(5){background:var(--sb-red);color:#fff;transform:rotate(-3deg) translateY(3px);font-family:"Fraunces",Georgia,serif;font-weight:600}
-.ransom-letters span:nth-child(6){background:var(--sb-gold);transform:rotate(2deg);font-family:var(--font-marker);font-weight:400}
+.ransom-letters span:nth-child(6){background:var(--sb-gold);transform:rotate(2deg);font-family:"Permanent Marker","Marker Felt",cursive;font-weight:400}
 .dateline{font-size:15px;font-style:italic;color:var(--muted)}
 .strip{
   display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:8px;
@@ -451,9 +452,9 @@ table.value-slate tr.picks-detail td{white-space:normal;background:var(--card);p
 .spotlight-head::after,.league-head::after{content:"";flex:1;height:12px;min-width:40px;
   background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='12'%3E%3Cpath d='M0 7q15-7 30 0t30 0' fill='none' stroke='%23131113' stroke-width='3'/%3E%3C/svg%3E") repeat-x}
 .spotlight-head>div{display:flex;align-items:center;gap:10px}
-.spotlight-kicker{background:var(--sb-gold);color:var(--ink);box-shadow:2px 2px 0 var(--ink);font-family:var(--font-hand);font-size:15px;font-weight:400;text-transform:none;letter-spacing:0;padding:0 9px;transform:rotate(4deg);order:2}
+.spotlight-kicker{background:var(--sb-gold);color:var(--ink);box-shadow:2px 2px 0 var(--ink);font-family:var(--font-body);font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;padding:1px 9px;transform:rotate(4deg);order:2}
 .spotlight-head h2,.league-name{display:inline-block;margin:0;padding:5px 18px;border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);
-  font-family:var(--font-marker);font-weight:400;font-size:22px;line-height:1.2;letter-spacing:.03em;text-transform:uppercase;color:#fff;transform:rotate(-2deg)}
+  font-family:var(--font-body);font-weight:700;font-size:20px;line-height:1.2;letter-spacing:.02em;text-transform:uppercase;color:#fff;transform:rotate(-2deg)}
 .spotlight-head h2{background:var(--sb-maroon)}
 .league-name{background:var(--sb-navy)}
 .standings-head{color:var(--sb-maroon)}
@@ -461,21 +462,32 @@ table.value-slate tr.picks-detail td{white-space:normal;background:var(--card);p
 /* The card */
 .games-grid{grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:30px 26px}
 .game.sb{position:relative;display:flex;flex-direction:column;gap:0;padding:0;margin-top:6px;
-  background:var(--sb-black);color:#fff;border:3px solid var(--ink);box-shadow:7px 7px 0 var(--ink);
+  background:repeating-linear-gradient(135deg,rgba(255,255,255,.03) 0 1px,transparent 1px 5px),var(--sb-black);
+  color:#fff;border:3px solid var(--ink);box-shadow:7px 7px 0 var(--ink);
   font-family:var(--font-display);line-height:1.2;transition:transform .15s ease}
 .game.sb:nth-child(odd){transform:rotate(-.6deg)}
 .game.sb:nth-child(even){transform:rotate(.5deg)}
 a.game.sb{border-bottom:3px solid var(--ink)}
-a.game.sb:hover{background:var(--sb-black);color:#fff;transform:none}
+/* Taped down, so hovering doesn't move it: a gold outline is the only hint */
+a.game.sb:hover{background-color:var(--sb-black);color:#fff;outline:3px solid var(--sb-gold);outline-offset:2px}
 .game.sb.game--me{box-shadow:7px 7px 0 var(--sb-red)}
-/* A strip of tape holding it down */
-.game.sb::before{content:"";position:absolute;width:92px;height:24px;top:-14px;left:50%;margin-left:-46px;z-index:2;pointer-events:none;
+/* What holds it to the board: mostly push pins in rotating colours, with
+   every fourth card taped down instead */
+.game.sb{--pin:var(--sb-red)}
+.game.sb:nth-child(4n+2){--pin:#2f6bff}
+.game.sb:nth-child(4n){--pin:var(--sb-gold)}
+.game.sb::before{content:"";position:absolute;z-index:2;pointer-events:none;left:50%;
+  width:22px;height:22px;top:-12px;margin-left:-11px;border-radius:50%;border:2px solid var(--ink);
+  background:radial-gradient(circle at 34% 30%,rgba(255,255,255,.75) 0 3px,transparent 4px),
+    radial-gradient(circle,var(--pin) 55%,color-mix(in srgb,var(--pin),#000 35%));
+  box-shadow:3px 4px 0 rgba(0,0,0,.4)}
+.game.sb:nth-child(4n+3)::before{width:92px;height:24px;top:-14px;margin-left:-46px;border:0;border-radius:0;box-shadow:none;
   background:rgba(214,196,140,.72);transform:rotate(-3deg);clip-path:polygon(3% 0,100% 4%,96% 30%,100% 55%,97% 100%,0 96%,4% 68%,0 40%)}
 
 .sb-top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px 9px;
-  background:var(--paper) var(--grain);color:var(--ink);border-bottom:3px solid var(--ink)}
+  background:var(--card-stock);color:var(--ink);border-bottom:3px solid var(--ink)}
 .sb-status{display:flex;align-items:center;gap:7px;padding:2px 11px;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);
-  background:var(--sb-navy);color:#fff;font-family:var(--font-marker);font-size:15px;line-height:1.35;white-space:nowrap;transform:rotate(-2.5deg)}
+  background:var(--sb-navy);color:#fff;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;line-height:1.6;white-space:nowrap;transform:rotate(-2.5deg)}
 .game--live .sb-status{background:var(--live)}
 .game--final .sb-status{background:var(--sb-maroon)}
 .sb-dot{width:8px;height:8px;border-radius:50%;background:#fff;animation:sbpulse 1.4s ease-in-out infinite}
@@ -483,7 +495,7 @@ a.game.sb:hover{background:var(--sb-black);color:#fff;transform:none}
 @media(prefers-reduced-motion:reduce){.sb-dot{animation:none}}
 .sb-meta{display:flex;flex-direction:column;align-items:flex-end;min-width:0;text-align:right}
 .sb-league{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
-.sb-tv{font-family:var(--font-hand);font-size:15px;line-height:1.1;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.sb-tv{font-size:12px;line-height:1.3;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 
 /* Team rows (compact card) */
 .sb-row{display:flex;align-items:center;gap:10px;padding:8px 12px}
@@ -498,7 +510,7 @@ a.game.sb:hover{background:var(--sb-black);color:#fff;transform:none}
 .sb-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sb-rank{flex:none;font-size:.78em;padding:0 3px;background:var(--ink);color:var(--sb-gold)}
 .sb-poss{flex:none;width:11px;height:7px;border-radius:50%;background:var(--sb-gold);border:1.5px solid var(--ink);box-sizing:content-box}
-.sb-rec{margin-top:3px;font-family:var(--font-hand);font-size:14px;line-height:1;opacity:.7}
+.sb-rec{margin-top:4px;font-size:12px;line-height:1;opacity:.7;font-variant-numeric:tabular-nums}
 .sb-well{flex:none;background:var(--sb-well);border:2px solid #262626;padding:6px 8px}
 .sb-row .sb-well svg{display:block;height:28px;width:auto}
 .led{filter:drop-shadow(0 0 4px rgba(255,90,36,.55))}
@@ -508,20 +520,20 @@ a.game.sb:hover{background:var(--sb-black);color:#fff;transform:none}
 
 /* Blue strip */
 .sb-blue{margin-top:auto;padding:0 12px;background:var(--sb-blue) radial-gradient(rgba(0,0,0,.28) 1.3px,transparent 1.8px) 0 0/7px 7px;border-top:3px solid var(--ink)}
-.sb-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:36px;padding:5px 0;font-family:var(--font-hand);font-size:17px;line-height:1.1}
+.sb-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:36px;padding:5px 0;font-size:14px;font-weight:600;line-height:1.25}
 .sb-foot--redzone .sb-result{color:var(--sb-gold)}
 .sb-foot--redzone .sb-result::after{content:" · red zone"}
 .sb-note{font-family:var(--font-display);font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;text-align:right;opacity:.8}
 
 /* Sticker in the corner: my team, a title game, a close finish */
 .sb-sticker{position:absolute;z-index:3;top:-22px;right:-10px;max-width:70%;padding:2px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  background:var(--sb-gold);color:var(--ink);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font-family:var(--font-marker);font-size:13px;transform:rotate(3deg)}
+  background:var(--sb-gold);color:var(--ink);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;transform:rotate(3deg)}
 .sb-sticker--red{background:var(--sb-red);color:#fff}
 
 /* Paper strip for details: field, plays, bases, box score */
-.sb-extra{display:flex;flex-direction:column;gap:8px;padding:9px 12px 10px;background:var(--paper) var(--grain);color:var(--ink);border-top:3px solid var(--ink);font-family:var(--font-body)}
+.sb-extra{display:flex;flex-direction:column;gap:8px;padding:9px 12px 10px;background:var(--card-stock);color:var(--ink);border-top:3px solid var(--ink);font-family:var(--font-body)}
 .sb-extra>*{border-top:0;margin-top:0}
-.sb-extra .recent-plays{font-family:var(--font-mono)}
+.sb-extra .recent-plays{font-variant-numeric:tabular-nums}
 .sb-extra .play{font-size:10px}
 .sb-extra .play-clock{color:var(--sb-red)}
 /* Football field in the paper strip. Short yardage packs the ball and the
