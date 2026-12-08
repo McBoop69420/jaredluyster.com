@@ -584,8 +584,8 @@ a.game.sb:hover{background:var(--sb-black);color:#fff;transform:none}
 .led-on{fill:var(--sb-led)}
 .led-off{fill:var(--sb-led-off)}
 .sb-lost .sb-well,.sb-lost .sb-logo{opacity:.5}
-.game--final .sb-row:not(.sb-lost) .sb-well,.game--final .sb-side:not(.sb-lost) .sb-well{position:relative}
-.game--final .sb-row:not(.sb-lost) .sb-well::after,.game--final .sb-side:not(.sb-lost) .sb-well::after{content:"";position:absolute;inset:-6px -7px;
+.game--final .sb-row:not(.sb-lost) .sb-well{position:relative}
+.game--final .sb-row:not(.sb-lost) .sb-well::after{content:"";position:absolute;inset:-6px -7px;
   border:3px solid var(--sb-gold);border-radius:48% 52% 45% 55%/55% 45% 55% 45%;transform:rotate(-5deg);pointer-events:none}
 /* A tie has no winner to circle */
 .game--final:not(:has(.sb-lost)) .sb-well::after{display:none}
@@ -595,7 +595,6 @@ a.game.sb:hover{background:var(--sb-black);color:#fff;transform:none}
 .sb-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:36px;padding:5px 0;font-family:var(--font-hand);font-size:17px;line-height:1.1}
 .sb-foot--redzone .sb-result{color:var(--sb-gold)}
 .sb-foot--redzone .sb-result::after{content:" · red zone"}
-.field-holder--empty{height:35px}
 .sb-note{font-family:var(--font-display);font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;text-align:right;opacity:.8}
 
 /* Sticker in the corner: my team, a title game, a close finish */
@@ -610,54 +609,28 @@ a.game.sb:hover{background:var(--sb-black);color:#fff;transform:none}
 .sb-extra .recent-plays{font-family:var(--font-mono)}
 .sb-extra .play{font-size:10px}
 .sb-extra .play-clock{color:var(--sb-red)}
+/* Football field in the paper strip. Short yardage packs the ball and the
+   line into a yard or two, so the team logo rides above the field as a
+   marker, a small ball sits on the spot on the blue line of scrimmage, and
+   the yards still to gain are shaded up to the gold first-down line. */
+.sb-extra .field-holder{--fh:30px;margin:0;padding-top:calc(var(--fh) * .7 + 8px)}
+.sb-extra .field-wrap{margin:0}
+.sb-extra .field{height:var(--fh);background:
+  repeating-linear-gradient(90deg,transparent 0,transparent calc(8.333% - 1px),rgba(28,32,36,.3) calc(8.333% - 1px),rgba(28,32,36,.3) 8.333%),#fffdf6}
+.sb-extra .field-ez{background:var(--sb-maroon);color:#fff;font-size:10px;letter-spacing:.04em}
+.sb-extra .field-los,.sb-extra .field-fd{width:4px;margin-left:-2px;top:0;bottom:-6px;box-shadow:0 0 0 1px var(--ink);z-index:1}
+.sb-extra .field-los{background:#2f6bff}
+.sb-extra .field-fd{background:var(--sb-gold)}
+.sb-extra .field-gain{display:block;position:absolute;top:0;bottom:0;background:rgba(255,210,74,.5)}
+.sb-extra .field-spot{display:block;position:absolute;top:50%;z-index:2;width:12px;height:8px;margin:-5px 0 0 -7px;border-radius:50%;background:#7a3b1d;border:1.5px solid var(--ink)}
+.sb-extra .field-ball--logo{top:auto;bottom:calc(100% + 6px);width:calc(var(--fh) * .7);height:calc(var(--fh) * .7);margin:0 0 0 calc(var(--fh) * -.35)}
+.sb-extra .field-ball--logo img{width:100%;height:100%}
+.sb-extra .field-ball--logo::before{content:"";position:absolute;left:50%;top:100%;margin-left:-1px;width:2px;height:6px;background:var(--ink)}
+.sb-extra .field-ticks{height:16px}
+.sb-extra .field-tick{top:5px;font-size:9px}
+.sb-extra .field-holder--empty{height:calc(var(--fh) * 1.7 + 24px);padding:0}
 
-/* The big board: Spotlight's top game */
-.sb-board{display:grid;grid-template-columns:auto minmax(0,280px) minmax(0,280px) auto;justify-content:center;gap:14px;align-items:center;padding:18px 16px 14px}
-.sb-board .sb-logo{width:clamp(48px,7vw,80px);height:auto;aspect-ratio:1;box-shadow:3px 3px 0 #000}
-.sb-side{min-width:0;display:flex;flex-direction:column;align-items:stretch}
-.sb-side .sb-bar{width:auto;justify-content:center;padding:5px 8px;clip-path:none;border:2px solid var(--ink);position:relative;z-index:1;transform:rotate(-1.4deg)}
-.sb-side+.sb-side .sb-bar{transform:rotate(1.4deg)}
-.sb-side .sb-well{padding:10px 14px}
-.sb-side .sb-well svg{display:block;width:100%;height:auto}
-.sb-badge{display:flex;flex-direction:column;align-items:center;gap:7px}
-.sb-badge .sb-rec{margin:0;text-align:center;white-space:nowrap}
-/* The big board's field sits in the black under the scores */
-.sb-fieldslot{flex:1;display:flex;flex-direction:column;justify-content:center;padding:calc(var(--fh) * .5 + 16px) 22px 22px;
-  --fh:clamp(52px,7vw,96px)}
-.sb-fieldslot .field-wrap{margin:0}
-.sb-fieldslot .field{height:var(--fh);border:3px solid var(--paper);
-  background:repeating-linear-gradient(90deg,transparent 0,transparent calc(8.333% - 2px),rgba(28,32,36,.35) calc(8.333% - 2px),rgba(28,32,36,.35) 8.333%),var(--paper)}
-.sb-fieldslot .field-ez{background:var(--sb-maroon);color:#fff;font-size:clamp(11px,1.5vw,18px);letter-spacing:.06em}
-/* Short yardage packs the ball and the line into a yard or two, so the team
-   logo rides above the field as a marker, a small ball sits on the spot, and
-   the yards still to gain are shaded between it and the gold line. */
-.sb-fieldslot .field-fd{width:5px;margin-left:-2.5px;top:0;bottom:-8px;background:var(--sb-gold);box-shadow:0 0 0 1.5px var(--ink);z-index:1}
-.sb-fieldslot .field-los{width:5px;margin-left:-2.5px;top:0;bottom:-8px;background:#2f6bff;box-shadow:0 0 0 1.5px var(--ink);z-index:1}
-.sb-fieldslot .field-gain{display:block;position:absolute;top:0;bottom:0;background:rgba(255,210,74,.45)}
-.sb-fieldslot .field-spot{display:block;position:absolute;top:50%;z-index:2;width:16px;height:10px;margin:-6px 0 0 -9px;border-radius:50%;background:#7a3b1d;border:2px solid var(--ink)}
-.sb-fieldslot .field-ball--logo{top:auto;bottom:calc(100% + 9px);width:calc(var(--fh) * .5);height:calc(var(--fh) * .5);margin:0 0 0 calc(var(--fh) * -.25)}
-.sb-fieldslot .field-ball--logo img{width:100%;height:100%;filter:drop-shadow(1px 1px 0 rgba(0,0,0,.5))}
-.sb-fieldslot .field-ball--logo::before{content:"";position:absolute;left:50%;top:100%;margin-left:-1.5px;width:3px;height:9px;background:var(--paper)}
-.sb-fieldslot .field-ball::after{margin-top:-8px;border-width:8px}
-.sb-fieldslot .field-ball--r::after{border-left:10px solid var(--paper);margin-left:4px}
-.sb-fieldslot .field-ball--l::after{border-right:10px solid var(--paper);margin-right:4px}
-.sb-fieldslot .field-ticks{height:24px}
-.sb-fieldslot .field-tick{top:6px;color:#d8d1c4;font-size:clamp(11px,1.3vw,15px);font-family:var(--font-display)}
-.sb-fieldslot .field-holder--empty{height:calc(var(--fh) + 24px)}
-.sb-lines{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--n),minmax(24px,44px)) 52px;padding-top:10px;font-family:system-ui,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
-.sb-c{display:flex;align-items:center;justify-content:center;min-height:38px;font-size:20px;border-left:1px solid rgba(255,255,255,.35)}
-.sb-c.sb-h{min-height:22px;font-size:13px;font-weight:700}
-.sb-c.sb-blank{border:0}
-.sb-c.sb-tot{background:var(--paper);color:var(--ink);font-weight:700}
-.sb-c.sb-cur{background:rgba(255,255,255,.16);color:var(--sb-gold)}
-.sb-lines .sb-bar{align-self:center;justify-self:start;margin:4px 10px 4px 0;width:max-content;font-size:13px}
-.sb-lines .sb-rank,.sb-lines .sb-poss{display:none}
 
-/* Spotlight: the top game takes two columns and two rows when there are three */
-.spotlight .games-grid{grid-auto-flow:dense}
-.game--big{grid-column:1 / -1}
-.game.sb.game--big{transform:rotate(-.3deg)}
-@media(min-width:1100px){.game--big{grid-column:span 2;grid-row:span 2}}
 
 /* "More from your teams": the rotating card's label */
 .game.sb .spotlight-cycle-head{margin:0;padding:6px 12px;background:var(--ink);color:var(--paper)}
@@ -670,11 +643,6 @@ a.game.sb:hover{background:var(--sb-black);color:#fff;transform:none}
   .ransom-letters span{border-width:2px;box-shadow:3px 3px 0 var(--ink)}
   .games-grid{gap:28px 0}
   .game.sb{box-shadow:5px 5px 0 var(--ink)}
-  .sb-board{gap:8px;padding:16px 10px 12px}
-  .sb-side .sb-well{padding:6px 8px}
-  .sb-lines{grid-template-columns:minmax(0,1fr) repeat(var(--n),minmax(20px,34px)) 40px}
-  .sb-c{font-size:16px;min-height:32px}
-  .sb-lines .sb-bar{font-size:11px;padding-right:14px}
   .spotlight-head h2,.league-name{font-size:19px}
   .sb-sticker{right:4px}
 }

@@ -432,7 +432,7 @@
     }
     return '<div class="field-wrap"><div class="field" role="img" aria-label="Ball on the ' + (f.pos === 50 ? "50" : f.pos < 50 ? f.away + " " + f.pos : f.home + " " + (100 - f.pos)) + '">' +
       '<span class="field-ez field-ez--l">' + esc(f.away) + '</span><span class="field-ez field-ez--r">' + esc(f.home) + '</span>' +
-      // The yards still to gain, shaded (the big board shows it; see .sb-fieldslot).
+      // The yards still to gain, shaded.
       (f.fd != null ? '<span class="field-gain" style="left:' + x(Math.min(f.pos, f.fd)) + ';width:' + (Math.abs(f.fd - f.pos) / 120 * 100).toFixed(2) + '%"></span>' : '') +
       (f.fd != null ? '<span class="field-fd" style="left:' + x(f.fd) + '"></span>' : '') +
       '<span class="field-los" style="left:' + x(f.pos) + '"></span>' +
@@ -917,12 +917,11 @@
       : null;
 
     // Card extras: the short name for the scoreboard plates, the team color
-    // for its bar, and points by period for the big board's line score.
+    // for its bar.
     const sideOf = c => ({
       name: c.team.displayName, short: c.team.shortDisplayName || c.team.displayName,
       abbr: teamAbbr(c), logo: teamLogo(c), rec: recOf(c), score: c.score, winner: !!c.winner,
       rank: rankOf(c), poss: possOf(c), color: teamColor(c.team),
-      lines: (c.linescores || []).map(l => l.displayValue != null ? l.displayValue : l.value),
     });
 
     return {
@@ -1000,19 +999,12 @@
     return "#4a4a4a";
   }
 
-  // Regulation periods, for the big board's line score.
+  // Regulation periods: when a game is in its last one.
   function regulationPeriods(k) {
     if (k.indexOf("soccer/") === 0 || k === "basketball/mens-college-basketball") return 2;
     if (k.indexOf("hockey/") === 0) return 3;
     if (k.indexOf("baseball/") === 0) return 9;
     return 4;
-  }
-  function periodLabels(g) {
-    const k = g.leagueKey, reg = regulationPeriods(k);
-    const len = Math.max(reg, g.away.lines.length, g.home.lines.length);
-    const extra = k.indexOf("soccer/") === 0 ? "ET" : "OT";
-    return Array.from({ length: len }, (_, i) =>
-      i < reg || k.indexOf("baseball/") === 0 ? String(i + 1) : extra + (i === reg ? "" : i - reg + 1));
   }
 
   // "11:05 • P1" becomes "1ST 11:05" for the status banner. Anything that isn't
@@ -1239,17 +1231,16 @@
     return details;
   }
 
-  // A game as a scoreboard card. Compact by default: one row per team with a
-  // dot-matrix score. opts.big draws the full board instead (Spotlight's top
-  // game): big scores, both logos, and a line score by period.
-  function gameCard(g, leagueLabel, opts) {
-    const big = !!(opts && opts.big);
+  // A game as a compact scoreboard card: one row per team with a dot-matrix
+  // score, a blue strip with the story of the game, and a paper strip for
+  // details.
+  function gameCard(g, leagueLabel) {
     // Where to watch only matters before/during a game — once it's final,
     // nobody's tuning in, and the box score below needs its own clickable
     // <details> (which can't nest inside an <a>).
     const linkable = !!g.gameLink && g.state !== "post";
     const stateCls = g.state === "in" ? " game--live" : g.state === "post" ? " game--final" : " game--pre";
-    const card = el(linkable ? "a" : "div", "game sb" + stateCls + (big ? " game--big" : "") + (g.isMyGame ? " game--me" : ""));
+    const card = el(linkable ? "a" : "div", "game sb" + stateCls + (g.isMyGame ? " game--me" : ""));
     if (linkable) {
       card.href = g.gameLink;
       card.target = "_blank";
@@ -1313,55 +1304,18 @@
     };
     const rec = t => t.rec ? el("div", "sb-rec", esc(t.rec.replace(/^Record /, ""))) : null;
 
-    if (big) {
-      const board = el("div", "sb-board");
-      const side = t => {
-        const s = el("div", "sb-side" + (lost(t) ? " sb-lost" : ""));
-        s.appendChild(bar(t));
-        s.appendChild(well(t));
-        return s;
-      };
-      // Each team's record sits under its logo, so the scores stand alone.
-      const badge = t => {
-        const b = el("div", "sb-badge");
-        b.appendChild(logo(t));
-        const r = rec(t);
-        if (r) b.appendChild(r);
-        return b;
-      };
-      board.append(badge(g.away), side(g.away), side(g.home), badge(g.home));
-      card.appendChild(board);
-    } else {
-      [g.away, g.home].forEach(t => {
-        const row = el("div", "sb-row" + (lost(t) ? " sb-lost" : ""));
-        const who = el("div", "sb-who");
-        who.appendChild(bar(t));
-        const r = rec(t);
-        if (r) who.appendChild(r);
-        row.append(logo(t), who, well(t));
-        card.appendChild(row);
-      });
-    }
+    [g.away, g.home].forEach(t => {
+      const row = el("div", "sb-row" + (lost(t) ? " sb-lost" : ""));
+      const who = el("div", "sb-who");
+      who.appendChild(bar(t));
+      const r = rec(t);
+      if (r) who.appendChild(r);
+      row.append(logo(t), who, well(t));
+      card.appendChild(row);
+    });
 
-    // Blue strip: the line score (big board only), then who leads.
+    // Blue strip: the story of the game.
     const blue = el("div", "sb-blue");
-    if (big) {
-      const labels = periodLabels(g);
-      const lines = el("div", "sb-lines");
-      lines.style.setProperty("--n", labels.length);
-      lines.appendChild(el("span", "sb-c sb-blank"));
-      labels.forEach(l => lines.appendChild(el("span", "sb-c sb-h", esc(l))));
-      lines.appendChild(el("span", "sb-c sb-h sb-tot", "T"));
-      [g.away, g.home].forEach(t => {
-        lines.appendChild(bar(t));
-        labels.forEach((_, i) => {
-          const v = t.lines[i];
-          lines.appendChild(el("span", "sb-c" + (g.state === "in" && g.period === i + 1 ? " sb-cur" : ""), v == null ? "" : esc(v)));
-        });
-        lines.appendChild(el("span", "sb-c sb-tot", noScore(t) ? "" : esc(t.score)));
-      });
-      blue.appendChild(lines);
-    }
     const sticker = cardSticker(g);
     const foot = el("div", "sb-foot" + (g.state === "in" && g.footballSituation && g.footballSituation.redZone ? " sb-foot--redzone" : ""));
     const result = el("span", "sb-result", esc(resultLine(g)));
@@ -1380,22 +1334,14 @@
     // Paper strip for the game's details: field, plays, bases, box score.
     const extra = el("div", "sb-extra");
     // Live football: down, distance and the spot are in the blue strip
-    // (resultLine), the field drawn here: under the scores on the big board,
-    // in the paper strip on a compact card. The field's slot stays, empty
+    // (resultLine), the field drawn here. The field's slot stays, empty
     // between plays, so the card doesn't shrink and grow as ESPN's feed
     // comes and goes.
     if (g.footballSituation || (g.state === "in" && g.leagueKey.indexOf("football/") === 0)) {
       const fs = g.footballSituation;
       const fw = el("div", "field-holder" + (fs && fs.field ? "" : " field-holder--empty"));
       if (fs && fs.field) fw.innerHTML = fieldHtml(fs.field);
-      const board = big && card.querySelector(".sb-board");
-      if (board) {
-        const slot = el("div", "sb-fieldslot");
-        slot.appendChild(fw);
-        board.after(slot);
-      } else {
-        extra.appendChild(fw);
-      }
+      extra.appendChild(fw);
     }
     if (g.baseballSituation) extra.appendChild(baseballSituationPanel(g.baseballSituation));
     if (g.playTeams) extra.appendChild(recentPlaysList(g));
@@ -1606,7 +1552,7 @@
       const others = entries.filter(e => !e.g.isMyGame && !e.spotlightExempt)
         .slice(0, Math.max(0, MAX_SPOTLIGHT_GAMES - mine.length - cycleCardSlot));
       mine.concat(others).sort((a, b) => entries.indexOf(a) - entries.indexOf(b))
-        .forEach(({ g, label }, i) => grid.appendChild(gameCard(g, label, { big: i === 0 })));
+        .forEach(({ g, label }) => grid.appendChild(gameCard(g, label)));
     }
     // The cycling card always renders last, so it lands in the final grid
     // slot (bottom-right in the normal 2-column layout).
