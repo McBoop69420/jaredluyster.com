@@ -618,6 +618,11 @@ a.game.sb:hover{background:var(--sb-black);color:#fff;transform:none}
 .sb-side .sb-well{padding:10px 14px}
 .sb-side .sb-well svg{display:block;width:100%;height:auto}
 .sb-side .sb-rec{text-align:center;margin-top:5px}
+/* The big board's field sits in the black under the scores */
+.sb-fieldslot{flex:1;display:flex;flex-direction:column;justify-content:center;padding:4px 22px 18px}
+.sb-fieldslot .field{border-color:var(--paper);height:24px}
+.sb-fieldslot .field-ez{background:var(--sb-maroon);color:#fff}
+.sb-fieldslot .field-tick{color:#b9b2a6;font-size:9px}
 .sb-lines{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--n),minmax(24px,44px)) 52px;padding-top:10px;font-family:system-ui,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
 .sb-c{display:flex;align-items:center;justify-content:center;min-height:38px;font-size:20px;border-left:1px solid rgba(255,255,255,.35)}
 .sb-c.sb-h{min-height:22px;font-size:13px;font-weight:700}

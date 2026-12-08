@@ -1370,14 +1370,22 @@
     // Paper strip for the game's details: field, plays, bases, box score.
     const extra = el("div", "sb-extra");
     // Live football: down, distance and the spot are in the blue strip
-    // (resultLine), the field drawn here. The field's slot stays, empty
+    // (resultLine), the field drawn here: under the scores on the big board,
+    // in the paper strip on a compact card. The field's slot stays, empty
     // between plays, so the card doesn't shrink and grow as ESPN's feed
     // comes and goes.
     if (g.footballSituation || (g.state === "in" && g.leagueKey.indexOf("football/") === 0)) {
       const fs = g.footballSituation;
       const fw = el("div", "field-holder" + (fs && fs.field ? "" : " field-holder--empty"));
       if (fs && fs.field) fw.innerHTML = fieldHtml(fs.field);
-      extra.appendChild(fw);
+      const board = big && card.querySelector(".sb-board");
+      if (board) {
+        const slot = el("div", "sb-fieldslot");
+        slot.appendChild(fw);
+        board.after(slot);
+      } else {
+        extra.appendChild(fw);
+      }
     }
     if (g.baseballSituation) extra.appendChild(baseballSituationPanel(g.baseballSituation));
     if (g.playTeams) extra.appendChild(recentPlaysList(g));
