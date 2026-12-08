@@ -1319,11 +1319,17 @@
         const s = el("div", "sb-side" + (lost(t) ? " sb-lost" : ""));
         s.appendChild(bar(t));
         s.appendChild(well(t));
-        const r = rec(t);
-        if (r) s.appendChild(r);
         return s;
       };
-      board.append(logo(g.away), side(g.away), side(g.home), logo(g.home));
+      // Each team's record sits under its logo, so the scores stand alone.
+      const badge = t => {
+        const b = el("div", "sb-badge");
+        b.appendChild(logo(t));
+        const r = rec(t);
+        if (r) b.appendChild(r);
+        return b;
+      };
+      board.append(badge(g.away), side(g.away), side(g.home), badge(g.home));
       card.appendChild(board);
     } else {
       [g.away, g.home].forEach(t => {

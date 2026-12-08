@@ -619,7 +619,8 @@ a.game.sb:hover{background:var(--sb-black);color:#fff;transform:none}
 .sb-side+.sb-side .sb-bar{transform:rotate(1.4deg)}
 .sb-side .sb-well{padding:10px 14px}
 .sb-side .sb-well svg{display:block;width:100%;height:auto}
-.sb-side .sb-rec{text-align:center;margin-top:5px}
+.sb-badge{display:flex;flex-direction:column;align-items:center;gap:7px}
+.sb-badge .sb-rec{margin:0;text-align:center;white-space:nowrap}
 /* The big board's field sits in the black under the scores */
 .sb-fieldslot{flex:1;display:flex;flex-direction:column;justify-content:center;padding:calc(var(--fh) * .5 + 16px) 22px 22px;
   --fh:clamp(52px,7vw,96px)}
