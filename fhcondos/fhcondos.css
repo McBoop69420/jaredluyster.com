@@ -1,5 +1,21 @@
 /* Condo Owners Hub. Uses the shared zine tokens (paper on ink, one orange accent, hard shadows). */
 
+/* theme.js sets data-theme on <html>. Dark is the shared theme's own palette; light flips it to
+ * ink on paper. --accent-text is the orange used for words, darkened in light mode to stay readable. */
+:root { --line: var(--paper); --accent-text: var(--accent); --late: #e55a4e; --ok: #7fc890; color-scheme: dark; }
+:root[data-theme="light"] {
+  --bg: #f3ede0;
+  --surface: #fbf7ee;
+  --card: #fbf7ee;
+  --text: #131113;
+  --muted: #5f584f;
+  --line: #131113;
+  --accent-text: #8f4f00;
+  --late: #b3271c;
+  --ok: #1f6b34;
+  color-scheme: light;
+}
+
 body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-body); line-height: 1.5; }
 .wrap { max-width: 980px; margin: 0 auto; padding: 0 16px; }
 
@@ -8,49 +24,55 @@ body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--
 .top h1 { font: 700 1.4rem var(--font-display); margin: 0; }
 .top nav { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .top nav a { color: var(--muted); text-decoration: none; font-size: .9rem; }
-.top nav a:hover { color: var(--accent); }
+.top nav a:hover { color: var(--accent-text); }
+.theme-toggle { margin-left: auto; align-self: center; white-space: nowrap; }
 
 main { padding-bottom: 64px; }
 .status { color: var(--muted); }
 .intro { color: var(--muted); max-width: 70ch; white-space: pre-wrap; }
 
 section { margin-top: 36px; scroll-margin-top: 72px; }
-section > .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 2px solid var(--paper); margin-bottom: 14px; }
+section > .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 2px solid var(--line); margin-bottom: 14px; }
 section h2 { font: 700 1.2rem var(--font-display); margin: 0 0 6px; }
 .empty { color: var(--muted); font-style: italic; }
 
-.card { background: var(--card); border: 2px solid var(--paper); padding: 12px 14px; margin-bottom: 12px; }
+.card { background: var(--card); border: 2px solid var(--line); padding: 12px 14px; margin-bottom: 12px; }
 .card h3 { margin: 0 0 4px; font: 600 1.05rem var(--font-display); }
 .card p { margin: 4px 0; white-space: pre-wrap; }
 .meta { color: var(--muted); font-size: .88rem; }
 .card.pinned { border-color: var(--accent); box-shadow: var(--shadow-soft); }
-.card.late { border-color: #e55a4e; }
+.card.late { border-color: var(--late); }
 .card.soon { border-color: var(--accent); }
 
-.badge { display: inline-block; font-size: .75rem; font-weight: 700; padding: 1px 8px; border: 2px solid var(--paper); margin-right: 6px; text-transform: uppercase; letter-spacing: .04em; }
-.badge.late { border-color: #e55a4e; color: #e55a4e; }
-.badge.soon { border-color: var(--accent); color: var(--accent); }
-.badge.done { border-color: #7fc890; color: #7fc890; }
+.badge { display: inline-block; font-size: .75rem; font-weight: 700; padding: 1px 8px; border: 2px solid var(--line); margin-right: 6px; text-transform: uppercase; letter-spacing: .04em; }
+.badge.late { border-color: var(--late); color: var(--late); }
+.badge.soon { border-color: var(--accent); color: var(--accent-text); }
+.badge.done { border-color: var(--ok); color: var(--ok); }
 
 .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .grid .card { margin: 0; }
-a { color: var(--accent); }
+a { color: var(--accent-text); }
 
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.btn { font: 600 .85rem var(--font-body); background: transparent; color: var(--text); border: 2px solid var(--paper); padding: 4px 12px; cursor: pointer; }
-.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn { font: 600 .85rem var(--font-body); background: transparent; color: var(--text); border: 2px solid var(--line); padding: 4px 12px; cursor: pointer; }
+.btn:hover { border-color: var(--accent); color: var(--accent-text); }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.btn.danger:hover { border-color: #e55a4e; color: #e55a4e; }
+.btn.danger:hover { border-color: var(--late); color: var(--late); }
 
 dialog { background: var(--surface); color: var(--text); border: var(--border-w) solid var(--accent); box-shadow: var(--shadow); padding: 18px; width: min(520px, calc(100vw - 24px)); }
 dialog::backdrop { background: rgba(0,0,0,.6); }
 dialog h2 { margin: 0 0 12px; font: 700 1.15rem var(--font-display); }
 label { display: block; margin: 10px 0 2px; font-size: .85rem; color: var(--muted); }
-input, select, textarea { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 2px solid var(--paper); padding: 6px 8px; }
+input, select, textarea { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 2px solid var(--line); padding: 6px 8px; }
 input[type="checkbox"] { width: auto; margin-right: 6px; }
 textarea { min-height: 90px; resize: vertical; }
 .row { display: flex; gap: 8px; margin-top: 16px; }
-.err { color: #e55a4e; min-height: 1.2em; margin: 8px 0 0; }
+.err { color: var(--late); min-height: 1.2em; margin: 8px 0 0; }
+
+@media (max-width: 720px) {
+  /* title and toggle share the first row; the section links drop below */
+  .top nav { order: 1; flex-basis: 100%; }
+}
 
 @media (max-width: 560px) {
   .top { position: static; }
