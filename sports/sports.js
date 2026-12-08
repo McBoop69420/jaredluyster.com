@@ -435,6 +435,7 @@
       // The yards still to gain, shaded (the big board shows it; see .sb-fieldslot).
       (f.fd != null ? '<span class="field-gain" style="left:' + x(Math.min(f.pos, f.fd)) + ';width:' + (Math.abs(f.fd - f.pos) / 120 * 100).toFixed(2) + '%"></span>' : '') +
       (f.fd != null ? '<span class="field-fd" style="left:' + x(f.fd) + '"></span>' : '') +
+      '<span class="field-los" style="left:' + x(f.pos) + '"></span>' +
       '<span class="field-spot" style="left:' + x(f.pos) + '"></span>' +
       '<span class="field-ball field-ball--' + (f.dir > 0 ? "r" : "l") + (f.logo ? " field-ball--logo" : "") + '" style="left:' + x(f.pos) + '">' +
         (f.logo ? '<img src="' + esc(f.logo) + '" alt="' + esc(f.offense) + ' has the ball">' : "") + '</span></div>' +
