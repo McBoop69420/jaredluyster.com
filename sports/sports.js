@@ -1246,7 +1246,7 @@
       card.target = "_blank";
       card.rel = "noopener";
     }
-    // For My Bets (my-bets.js), which adds its own "+ Bet" button to the card.
+    // Game details kept on the card for scripts and styles that need them.
     card.dataset.eventId = g.eventId;
     card.dataset.league = g.competitionKey || g.leagueKey; // International: the real ESPN competition
     card.dataset.state = g.state;

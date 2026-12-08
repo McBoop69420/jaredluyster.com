@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Betting-adjacent tracking: my paper bets, expert picks consensus from Action Network and CBS Sports, MLB team context (fatigue, rest, road trips, travel, lineup workload), plus live NFL Odds, for the leagues I follow. The quantitative model lives under Models.">
+<meta name="description" content="Betting-adjacent tracking: expert picks consensus from Action Network and CBS Sports, MLB team context (fatigue, rest, road trips, travel, lineup workload), plus live NFL Odds, for the leagues I follow. The quantitative model lives under Models.">
 <title>Sports — Betting</title>
 <link rel="preconnect" href="https://site.api.espn.com">
 <link rel="preconnect" href="https://statsapi.mlb.com">
@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" href="/favicon-32.png" sizes="32x32">
 <link rel="icon" type="image/png" href="/favicon-48.png" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/sports.css?v=87">
+<link rel="stylesheet" href="/sports.css?v=89">
 </head>
 <body>
 <article class="paper">
@@ -25,7 +25,6 @@
       <a class="section-tab" href="/brief/">Brief</a>
       <a class="section-tab section-tab--active" href="/betting/" aria-current="page">Betting</a>
       <a class="section-tab" href="/models/">Models</a>
-      <a class="section-tab" href="/signin/" data-signin>Sign in</a>
     </nav>
   </header>
 
@@ -34,37 +33,6 @@
   <div class="board-toolbar">
     <button class="refresh-btn" id="refreshBtn" type="button">↻ Refresh now</button>
   </div>
-
-  <section class="value-screen" id="myBets" aria-labelledby="myBetsTitle" hidden>
-    <header class="value-screen-head">
-      <div>
-        <h2 id="myBetsTitle">My Bets</h2>
-      </div>
-      <div class="value-screen-meta" id="myBetsMeta">Loading bets&hellip;</div>
-    </header>
-    <div class="value-explain">
-      <p>Your paper bets, in units. To bet a game, tap <strong>+ Bet</strong> on its card on
-        <a href="/">Games</a>, before or during the game: you get DraftKings' spread, moneyline and total for that
-        game (the pre-game lines, once it has started) and can change the number to the one you got. Bets grade themselves from ESPN's scores, and the card
-        shows how yours is doing.</p>
-    </div>
-    <div id="myBetsStatus"></div>
-    <div id="myBetsBody" hidden>
-      <div id="myBetsSummary"></div>
-      <div class="ctx-controls bets-views">
-        <span>Show</span>
-        <button type="button" class="picks-toggle" data-bets-view="open" aria-pressed="true">Open</button>
-        <button type="button" class="picks-toggle" data-bets-view="settled" aria-pressed="false">Settled</button>
-        <button type="button" class="picks-toggle" data-bets-view="all" aria-pressed="false">All</button>
-      </div>
-      <div class="games-grid bets-grid" id="myBetsList"></div>
-    </div>
-    <p class="value-legend">
-      Paper bets in units, no real money &middot; games can be bet before or during play (in-game bets at the number you enter) &middot; graded
-      from ESPN scores, live and final; a postponed or canceled game is no action &middot; win rate and ROI leave
-      pushes out &middot; saved privately to your login: each account has its own bets, the same on every device you sign in on
-    </p>
-  </section>
 
   <section class="value-screen" id="expertPicks" aria-labelledby="expertPicksTitle">
     <header class="value-screen-head">
@@ -275,8 +243,7 @@
 <script src="/team-context.js?v=1"></script>
 <script src="/expert-picks.js?v=2"></script>
 <script src="/picks-ledger.js?v=3"></script>
-<script src="/sports.js?v=104"></script>
-<script src="/my-bets.js?v=10"></script>
+<script src="/sports.js?v=105"></script>
 <script src="/system-bets.js?v=1"></script>
 </body>
 </html>

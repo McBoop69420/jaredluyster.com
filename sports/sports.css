@@ -421,90 +421,11 @@ table.value-slate tr.picks-detail td{white-space:normal;background:var(--card);p
 .picks-side li{margin:1px 0;line-height:1.4}
 .picks-detail p{margin:8px 0 0}
 .picks-toggle[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
-/* My Bets (Betting page) */
+/* Record tiles (System Bets) */
 .bets-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
 .bets-tile{border:2px solid var(--ink);background:var(--card);padding:8px 10px}
 .bets-tile-label{font-family:var(--font-display);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .bets-tile-value{font-family:var(--font-display);font-size:22px;font-weight:700;line-height:1.2}
-.bets-breakdown{margin-top:8px;font-size:.82rem;line-height:1.7}
-.bets-breakdown>div{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:12px}
-.bets-breakdown>div>span{white-space:nowrap}
-.bets-breakdown .bets-breakdown-label{font-family:var(--font-display);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
-.bet-offer{font-family:var(--font-body);font-size:.85rem;font-weight:600;padding:6px 10px;border:1px solid var(--ink);background:var(--paper);color:var(--ink);cursor:pointer;text-align:left;white-space:nowrap;display:flex;justify-content:space-between;gap:10px;flex:1 1 0;min-width:0}
-.bet-offer small{color:var(--muted);font-weight:500}
-.bet-offer:hover:not(:disabled){background:var(--highlight)}
-.bet-offer--on,.bet-offer--on:hover:not(:disabled){background:var(--accent);color:var(--accent-ink)}
-.bet-offer--on small{color:var(--accent-ink)}
-.bet-offer:disabled{cursor:not-allowed;opacity:.45}
-.slip-inputs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
-.slip-inputs label{display:flex;align-items:center;gap:4px;font-size:.78rem;font-weight:600}
-.slip-inputs input{font-family:var(--font-body);font-size:.9rem;padding:4px 6px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);width:76px}
-.slip-inputs input[name=note]{width:100%}
-.slip-actions{display:flex;gap:8px;margin-top:10px;align-items:center}
-.slip-actions .ctx-btn:disabled{opacity:.6;cursor:wait}
-/* "+ Bet" and your bets, on game cards (Games page) */
-.bet-strip{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;justify-content:center;margin-top:8px;padding-top:6px;border-top:1px dotted currentColor}
-.bet-strip .call{font-size:.68rem;padding:1px 6px;text-transform:none}
-.bet-track{flex:1 1 100%;display:flex;flex-direction:column;align-items:center;gap:3px}
-/* A bet's progress bar: spread/ML centred on the line, totals with a finish line */
-.bet-bar{width:100%;max-width:280px}
-.bet-bar-track{position:relative;height:8px;background:var(--paper);border:1px solid var(--ink)}
-.bet-bar-fill{position:absolute;top:0;bottom:0}
-.bet-bar-fill--good{background:#1b8a3f}
-.bet-bar-fill--bad{background:var(--live)}
-.bet-bar-fill--even,.bet-bar-fill--climb{background:var(--accent)}
-.bet-bar-mark{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--ink)}
-.bet-bar-mark--finish{width:3px;margin-left:-1.5px;background:repeating-linear-gradient(var(--ink) 0 3px,var(--paper) 3px 6px)}
-.bet-bar-dot{position:absolute;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border:2px solid var(--ink);border-radius:50%;background:var(--paper)}
-.bet-bar-dot--good{background:#1b8a3f}
-.bet-bar-dot--bad{background:var(--live)}
-.bet-bar-caption{display:flex;justify-content:space-between;gap:8px;margin-top:2px;font-size:.66rem;line-height:1.3;color:var(--muted);white-space:nowrap}
-.bet-bar-target{position:relative;height:13px;margin-bottom:3px}
-.bet-bar-target span{position:absolute;bottom:0;transform:translateX(-50%);font-size:.66rem;font-weight:700;line-height:1.2;white-space:nowrap;color:var(--ink)}
-.bet-leg .bet-bar{margin:3px 0 4px}
-.bet-chip{font-family:var(--font-display);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:3px 9px;border:1px solid var(--ink);background:var(--accent);color:var(--accent-ink);cursor:pointer}
-.bet-chip:hover{background:var(--highlight)}
-/* The one-game bet form */
-.bet-dialog{width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 32px);padding:0;border:2px solid var(--ink);background:var(--paper);color:var(--ink);box-shadow:6px 6px 0 var(--accent)}
-.bet-dialog::backdrop{background:rgba(19,17,19,.55)}
-.bet-form{position:relative;padding:14px 16px 16px;font-size:.9rem}
-.bet-form h3{font-family:var(--font-display);font-size:18px;line-height:1.2;margin:8px 32px 2px 0;text-transform:uppercase}
-.bet-form>.value-note{margin:0 0 10px}
-.bet-dialog-close{position:absolute;top:10px;right:10px;border:1px solid var(--ink);background:var(--paper);color:var(--ink);cursor:pointer;font-size:1.1rem;line-height:1;padding:2px 8px}
-.bet-markets{display:grid;gap:8px}
-.bet-market-label{display:block;font-family:var(--font-display);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:3px}
-.bet-market-sides{display:flex;gap:6px}
-.bet-form-inputs{margin-top:12px;padding-top:10px;border-top:1px dotted var(--ink)}
-.bet-form-totals p{margin:8px 0 0}
-.bet-form-existing{margin-top:12px;padding-top:10px;border-top:1px dotted var(--ink);line-height:1.8}
-.bet-form-existing .call{font-size:.68rem;padding:0 5px}
-.bets-views{margin-top:16px}
-/* My Bets' list: each bet as a card, drawn like its game's card on Games.
-   The left edge goes green while it's winning (or won), red while losing. */
-.bets-grid{margin-top:10px}
-.bets-grid>.value-empty{margin:4px 2px}
-.bet-card--up{border-left-color:#1b8a3f}
-.bet-card--down{border-left-color:var(--live)}
-.bet-card--even{border-left-color:var(--ink)}
-.bet-card-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-.bet-card-head .spotlight-league-tag{margin:0}
-.bet-card-placed{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);white-space:nowrap}
-.bet-card-pick{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:-4px;font-family:var(--font-display);font-size:18px;font-weight:700;line-height:1.1;text-transform:uppercase;letter-spacing:-.01em}
-.bet-card-odds{font-size:15px;color:var(--muted)}
-.bet-card-leg{display:flex;flex-direction:column;gap:6px}
-.bet-card-leg+.bet-card-leg{border-top:1px dotted #b3a98e;padding-top:8px}
-.bet-card-leg-label{font-size:12px}
-.bet-card-leg-label .call{font-size:.68rem;padding:0 5px;margin-left:2px}
-/* The side you bet: its name underlined in the accent */
-.team--pick .team-name{text-decoration:underline 4px var(--accent);text-underline-offset:1px;text-decoration-skip-ink:none}
-.bet-card .bet-bar{max-width:none;margin-top:-2px}
-.bet-card-note{font-size:11px;font-style:italic;color:var(--muted)}
-.bet-card-foot{display:flex;align-items:center;gap:8px;border-top:1px dotted #b3a98e;padding-top:7px}
-.bet-card-foot .call{font-size:.68rem;padding:1px 6px}
-.bet-card-stake{margin-left:auto;font-size:12px;white-space:nowrap}
-.bet-card .bet-actions{border-top:1px dotted #b3a98e;padding-top:7px}
-.bet-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.bet-actions .bet-delete{margin-left:auto;color:var(--live)}
 .tier{display:inline-block;padding:1px 7px;border:1px solid var(--ink);font-size:.76rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em}
 .tier--fresh{background:#e3f3ea;color:#1b8a3f}
 .tier--elevated{background:var(--card);color:var(--ink)}
@@ -584,11 +505,6 @@ a.game.sb:hover{background:var(--sb-black);color:#fff;transform:none}
 .led-on{fill:var(--sb-led)}
 .led-off{fill:var(--sb-led-off)}
 .sb-lost .sb-well,.sb-lost .sb-logo{opacity:.5}
-.game--final .sb-row:not(.sb-lost) .sb-well{position:relative}
-.game--final .sb-row:not(.sb-lost) .sb-well::after{content:"";position:absolute;inset:-6px -7px;
-  border:3px solid var(--sb-gold);border-radius:48% 52% 45% 55%/55% 45% 55% 45%;transform:rotate(-5deg);pointer-events:none}
-/* A tie has no winner to circle */
-.game--final:not(:has(.sb-lost)) .sb-well::after{display:none}
 
 /* Blue strip */
 .sb-blue{margin-top:auto;padding:0 12px;background:var(--sb-blue) radial-gradient(rgba(0,0,0,.28) 1.3px,transparent 1.8px) 0 0/7px 7px;border-top:3px solid var(--ink)}
@@ -602,9 +518,8 @@ a.game.sb:hover{background:var(--sb-black);color:#fff;transform:none}
   background:var(--sb-gold);color:var(--ink);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font-family:var(--font-marker);font-size:13px;transform:rotate(3deg)}
 .sb-sticker--red{background:var(--sb-red);color:#fff}
 
-/* Paper strip for details: field, plays, bases, box score, bets */
-.sb-extra,.game.sb>.bet-strip{display:flex;flex-direction:column;gap:8px;padding:9px 12px 10px;background:var(--paper) var(--grain);color:var(--ink);border-top:3px solid var(--ink);font-family:var(--font-body)}
-.game.sb>.bet-strip{flex-direction:row;margin:0;border-top:2px dashed var(--ink)}
+/* Paper strip for details: field, plays, bases, box score */
+.sb-extra{display:flex;flex-direction:column;gap:8px;padding:9px 12px 10px;background:var(--paper) var(--grain);color:var(--ink);border-top:3px solid var(--ink);font-family:var(--font-body)}
 .sb-extra>*{border-top:0;margin-top:0}
 .sb-extra .recent-plays{font-family:var(--font-mono)}
 .sb-extra .play{font-size:10px}
