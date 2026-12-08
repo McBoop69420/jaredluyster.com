@@ -450,10 +450,11 @@
       const text = situation.shortDownDistanceText
         ? situation.shortDownDistanceText + (spot ? " · " + spot : "")
         : situation.downDistanceText;
-      const dd = /^(\d)(?:st|nd|rd|th)\s*&\s*(goal|\d+)/i.exec(String(situation.shortDownDistanceText || ""));
+      // The card's blue strip: who has it, down and distance, and the spot.
+      const who = abbrById(possId);
+      const strip = situation.downDistanceText ? (who ? who + " ball · " : "") + situation.downDistanceText : text;
       return text ? {
-        text, redZone: !!situation.isRedZone, field: fieldPosition(situation, possId, competitors),
-        board: dd ? { down: dd[1], toGo: /goal/i.test(dd[2]) ? "GOAL" : dd[2], spot: spot ? String(spot).toUpperCase() : "" } : null,
+        text, strip, redZone: !!situation.isRedZone, field: fieldPosition(situation, possId, competitors),
       } : null;
     }
     const play = situation.lastPlay;
@@ -794,7 +795,11 @@
       const url = ESPN + leagueKey + "/summary?event=" + encodeURIComponent(eventId) + "&_=" + Date.now();
       const response = await fetch(url, { cache: "no-store", signal: ctrl.signal });
       clearTimeout(timeout);
-      if (response.ok) entry.plays = parseRecentPlays(await response.json());
+      if (response.ok) {
+        const summary = await response.json();
+        entry.plays = parseRecentPlays(summary);
+        updateStatLine(entry, summary, leagueKey);
+      }
     } catch (e) { /* keep the last good plays */ }
     entry.pending = false;
     entry.fetchedAt = Date.now();
@@ -804,6 +809,24 @@
     document.querySelectorAll(".recent-plays").forEach(list => {
       if (list.dataset.eventId === String(eventId)) paintRecentPlays(list, entry.plays);
     });
+    if (entry.stat) {
+      document.querySelectorAll(".sb-result[data-stat-event]").forEach(line => {
+        if (line.dataset.statEvent === String(eventId) && line.textContent !== entry.stat.text) line.textContent = entry.stat.text;
+      });
+    }
+  }
+
+  // The blue strip on a live basketball card shows the stat that stands out
+  // most (stat-line.js), from the same summary as the plays. Remembers when
+  // the line last changed, so a stat that has sat there a minute can give
+  // way to the runner-up.
+  function updateStatLine(entry, summary, leagueKey) {
+    if (typeof StatLine === "undefined") return;
+    const now = Date.now();
+    const line = StatLine.pick(summary, leagueKey, entry.stat, now);
+    if (!line) return;
+    if (!entry.stat || entry.stat.key !== line.key) entry.stat = { key: line.key, text: line.text, since: now };
+    else entry.stat.text = line.text;
   }
 
   function refreshRecentPlays() {
@@ -1004,6 +1027,8 @@
 
   // The line along the bottom of a card: who leads, or when it starts.
   function resultLine(g) {
+    // Live football says where the ball is instead of repeating the score.
+    if (g.state === "in" && g.footballSituation) return g.footballSituation.strip || g.footballSituation.text;
     if (g.state === "pre") {
       const mins = g.kickoffMs ? Math.round((g.kickoffMs - Date.now()) / 60000) : null;
       if (mins == null || mins < 0 || mins >= 24 * 60) return g.broadcast ? "On " + g.broadcast : "";
@@ -1328,8 +1353,15 @@
       blue.appendChild(lines);
     }
     const sticker = cardSticker(g);
-    const foot = el("div", "sb-foot");
-    foot.appendChild(el("span", "sb-result", esc(resultLine(g))));
+    const foot = el("div", "sb-foot" + (g.state === "in" && g.footballSituation && g.footballSituation.redZone ? " sb-foot--redzone" : ""));
+    const result = el("span", "sb-result", esc(resultLine(g)));
+    if (g.playTeams) {
+      // Live basketball: the standout stat replaces the lead (already on the scoreboard).
+      result.dataset.statEvent = g.eventId;
+      const cached = recentPlaysCache.get(g.eventId);
+      if (cached && cached.stat) result.textContent = cached.stat.text;
+    }
+    foot.appendChild(result);
     if (g.note && !(sticker && sticker.text === g.note)) foot.appendChild(el("span", "sb-note", esc(g.note)));
     blue.appendChild(foot);
     card.appendChild(blue);
@@ -1337,26 +1369,15 @@
 
     // Paper strip for the game's details: field, plays, bases, box score.
     const extra = el("div", "sb-extra");
-    // A live football card always keeps the situation line, blank between
-    // plays, so the card doesn't shrink and grow as ESPN's feed comes and goes.
+    // Live football: down, distance and the spot are in the blue strip
+    // (resultLine), the field drawn here. The field's slot stays, empty
+    // between plays, so the card doesn't shrink and grow as ESPN's feed
+    // comes and goes.
     if (g.footballSituation || (g.state === "in" && g.leagueKey.indexOf("football/") === 0)) {
       const fs = g.footballSituation;
-      if (fs && fs.field) {
-        const fw = el("div", "field-holder");
-        fw.innerHTML = fieldHtml(fs.field);
-        extra.appendChild(fw);
-      }
-      if (fs && fs.board) {
-        const b = fs.board;
-        const cell = (label, val) => '<span class="down-cell"><span class="down-label">' + label + '</span><span class="down-val">' + esc(val) + '</span></span>';
-        const bd = el("div", "down-board" + (fs.redZone ? " down-board--redzone" : ""));
-        bd.setAttribute("aria-label", fs.text);
-        bd.innerHTML = cell("DOWN", b.down) + cell("TO GO", b.toGo) + (b.spot ? cell("BALL ON", b.spot) : "");
-        extra.appendChild(bd);
-      } else {
-        extra.appendChild(el("div", "football-situation" + (fs && fs.redZone ? " football-situation--redzone" : ""),
-          fs ? esc(fs.text) : "&nbsp;"));
-      }
+      const fw = el("div", "field-holder" + (fs && fs.field ? "" : " field-holder--empty"));
+      if (fs && fs.field) fw.innerHTML = fieldHtml(fs.field);
+      extra.appendChild(fw);
     }
     if (g.baseballSituation) extra.appendChild(baseballSituationPanel(g.baseballSituation));
     if (g.playTeams) extra.appendChild(recentPlaysList(g));
