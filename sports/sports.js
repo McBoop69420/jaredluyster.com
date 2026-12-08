@@ -1010,7 +1010,6 @@
   // "11:05 • P1" becomes "1ST 11:05" for the status banner. Anything that isn't
   // a plain clock (innings, "Halftime", "End of 2nd") is shown as ESPN words it.
   function periodName(k, n) {
-    if (k.indexOf("soccer/") === 0) return n === 1 ? "1H" : n === 2 ? "2H" : n <= 4 ? "ET" : "PK";
     if (k === "basketball/mens-college-basketball") return n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "OT" : (n - 2) + "OT";
     if (k.indexOf("football/") === 0 || k.indexOf("basketball/") === 0) return n <= 4 ? "Q" + n : n === 5 ? "OT" : (n - 4) + "OT";
     return "P" + n;
@@ -1018,7 +1017,11 @@
   function statusLabel(g) {
     if (g.state !== "in") return g.statusText;
     const m = /^(\d{1,2}:\d{2}|\d{1,2}\.\d|\d{1,3}['’]?(?:\s*\+\s*\d{1,2}['’]?)?)\s*•\s*P(\d+)$/.exec(g.statusText || "");
-    return m ? periodName(g.leagueKey || "", Number(m[2])) + " " + m[1] : g.statusText;
+    if (!m) return g.statusText;
+    // Soccer's minute already says which half (and extra time): "35'", "45'+2'".
+    // Only a shootout gets a word.
+    if ((g.leagueKey || "").indexOf("soccer/") === 0) return Number(m[2]) >= 5 ? "Pens" : m[1];
+    return periodName(g.leagueKey || "", Number(m[2])) + " " + m[1];
   }
 
   // The line along the bottom of a card: who leads, or when it starts.
