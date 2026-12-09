@@ -4,7 +4,7 @@
 // 1. Grades every open bet whose game is over (final score, closing line), or
 //    marks it no action if the game was canceled or postponed.
 // 2. Logs today's (ET) qualifying bets at the line and price posted right now.
-//    Run at 6:00 AM ET by scripts/picks-ledger.sh, so "the 6 AM line" is literal;
+//    Run at 5:00 AM ET by scripts/picks-ledger.sh, so "the 5 AM line" is literal;
 //    a later hand run logs at that later line (each bet keeps its loggedAt).
 //
 // Writes sports/system-bets/<rule>.json only when it changes (one bet per line),

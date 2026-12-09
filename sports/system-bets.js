@@ -6,7 +6,7 @@
  * experts on the total, 75%+ on one side). It came out of the Expert Leaderboard,
  * where that lean went 24-13 (64.9%) from 2026-08-27 to 2026-10-18 on win rate
  * alone. Each qualifying game is bet 1 unit on the experts' side, at Action
- * Network's Consensus line and price as of the 6:00 AM ET run on game day, and
+ * Network's Consensus line and price as of the 5:00 AM ET run on game day, and
  * graded from the final score. The closing line is kept too, so the record says
  * whether the bets beat the market's final number (closing-line value), the
  * better test of an edge over a small sample.
@@ -187,7 +187,7 @@
         t.clvN ? t.beatClose + " of " + t.clvN + " beat the close" : "once games close", plClass(t.avgClv || 0)) +
       "</div>";
     if (!bets.length) {
-      return html + '<p class="value-empty">No bets yet. The first ones are logged at 6:00 AM ET on the next day with college games.</p>';
+      return html + '<p class="value-empty">No bets yet. The first ones are logged at 5:00 AM ET on the next day with college games.</p>';
     }
     const rows = bets.slice().sort((a, b) => (b.start || "").localeCompare(a.start || "")).map(b => {
       const pick = (b.side === "over" ? "Over " : "Under ") + b.line + " " + '<span class="value-note">' + esc(fmtOdds(b.odds)) + "</span>";
@@ -206,7 +206,7 @@
         "</td><td>" + result + "</td></tr>";
     }).join("");
     return html + '<div class="value-slate-wrap"><table class="value-slate"><thead><tr><th>Date</th><th>Game</th>' +
-      "<th>Bet (6 AM line)</th><th>Experts</th><th>Close</th><th>Result</th></tr></thead><tbody>" + rows + "</tbody></table></div>";
+      "<th>Bet (5 AM line)</th><th>Experts</th><th>Close</th><th>Result</th></tr></thead><tbody>" + rows + "</tbody></table></div>";
   }
 
   // The page's league filter (sports.js keeps it in localStorage): the panel is

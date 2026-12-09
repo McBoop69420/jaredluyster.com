@@ -1,6 +1,6 @@
 ' Runs picks-ledger.sh with no console window, appending its output to
 ' C:\Users\Jared Server\picks-ledger\picks-ledger.log. Scheduled Task
-' "Sports Picks Ledger" (daily 6:00 AM, as the logged-on user so git can push
+' "Sports Picks Ledger" (daily 5:00 AM ET, as the logged-on user so git can push
 ' with the Windows credential manager) points at this file in the dedicated
 ' clone. Window style 0 = hidden; True = wait, so the script's exit code
 ' becomes the task's last result.
