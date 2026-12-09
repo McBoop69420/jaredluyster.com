@@ -1,44 +1,79 @@
-# Wizard Battle Website
+# jaredluyster.com
 
-This directory is tracked as its own Git repository, separate from the main Wizard Battle game/app repository in the parent folder.
+Source for jaredluyster.com and its subdomains. Every site here is static: no build step and no
+package manager. Each one is a folder, and a handful of Cloudflare Pages projects, plus GitHub
+Pages, each serve a different slice of the repo.
 
-## Files
+This repo is **public**. Private data (calendar entries, comic plans, condo documents, access
+allowlists) lives in Cloudflare R2 and Pages secrets, never in a commit.
 
-- `index.html` - website landing page
-- `shared-theme.css` - shared website styles
-- `cards-data.js` - website card data
-- `wizard-hat.png` - website asset
-- `radio.html` - Jared Luyster Radio player page (now-playing widget + live stream)
+## What deploys where
 
-## Radio
+| Host | Serves | Deploys |
+|---|---|---|
+| Cloudflare Pages `jaredluyster-com` | The repo root: `jaredluyster.com`, `www`, and the tool subdomains below | Git-integrated, every push to `main` |
+| Cloudflare Pages `mcboop-daily` | `news/` (news.) and `calendar/` (calendar.) | `.github/workflows/deploy-mcboop-daily.yml`, on pushes touching those folders |
+| Cloudflare Pages `mcboop-sports` | `sports/` (sports.) | Git-integrated, root directory `sports/`, every push to `main` |
+| Cloudflare Pages (bluegrasscube) | `bluegrasscube/` (bluegrasscube.) | Git-integrated, root directory `bluegrasscube/` |
+| GitHub Pages | `docs/` (wizardbattle.) | Every push to `main` |
+| Cloudflare Worker `roto-draft-room` | `roto-worker/`, the Roto multiplayer Durable Object | By hand: `npx wrangler deploy --config roto-worker/wrangler.toml` |
 
-`radio.html` is a public player for a self-hosted internet radio station. The streaming
-service itself is **not** in this repo — it lives in a separate private repo
-(`McBoop69420/radio-service`) and runs on a persistent host with the local music files.
+Not in this repo: the radio stream (private `radio-service` repo, self-hosted behind a Cloudflare
+Tunnel; `radio/` here is only the player page), `bcs.jaredluyster.com` (`bcs-website` repo) and
+`bluegrasstcg.online` (`bluegrasstcg` repo).
 
-- Live stream: `https://radio.jaredluyster.com/stream.mp3`
-- Status JSON: `https://radio.jaredluyster.com/status.json`
-- `radio.html` polls the status endpoint every 15s for the current track + on-air state.
+## Tool subdomains on the root project
 
-The static site (GitHub Pages) serves `radio.html` but cannot run the streaming service.
-Deploy the radio service separately and point DNS / a reverse proxy at
-`https://radio.jaredluyster.com/`.
+`functions/_middleware.ts` rewrites `<name>.jaredluyster.com` onto the matching folder. It also
+404s files that must never be served (`wrangler.toml`, `roto-worker/`, anything under `tests/`).
 
-## Marketplace payments
+| Subdomain | Folder | Backend |
+|---|---|---|
+| roto. | `roto/` | `functions/roto/api` → `roto-draft-room` Durable Object |
+| social. | `social/` | `functions/social/api` → R2 |
+| comic. | `comic/` | `functions/comic/api` → R2 (public reader, private planner) |
+| fhcondos. | `fhcondos/` | `functions/fhcondos/api` → R2 |
+| redzone. | `redzone/` | `functions/redzone/api` (bet store not configured; answers 503) |
+| qr., rebuild., wintergreen., radio. | same names | none |
 
-The marketplace uses PayPal Checkout with server-side order creation and capture.
-Configure the client ID, client secret, and sandbox/live mode from the marketplace
-admin settings. Deployment environment variables can override those settings:
+Private APIs check the Cloudflare Access JWT themselves (`functions/redzone/_lib/access.ts`) and
+fail closed with a 503 until their allowlist secret is set.
 
-- `PAYPAL_CLIENT_ID`
-- `PAYPAL_CLIENT_SECRET`
-- `PAYPAL_ENVIRONMENT` (`sandbox` while testing, then `live`)
-- `PAYPAL_CURRENCY` (`USD` by default)
+To add a tool subdomain: add the folder, add it to `SUBDOMAIN_ROOTS` in
+`functions/_middleware.ts`, then add the custom domain to the `jaredluyster-com` Pages project.
 
-The client secret must stay in the deployment environment or the protected settings
-database and must not be committed.
-The cart continues to support cash-at-pickup reservations when PayPal is unavailable.
+## Scheduled jobs
 
-## Source Control
+Three Windows Scheduled Tasks on JARED-SERVER each run a script from `scripts/` in their own
+dedicated clone. They pull `main`, generate data, and commit and push only if something changed.
+The push is what redeploys.
 
-Run Git commands from inside `website/` to manage the site history independently from the main game project.
+- **Sports Picks Ledger** (5:00 AM ET): `scripts/picks-ledger.sh` writes `sports/picks-history/`
+  and `sports/system-bets/`.
+- **Sports Daily Brief** (7:30 AM ET): `scripts/sports-brief.sh` writes
+  `sports/brief/snapshot.json`.
+- **Comic Tracker** (6:00 AM and 6:00 PM ET): `scripts/comic-tracker/run-comic-tracker.sh` writes `calendar/comics.json`.
+
+## Tests
+
+Node's built-in runner, no install needed:
+
+```bash
+node --test tests/*.test.mjs
+node --test roto/tests/*.test.js roto-worker/tests/*.test.js qr/tests/qr.test.js
+node --test comic/tests/api.test.mjs fhcondos/tests/api.test.mjs redzone/tests/*.test.*
+```
+
+Only `tests/news-worker.test.mjs` runs in CI, as part of the news + calendar deploy.
+
+## Local preview
+
+```bash
+npx wrangler pages dev .        # root project, with functions/
+npx wrangler pages dev sports   # sports, with its _worker.js
+```
+
+## Operations docs
+
+`DEPLOY.md` and `INFRASTRUCTURE.md` hold per-site setup history, Access policies, R2 buckets and
+machine details. They are gitignored on purpose and kept on JARED-SERVER only.
