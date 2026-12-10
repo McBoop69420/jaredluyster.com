@@ -481,6 +481,8 @@ a.game.sb:hover{background-color:var(--sb-black);color:#fff;outline:3px solid va
   background:radial-gradient(circle at 34% 30%,rgba(255,255,255,.75) 0 3px,transparent 4px),
     radial-gradient(circle,var(--pin) 55%,color-mix(in srgb,var(--pin),#000 35%));
   box-shadow:3px 4px 0 rgba(0,0,0,.4)}
+/* A corner sticker can run long, so its card is pinned left of centre */
+.game.sb:has(.sb-sticker)::before{left:18%}
 .game.sb:nth-child(4n+3)::before{width:92px;height:24px;top:-14px;margin-left:-46px;border:0;border-radius:0;box-shadow:none;
   background:rgba(214,196,140,.72);transform:rotate(-3deg);clip-path:polygon(3% 0,100% 4%,96% 30%,100% 55%,97% 100%,0 96%,4% 68%,0 40%)}
 

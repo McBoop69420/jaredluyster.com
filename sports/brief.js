@@ -23,64 +23,102 @@
     return m && m[1] <= yesterday ? m[1] : yesterday;
   }
 
-  function teamLine(t, pre) {
-    return '<div class="brief-line' + (t.winner ? " win" : "") + '">' +
-      '<span class="t">' + (t.logo ? '<img src="' + esc(t.logo) + '" alt="" loading="lazy">' : "") +
-      (t.rank ? '<span class="rk">' + t.rank + "</span>" : "") + esc(t.name) +
-      (pre && t.rec ? ' <span class="rk">' + esc(t.rec) + "</span>" : "") + "</span>" +
-      '<span class="s">' + (pre ? "" : esc(t.score)) + "</span></div>";
-  }
+  const SB = window.Scoreboard;
 
+  // A game as the same scoreboard card Games uses: a status pennant, one row
+  // per team with its colored bar and a dot-matrix score, a blue strip with
+  // the result, and a paper strip for why it matters and ESPN's recap.
   function gameCard(g) {
     const pre = g.preview && !g.live;
-    let html = '<div class="brief-game' + (g.mine ? " mine" : "") + '">' + teamLine(g.away, pre) + teamLine(g.home, pre);
+    const state = g.preview ? (g.live ? "live" : "pre") : "final";
+    const status = g.preview ? g.when : (g.detail ? g.detail.replace(/^FT(?=-|$)/, "Final").replace("Final-", "Final/") : "Final");
+    const tv = g.preview && g.tv ? '<span class="sb-tv">' + esc(g.tv) + "</span>" : "";
+    let html = '<div class="game sb game--' + state + (g.mine ? " game--me" : "") + '">' +
+      '<div class="sb-top"><div class="sb-status">' + (g.live ? '<span class="sb-dot"></span>' : "") + esc(status) + "</div>" +
+      '<div class="sb-meta"><span class="sb-league">' + esc(g.league.label) + "</span>" + tv + "</div></div>";
+
+    const noScore = t => pre || t.score == null || t.score === "";
+    const slots = Math.max(2, ...[g.away, g.home].map(t => noScore(t) ? 2 : String(t.score).length));
+    const decided = !g.preview && (g.away.winner || g.home.winner);
+    [g.away, g.home].forEach(t => {
+      const color = SB.teamColor({ color: t.color, alternateColor: t.alt });
+      const logo = t.logo ? '<img src="' + esc(t.logo) + '" alt="" loading="lazy">'
+        : '<span class="sb-abbr">' + esc((t.abbr || t.name || "").slice(0, 3)) + "</span>";
+      html += '<div class="sb-row' + (decided && !t.winner ? " sb-lost" : "") + '">' +
+        '<span class="sb-logo">' + logo + "</span>" +
+        '<div class="sb-who"><span class="sb-bar" style="--tc:' + color + ";--tk:" + SB.inkOn(color) + '">' +
+        (t.rank ? '<span class="sb-rank">#' + t.rank + "</span>" : "") +
+        '<span class="sb-name">' + esc(t.short || t.name) + "</span></span>" +
+        (t.rec ? '<div class="sb-rec">' + esc(t.rec) + "</div>" : "") + "</div>" +
+        '<div class="sb-well" role="img" aria-label="' + esc(t.name + ": " + (noScore(t) ? "no score yet" : t.score)) + '">' +
+        SB.ledSvg(noScore(t) ? "--" : t.score, slots) + "</div></div>";
+    });
+
+    html += '<div class="sb-blue"><div class="sb-foot"><span class="sb-result">' + esc(resultLine(g)) + "</span></div></div>";
+    const sticker = g.mine ? ["My team", " sb-sticker--red"] : g.note ? [g.note, ""] : null;
+    if (sticker) html += '<span class="sb-sticker' + sticker[1] + '">' + esc(sticker[0]) + "</span>";
+
+    const link = g.url ? ' <a href="' + esc(g.url) + '" target="_blank" rel="noopener">' + (g.preview ? "Game page" : "Full recap") + "</a>" : "";
+    let story = "";
     if (g.preview) {
-      const pm = [g.when, g.tv, g.line, g.league.intl ? g.league.label : "", g.note].filter(Boolean).join(" · ");
-      html += '<div class="brief-meta">' + (g.live ? "<b>Live</b> · " : "") + esc(pm) + "</div>";
-      if (g.why && !g.mine) html += '<p class="brief-recap"><b>Why it made the list:</b> ' + esc(g.why) + "</p>";
-      return html + "</div>";
-    }
-    const meta = [g.league.intl ? g.league.label : "", g.note, g.detail].filter(Boolean).join(" · ");
-    if (meta) html += '<div class="brief-meta">' + esc(meta) + "</div>";
-    const link = g.url ? ' <a href="' + esc(g.url) + '" target="_blank" rel="noopener">Full recap</a>' : "";
-    if (g.why) {
+      if (g.why && !g.mine) story = "<b>Why it made the list:</b> " + esc(g.why);
+    } else if (g.why) {
       // Why it mattered first, then ESPN's one-line headline for what happened.
-      html += '<p class="brief-recap"><b>' + esc(g.why) + "</b>" +
-        (g.recap && g.recap.title ? " " + esc(g.recap.title) + "." : "") + link + "</p>";
+      story = "<b>" + esc(g.why) + "</b>" + (g.recap && g.recap.title ? " " + esc(g.recap.title) + "." : "");
     } else if (g.recap) {
-      html += '<p class="brief-recap">' + (g.recap.title ? "<b>" + esc(g.recap.title) + ".</b> " : "") +
-        (g.recap.body ? esc(g.recap.body.replace(/^[—–-]\s*/, "")) : "") + link + "</p>";
+      story = (g.recap.title ? "<b>" + esc(g.recap.title) + ".</b> " : "") +
+        (g.recap.body ? esc(g.recap.body.replace(/^[—–-]\s*/, "")) : "");
     }
+    if (story || link) html += '<div class="sb-extra"><p class="brief-recap">' + story + link + "</p></div>";
     return html + "</div>";
   }
 
-  const label = g => Object.assign({}, g, { note: [g.league.label, g.note].filter(Boolean).join(" · ") });
+  // The blue strip: who won (or leads), else the betting line, else the channel.
+  function resultLine(g) {
+    const a = Number(g.away.score), h = Number(g.home.score);
+    const scored = g.away.score !== "" && g.home.score !== "" && Number.isFinite(a) && Number.isFinite(h);
+    if (!g.preview || (g.live && scored)) {
+      if (!scored) return "";
+      const short = t => t.short || t.name;
+      if (a === h) return g.live ? "All square" : (/^soccer\//.test(g.league.key) ? "Draw" : "Tied");
+      const lead = a > h ? g.away : g.home;
+      return short(lead) + (g.live ? " lead by " : " win by ") + Math.abs(a - h);
+    }
+    return g.line || (g.tv ? "On " + g.tv : "");
+  }
+
   const count = n => n + (n === 1 ? " game" : " games");
+
+  // A section head, drawn like a league's pennant on Games.
+  const head = (title, small) => '<div class="league-head"><h3 class="league-name">' + esc(title) + "</h3>" +
+    (small ? '<span class="brief-count">' + esc(small) + "</span>" : "") + "</div>";
+  const grid = games => '<div class="games-grid">' + games.map(gameCard).join("") + "</div>";
+
 
   // One half of the page: My Teams, then the top 10 of everything else.
   function half(sel, o) {
-    let html = "";
-    if (sel.mine.length) {
-      html += '<h3 class="sec"><span>My Teams</span><small>' + count(sel.mine.length) + "</small></h3>" + sel.mine.map(g => gameCard(label(g))).join("");
-    } else {
-      html += '<h3 class="sec"><span>My Teams</span></h3><div class="brief-status">' + o.none + "</div>";
-    }
+    let html = sel.mine.length
+      ? head("My Teams", count(sel.mine.length)) + grid(sel.mine)
+      : head("My Teams") + '<div class="brief-status">' + o.none + "</div>";
     if (sel.others.length) {
-      html += '<h3 class="sec"><span>Top ' + sel.others.length + " Around Sports</span><small>of " + sel.otherTotal +
-        " other " + o.noun + "</small></h3>" + sel.others.map(g => gameCard(label(g))).join("");
+      html += head("Top " + sel.others.length + " Around Sports", "of " + sel.otherTotal + " other " + o.noun) + grid(sel.others);
     }
     return html;
   }
 
+  // The page's two halves, drawn like Games' Spotlight head.
+  const part = (title, kicker) => '<div class="spotlight-head"><div><span class="spotlight-kicker">' + esc(kicker) +
+    '</span><h2>' + esc(title) + "</h2></div></div>";
+
   function render(brief) {
     const recap = brief.recap, pre = brief.preview;
     let html = "";
-    if (pre) html += '<h2 class="brief-part">Yesterday\'s Recap</h2>';
+    if (pre) html += part("Yesterday's Recap", "Finals");
     html += recap.total
       ? half(recap, { none: "None of my teams played.", noun: "finals" })
       : '<div class="brief-status">No finished games found for this day' + (brief.failed ? " (some leagues failed to load)" : "") + ".</div>";
     if (pre) {
-      html += '<h2 class="brief-part">Today\'s Preview</h2>';
+      html += part("Today's Preview", "Coming up");
       html += pre.total
         ? half(pre, { none: "None of my teams play today.", noun: "games today" })
         : '<div class="brief-status">No upcoming games found for today.</div>';
@@ -107,7 +145,7 @@
       const res = await fetch("/brief/snapshot.json", { cache: "no-cache" });
       if (!res.ok) return null;
       const snap = await res.json();
-      return snap && snap.version === 1 && snap.recapDate === iso && snap.recap && snap.preview ? snap : null;
+      return snap && snap.version === 2 && snap.recapDate === iso && snap.recap && snap.preview ? snap : null;
     } catch (e) {
       return null;
     }

@@ -181,6 +181,11 @@
       const r = c.curatedRank && c.curatedRank.current;
       return {
         name: c.team.displayName,
+        // For the scoreboard card: the short name on the team's colored bar.
+        short: c.team.shortDisplayName || c.team.displayName,
+        abbr: c.team.abbreviation || "",
+        color: c.team.color || "",
+        alt: c.team.alternateColor || "",
         logo: c.team.logo || (c.team.logos && c.team.logos[0] && c.team.logos[0].href) || "",
         score: c.score,
         rec: (c.records && c.records[0] && c.records[0].summary) || "",
@@ -278,7 +283,7 @@
       withPreview ? loadDay(today, "pre") : null,
     ]);
     return {
-      version: 1,
+      version: 2, // 2: teams carry short name, abbreviation and colors for the scoreboard cards
       generatedAt: new Date().toISOString(),
       recapDate,
       previewDate: withPreview ? today : null,
