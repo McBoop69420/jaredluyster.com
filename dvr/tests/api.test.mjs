@@ -8,7 +8,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { onRequest } from "../../functions/dvr/api/[[path]].ts";
-import { addVideo, applyPatch, emptyQueue, isThumbName, MAX_ITEMS, normalizeQueue, parsePatch, parseYouTubeId } from "../../functions/dvr/_lib/dvr.ts";
+import { addVideo, applyPatch, emptyQueue, importPlaylist, isThumbName, MAX_ITEMS, normalizePlaylist, normalizeQueue, parsePatch, parseYouTubeId, removeVideo } from "../../functions/dvr/_lib/dvr.ts";
 
 function fakeR2() {
   const store = new Map();
@@ -212,6 +212,52 @@ test("serves the Plex snapshot and its posters", async () => {
   assert.equal(thumb.headers.get("Content-Type"), "image/jpeg");
   assert.equal((await call(e, "thumb/43-1.jpg")).status, 404);
   assert.equal((await call(e, "thumb/..%2Fqueue.json")).status, 404);
+});
+
+test("playlist import: new videos in, newest first, removed ones stay out", () => {
+  const now = new Date("2026-12-10T12:00:00Z");
+  const pl = normalizePlaylist({
+    syncedAt: "2026-12-10T11:00:00Z",
+    title: "DVR",
+    items: [
+      { id: "aaaaaaaaaaa", title: "Older", channel: "C", channelUrl: "https://www.youtube.com/channel/x", addedAt: "2026-12-01T00:00:00Z", duration: 600 },
+      { id: "bbbbbbbbbbb", title: "Newer", addedAt: "2026-12-05T00:00:00Z", embeddable: false },
+      { id: "bbbbbbbbbbb", title: "dupe" },
+      { id: "bad" },
+      { id: "ccccccccccc", title: "Pasted already", addedAt: "2026-12-06T00:00:00Z", channelUrl: "javascript:x" },
+    ],
+  });
+  assert.equal(pl.items.length, 3);
+  assert.equal(pl.items[2].channelUrl, "");
+  let q = addVideo(emptyQueue(), "ccccccccccc", { title: "Mine", channel: "", channelUrl: "", embeddable: true }, now).queue;
+  q = applyPatch(q, "ccccccccccc", { watched: true }, now);
+  const r = importPlaylist(q, pl, now);
+  assert.equal(r.added, 2);
+  assert.deepEqual(r.queue.items.map((i) => i.id), ["bbbbbbbbbbb", "aaaaaaaaaaa", "ccccccccccc"]);
+  assert.equal(r.queue.items[0].embeddable, false);
+  assert.equal(r.queue.items[1].duration, 600);
+  assert.equal(r.queue.items[1].addedAt, "2026-12-01T00:00:00.000Z");
+  assert.equal(r.queue.items[2].watched, true, "a video already queued is left as it was");
+  assert.equal(importPlaylist(r.queue, pl, now), null, "nothing new the second time");
+  // Removed here, still in the playlist: stays out. imported survives other changes and a reload.
+  const removed = normalizeQueue(JSON.parse(JSON.stringify(removeVideo(r.queue, "aaaaaaaaaaa"))));
+  assert.equal(removed.imported.length, 3);
+  assert.equal(importPlaylist(removed, pl, now), null);
+  assert.equal(normalizePlaylist(null), null);
+});
+
+test("state takes new playlist videos into the queue once", async () => {
+  const bucket = fakeR2();
+  await bucket.put("youtube-playlist.json", JSON.stringify({ syncedAt: "2026-12-10T11:00:00Z", title: "DVR", items: [{ id: "ddddddddddd", title: "From the playlist" }] }));
+  const e = env({}, bucket);
+  let body = await (await call(e, "state")).json();
+  assert.deepEqual(body.queue.items.map((i) => i.id), ["ddddddddddd"]);
+  assert.deepEqual(body.playlist, { title: "DVR", syncedAt: "2026-12-10T11:00:00.000Z", count: 1 });
+  assert.equal((await call(e, "queue/ddddddddddd", { method: "DELETE" })).status, 200);
+  body = await (await call(e, "state")).json();
+  assert.equal(body.queue.items.length, 0, "a removed video doesn't come back");
+  body = await (await call(env(), "state")).json();
+  assert.equal(body.playlist, null);
 });
 
 test("fails closed: wrong host, no bucket, no owner list, no login", async () => {

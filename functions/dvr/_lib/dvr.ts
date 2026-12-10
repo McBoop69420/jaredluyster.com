@@ -1,6 +1,8 @@
-// The DVR's data: a private watch queue of YouTube videos (`queue.json` in the DVR bucket) and a
-// read-only snapshot of the Plex server (`plex.json`, written by scripts/dvr-plex-sync.ps1 on
-// JARED-SERVER). Nothing is recorded or downloaded; YouTube plays from YouTube, Plex from Plex.
+// The DVR's data: a private watch queue of YouTube videos (`queue.json` in the DVR bucket), a
+// read-only snapshot of Plex (`plex.json`, written by scripts/dvr-plex-sync.ps1 on JARED-SERVER),
+// and the videos in the owner's private YouTube playlist called "DVR" (`youtube-playlist.json`,
+// written by scripts/dvr-youtube-sync.ps1), which flow into the queue. Nothing is recorded or
+// downloaded; YouTube plays from YouTube, Plex from Plex.
 //
 // Pure functions only (no R2, no Request) so the rules can be unit-tested directly. This file
 // exports helpers only (no onRequest*), so Pages doesn't turn it into a route.
@@ -18,10 +20,13 @@ export type QueueItem = {
   embeddable: boolean; // false when the uploader blocks embedding: the page links out instead
 };
 
-export type Queue = { version: 1; items: QueueItem[] };
+// `imported`: ids already taken in from the YouTube playlist, so a video removed here doesn't come
+// back while it's still in the playlist.
+export type Queue = { version: 1; items: QueueItem[]; imported: string[] };
 
 // Bounded: the whole queue is rewritten on every change. Watched videos are trimmed first.
 export const MAX_ITEMS = 1500;
+export const MAX_IMPORTED = 5000; // a YouTube playlist holds at most 5,000 videos
 const MAX = { title: 200, channel: 120, url: 300 };
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
@@ -87,7 +92,7 @@ export function safeUrl(v: unknown): string {
 }
 
 export function emptyQueue(): Queue {
-  return { version: 1, items: [] };
+  return { version: 1, items: [], imported: [] };
 }
 
 export function normalizeItem(raw: unknown): QueueItem | null {
@@ -120,7 +125,14 @@ export function normalizeQueue(raw: unknown): Queue {
       items.push(item);
     }
   }
-  return { version: 1, items: trim(items) };
+  const imported = (raw && typeof raw === "object" ? (raw as { imported?: unknown }).imported : null);
+  return { version: 1, items: trim(items), imported: cleanIds(imported) };
+}
+
+// Valid, unique video ids, newest (last) kept when over the cap.
+function cleanIds(raw: unknown): string[] {
+  const ids = [...new Set((Array.isArray(raw) ? raw : []).filter(isVideoId))];
+  return ids.slice(-MAX_IMPORTED);
 }
 
 // Over the cap, drop the oldest watched videos first, then the oldest unwatched.
@@ -151,7 +163,7 @@ export function addVideo(queue: Queue, id: string, info: VideoInfo, now: Date): 
     item.channelUrl = safeUrl(info.channelUrl) || existing.channelUrl;
   }
   const items = [item, ...queue.items.filter((i) => i.id !== id)];
-  return { queue: { version: 1, items: trim(items) }, item, existed: Boolean(existing) };
+  return { queue: { ...queue, items: trim(items) }, item, existed: Boolean(existing) };
 }
 
 export type Patch = { watched?: boolean; position?: number; duration?: number };
@@ -190,12 +202,12 @@ export function applyPatch(queue: Queue, id: string, patch: Patch, now: Date): Q
   }
   const items = queue.items.slice();
   items[idx] = item;
-  return { version: 1, items };
+  return { ...queue, items };
 }
 
 export function removeVideo(queue: Queue, id: string): Queue | null {
   const items = queue.items.filter((i) => i.id !== id);
-  return items.length === queue.items.length ? null : { version: 1, items };
+  return items.length === queue.items.length ? null : { ...queue, items };
 }
 
 // YouTube's oEmbed answer, reduced to what the queue keeps. Anything unexpected falls back to
@@ -216,4 +228,55 @@ export function videoInfoFromOEmbed(body: unknown): VideoInfo {
 const THUMB_NAME = /^(?:[0-9a-z]{8}-)?[0-9]{1,10}-[0-9]{1,12}(-w)?\.jpg$/;
 export function isThumbName(v: unknown): v is string {
   return typeof v === "string" && THUMB_NAME.test(v);
+}
+
+// ---------- the YouTube "DVR" playlist ----------
+
+export type PlaylistItem = VideoInfo & { id: string; addedAt: string; duration: number };
+export type Playlist = { syncedAt: string; title: string; items: PlaylistItem[] };
+
+// The sync job's snapshot, cleaned: valid ids only, once each, in playlist order.
+export function normalizePlaylist(raw: unknown): Playlist | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const items: PlaylistItem[] = [];
+  const seen = new Set<string>();
+  for (const entry of Array.isArray(r.items) ? r.items : []) {
+    if (!entry || typeof entry !== "object") continue;
+    const e = entry as Record<string, unknown>;
+    if (!isVideoId(e.id) || seen.has(e.id)) continue;
+    seen.add(e.id);
+    items.push({
+      id: e.id,
+      title: str(e.title, MAX.title) || "YouTube video",
+      channel: str(e.channel, MAX.channel),
+      channelUrl: safeUrl(e.channelUrl),
+      embeddable: e.embeddable !== false,
+      addedAt: iso(e.addedAt),
+      duration: num(e.duration),
+    });
+    if (items.length >= MAX_IMPORTED) break;
+  }
+  return { syncedAt: iso(r.syncedAt), title: str(r.title, MAX.title) || "DVR", items };
+}
+
+// Takes in the playlist's videos the queue hasn't seen before, newest at the front. A video already
+// in the queue (pasted earlier) stays as it is. Returns null when there is nothing new.
+export function importPlaylist(queue: Queue, playlist: Playlist, now: Date): { queue: Queue; added: number } | null {
+  const known = new Set(queue.imported);
+  const fresh = playlist.items.filter((p) => !known.has(p.id));
+  if (!fresh.length) return null;
+  const inQueue = new Set(queue.items.map((i) => i.id));
+  const oldestFirst = fresh.slice().sort((a, b) => (a.addedAt || "").localeCompare(b.addedAt || ""));
+  let items = queue.items;
+  let added = 0;
+  for (const p of oldestFirst) {
+    if (inQueue.has(p.id)) continue;
+    const item = normalizeItem({ ...p, addedAt: p.addedAt || now.toISOString(), watched: false })!;
+    items = [item, ...items];
+    inQueue.add(p.id);
+    added++;
+  }
+  const imported = cleanIds([...queue.imported, ...oldestFirst.map((p) => p.id)]);
+  return { queue: { version: 1, items: trim(items), imported }, added };
 }

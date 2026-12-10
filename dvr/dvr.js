@@ -6,7 +6,7 @@
 
   var API = "/dvr/api/";
   var SAVE_EVERY_MS = 15000;
-  var state = { queue: { items: [] }, plex: null };
+  var state = { queue: { items: [] }, plex: null, playlist: null };
   var filters = loadFilters(); // per Plex library: "unwatched" | "all"
   var expanded = {}; // Plex libraries showing every title, not just the newest PAGE
   var PAGE = 60;
@@ -64,6 +64,7 @@
     return api("state").then(function (data) {
       state.queue = data.queue || { items: [] };
       state.plex = data.plex || null;
+      state.playlist = data.playlist || null;
       statusEl.textContent = "";
       render();
     }).catch(function (err) {
@@ -150,6 +151,10 @@
   function renderYouTube() {
     var list = unwatched();
     var sec = section("youtube", "YouTube queue", list.length);
+    var pl = state.playlist;
+    sec.appendChild(h("p", { class: "meta source" }, pl
+      ? "Videos you save to your YouTube playlist “" + pl.title + "” land here too. Checked " + ago(pl.syncedAt) + "."
+      : "Paste links here. Videos saved to a private YouTube playlist named “DVR” will land here once its sync is set up."));
     if (!list.length) {
       sec.appendChild(h("p", { class: "empty", text: "Your queue is empty. Paste a YouTube link above, or anywhere on this page." }));
     } else {

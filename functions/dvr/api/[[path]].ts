@@ -12,7 +12,9 @@
 //      DVR_OWNER_EMAILS (a SECRET, the repo is public) get in; until it is set every route
 //      answers 503 (fails closed).
 //
-//   GET    state          the queue, the latest Plex snapshot (or null), and who is signed in
+//   GET    state          the queue, the latest Plex snapshot (or null), the YouTube playlist's
+//                         sync status (or null), and who is signed in. New videos in the playlist
+//                         snapshot are taken into the queue here.
 //   POST   queue          add a video: {"url": "<any YouTube link>"}; a repeat moves it to the top
 //   PATCH  queue/<id>     {"watched": bool} and/or {"position": s, "duration": s}
 //   DELETE queue/<id>     take it off the list
@@ -23,13 +25,16 @@ import {
   addVideo,
   applyPatch,
   emptyQueue,
+  importPlaylist,
   isThumbName,
   isVideoId,
+  normalizePlaylist,
   normalizeQueue,
   parsePatch,
   parseYouTubeId,
   removeVideo,
   videoInfoFromOEmbed,
+  type Playlist,
   type Queue,
   type VideoInfo,
 } from "../_lib/dvr.ts";
@@ -50,6 +55,7 @@ const HOST = "dvr.jaredluyster.com";
 const DEV_HOSTS = new Set(["localhost", "127.0.0.1", "dvr.localhost"]);
 const QUEUE_KEY = "queue.json";
 const PLEX_KEY = "plex.json";
+const PLAYLIST_KEY = "youtube-playlist.json"; // written by scripts/dvr-youtube-sync.ps1
 const MAX_BODY = 4096;
 
 export const onRequest = async (context: Context): Promise<Response> => {
@@ -77,8 +83,14 @@ export const onRequest = async (context: Context): Promise<Response> => {
 
   if (seg.length === 1 && seg[0] === "state") {
     if (method !== "GET") return json({ error: "method-not-allowed" }, 405, { Allow: "GET" });
-    const [queue, plex] = await Promise.all([readQueue(bucket), readPlex(bucket)]);
-    return json({ queue: queue.queue, plex, email });
+    const [read, plex, playlist] = await Promise.all([readQueue(bucket), readPlex(bucket), readPlaylist(bucket)]);
+    let queue = read.queue;
+    if (playlist && importPlaylist(queue, playlist, new Date())) {
+      // Something new in the playlist: take it in (a clash just leaves it for the next load).
+      queue = (await mutate(bucket, (q) => importPlaylist(q, playlist, new Date())?.queue ?? null)) ?? queue;
+    }
+    const youtube = playlist ? { title: playlist.title, syncedAt: playlist.syncedAt, count: playlist.items.length } : null;
+    return json({ queue, plex, playlist: youtube, email });
   }
 
   if (seg.length === 1 && seg[0] === "queue") {
@@ -155,6 +167,12 @@ async function readPlex(bucket: R2Bucket): Promise<unknown> {
   if (!obj) return null;
   const plex = safeParse(await obj.text());
   return plex && typeof plex === "object" ? plex : null;
+}
+
+async function readPlaylist(bucket: R2Bucket): Promise<Playlist | null> {
+  const obj = await bucket.get(PLAYLIST_KEY);
+  if (!obj) return null;
+  return normalizePlaylist(safeParse(await obj.text()));
 }
 
 // Read, change, write back only if nobody wrote in between (another tab saving a play position,

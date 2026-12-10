@@ -110,6 +110,7 @@ details.watched summary { cursor: pointer; font: 700 1rem var(--font-display); }
 
 .note { border: 2px dashed var(--line); padding: 12px 14px; color: var(--muted); }
 .more { text-align: center; margin: 18px 0 0; }
+.meta.source { margin: -4px 0 12px; }
 .head + .note { margin-bottom: 14px; }
 
 @media (max-width: 620px) {
