@@ -143,11 +143,16 @@ test("queue rules: re-adding moves to the top and un-watches; patches; caps", ()
   assert.equal(clean.items[0].channelUrl, "");
 });
 
-test("thumb names are only <ratingKey>-<version>.jpg", () => {
+test("thumb names are only [<server>-]<ratingKey>-<version>.jpg", () => {
   assert.equal(isThumbName("123-1700000000.jpg"), true);
   assert.equal(isThumbName("123-1700000000-w.jpg"), true);
   assert.equal(isThumbName("../queue.json"), false);
   assert.equal(isThumbName("123.jpg"), false);
+  assert.equal(isThumbName("a1b2c3d4-123-1700000000.jpg"), true);
+  assert.equal(isThumbName("a1b2c3d4-123-1700000000-w.jpg"), true);
+  assert.equal(isThumbName("A1B2C3D4-123-1700000000.jpg"), false);
+  assert.equal(isThumbName("a1b2c3d-123-1700000000.jpg"), false);
+  assert.equal(isThumbName("a1b2c3d4-../queue.json"), false);
 });
 
 test("add, list, mark watched, resume point, remove", async () => {

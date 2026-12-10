@@ -211,8 +211,9 @@ export function videoInfoFromOEmbed(body: unknown): VideoInfo {
 }
 
 // Plex images are uploaded by the sync job as plex-thumbs/<ratingKey>-<version>.jpg (posters) and
-// <ratingKey>-<version>-w.jpg (16:9, for the Continue watching row).
-const THUMB_NAME = /^[0-9]{1,10}-[0-9]{1,12}(-w)?\.jpg$/;
+// <ratingKey>-<version>-w.jpg (16:9, for the Continue watching row). A friend's shared server's
+// images start with the first 8 characters of its id (rating keys repeat across servers).
+const THUMB_NAME = /^(?:[0-9a-z]{8}-)?[0-9]{1,10}-[0-9]{1,12}(-w)?\.jpg$/;
 export function isThumbName(v: unknown): v is string {
   return typeof v === "string" && THUMB_NAME.test(v);
 }

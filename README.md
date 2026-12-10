@@ -57,8 +57,9 @@ The push is what redeploys.
 
 One more runs from the main checkout and never commits:
 
-- **DVR Plex Sync** (every 15 minutes): `scripts/dvr-plex-sync.ps1` reads the local Plex server and
-  uploads a library snapshot and posters to the private `jaredluyster-dvr` bucket for dvr.
+- **DVR Plex Sync** (every 15 minutes): `scripts/dvr-plex-sync.ps1` reads the local Plex server, and any
+  server a friend shares with this Plex account, and uploads a library snapshot and posters to the
+  private `jaredluyster-dvr` bucket for dvr.
 
 ## Tests
 

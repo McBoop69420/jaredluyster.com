@@ -8,6 +8,8 @@
   var SAVE_EVERY_MS = 15000;
   var state = { queue: { items: [] }, plex: null };
   var filters = loadFilters(); // per Plex library: "unwatched" | "all"
+  var expanded = {}; // Plex libraries showing every title, not just the newest PAGE
+  var PAGE = 60;
   var player = null; // YT.Player
   var playing = null; // the queue item now in the player
   var saveTimer = null;
@@ -198,8 +200,9 @@
   }
 
   // ---------- Plex ----------
-  function plexUrl(key) {
-    var id = state.plex && state.plex.server && state.plex.server.machineId;
+  // A shared library's items open on that friend's server.
+  function plexUrl(key, server) {
+    var id = server || (state.plex && state.plex.server && state.plex.server.machineId);
     return "https://app.plex.tv/desktop/#!/server/" + encodeURIComponent(id || "") + "/details?key=" + encodeURIComponent("/library/metadata/" + key);
   }
 
@@ -207,7 +210,8 @@
     return item.thumb ? API + "thumb/" + encodeURIComponent(item.thumb) : null;
   }
 
-  function plexCard(item, wideOnDeck) {
+  function plexCard(item, wideOnDeck, server) {
+    var url = plexUrl(item.key, server || item.server);
     var dur = item.duration || 0;
     var pct = dur && item.offset ? Math.min(100, (item.offset / dur) * 100) : 0;
     var heading = item.kind === "episode" ? item.show || item.title : item.title;
@@ -224,13 +228,13 @@
     var src = plexThumb(wideOnDeck && item.art ? { thumb: item.art } : item);
     var done = item.kind === "show" ? item.episodes > 0 && !item.unwatched : item.watched;
     return h("div", { class: "card" + (done ? " seen" : "") },
-      h("a", { class: "thumb", href: plexUrl(item.key), target: "_blank", rel: "noopener", "aria-label": "Open " + heading + " in Plex" },
+      h("a", { class: "thumb", href: url, target: "_blank", rel: "noopener", "aria-label": "Open " + heading + " in Plex" },
         poster(src, heading),
         h("span", { class: "play" }),
         wideOnDeck ? h("span", { class: "tag dark", text: "Plex" }) : null,
         item.kind === "show" && item.unwatched ? h("span", { class: "tag", text: String(item.unwatched) }) : null,
         pct > 0 ? h("span", { class: "bar" }, h("span", { style: "width:" + pct.toFixed(1) + "%" })) : null),
-      h("p", { class: "title" }, h("a", { href: plexUrl(item.key), target: "_blank", rel: "noopener", title: heading, text: heading })),
+      h("p", { class: "title" }, h("a", { href: url, target: "_blank", rel: "noopener", title: heading, text: heading })),
       h("p", { class: "meta" }, done && item.kind !== "show" ? h("span", { class: "badge-ok", text: "✓ " }) : null, sub.filter(Boolean).join(" · ")));
   }
 
@@ -249,17 +253,27 @@
       var open = items.filter(isOpen);
       var mode = filters[lib.key] || "unwatched";
       var shown = mode === "all" ? items : open;
+      var cut = !expanded[lib.key] && shown.length > PAGE;
       var tools = h("div", { class: "tools" },
         h("span", { class: "meta", text: open.length + " of " + items.length + " unwatched" }),
         filterButton(lib.key, "unwatched", "Unwatched", mode),
         filterButton(lib.key, "all", "All", mode));
       var sec = section("lib-" + lib.key, libLabel(lib), null, tools);
+      if (lib.staleSince) {
+        sec.appendChild(h("p", { class: "note", text: (lib.serverName || "This server") + " is offline. This is its list from " + ago(lib.staleSince) + "." }));
+      }
       if (!shown.length) {
         sec.appendChild(h("p", { class: "empty", text: items.length ? "You've watched everything here." : "This library is empty." }));
       } else {
         var grid = h("div", { class: "grid " + (lib.wide ? "wide" : "poster") });
-        shown.forEach(function (item) { grid.appendChild(plexCard(item, false)); });
+        (cut ? shown.slice(0, PAGE) : shown).forEach(function (item) { grid.appendChild(plexCard(item, false, lib.server)); });
         sec.appendChild(grid);
+        if (cut) {
+          sec.appendChild(h("p", { class: "more" }, h("button", {
+            type: "button", class: "btn", text: "Show all " + shown.length,
+            onclick: function () { expanded[lib.key] = true; render(); },
+          })));
+        }
       }
       wrap.appendChild(sec);
     });
@@ -268,8 +282,10 @@
     return wrap;
   }
 
-  // A Plex library that shares a name with the queue (a "YouTube" folder) says it's the Plex one.
+  // A Plex library that shares a name with the queue (a "YouTube" folder) says it's the Plex one,
+  // and a friend's shared library says whose server it's on.
   function libLabel(lib) {
+    if (lib.owned === false) return lib.title + " on " + (lib.serverName || "a shared server");
     return /youtube/i.test(lib.title) ? lib.title + " on Plex" : lib.title;
   }
 
