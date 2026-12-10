@@ -1,0 +1,218 @@
+// The DVR's data: a private watch queue of YouTube videos (`queue.json` in the DVR bucket) and a
+// read-only snapshot of the Plex server (`plex.json`, written by scripts/dvr-plex-sync.ps1 on
+// JARED-SERVER). Nothing is recorded or downloaded; YouTube plays from YouTube, Plex from Plex.
+//
+// Pure functions only (no R2, no Request) so the rules can be unit-tested directly. This file
+// exports helpers only (no onRequest*), so Pages doesn't turn it into a route.
+
+export type QueueItem = {
+  id: string; // the 11-character YouTube video id
+  title: string;
+  channel: string;
+  channelUrl: string;
+  addedAt: string; // ISO time
+  watched: boolean;
+  watchedAt: string; // ISO time, "" while unwatched
+  position: number; // seconds into the video, for resuming
+  duration: number; // seconds, 0 until the player reports it
+  embeddable: boolean; // false when the uploader blocks embedding: the page links out instead
+};
+
+export type Queue = { version: 1; items: QueueItem[] };
+
+// Bounded: the whole queue is rewritten on every change. Watched videos are trimmed first.
+export const MAX_ITEMS = 1500;
+const MAX = { title: 200, channel: 120, url: 300 };
+
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+const YOUTUBE_HOSTS = new Set([
+  "youtube.com",
+  "www.youtube.com",
+  "m.youtube.com",
+  "music.youtube.com",
+  "youtube-nocookie.com",
+  "www.youtube-nocookie.com",
+]);
+
+export function isVideoId(v: unknown): v is string {
+  return typeof v === "string" && VIDEO_ID.test(v);
+}
+
+// Accepts any of the link shapes YouTube hands out (watch, youtu.be, shorts, live, embed) and a
+// bare video id. Returns null for anything else, including playlists and channels.
+export function parseYouTubeId(input: unknown): string | null {
+  if (typeof input !== "string") return null;
+  const text = input.trim();
+  if (isVideoId(text)) return text;
+  let url: URL;
+  try {
+    url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase();
+  const parts = url.pathname.split("/").filter(Boolean);
+  let id: string | null = null;
+  if (host === "youtu.be" || host === "www.youtu.be") {
+    id = parts[0] ?? null;
+  } else if (YOUTUBE_HOSTS.has(host)) {
+    if (parts[0] === "watch") id = url.searchParams.get("v");
+    else if (["shorts", "live", "embed", "v", "e"].includes(parts[0] ?? "")) id = parts[1] ?? null;
+  }
+  return isVideoId(id) ? id : null;
+}
+
+function str(v: unknown, max: number): string {
+  return typeof v === "string" ? v.trim().slice(0, max) : "";
+}
+
+function num(v: unknown): number {
+  return typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.min(Math.round(v), 24 * 3600 * 10) : 0;
+}
+
+function iso(v: unknown): string {
+  if (typeof v !== "string" || !v) return "";
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? "" : d.toISOString();
+}
+
+export function safeUrl(v: unknown): string {
+  const s = str(v, MAX.url);
+  try {
+    const u = new URL(s);
+    return u.protocol === "https:" ? u.toString() : "";
+  } catch {
+    return "";
+  }
+}
+
+export function emptyQueue(): Queue {
+  return { version: 1, items: [] };
+}
+
+export function normalizeItem(raw: unknown): QueueItem | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  if (!isVideoId(r.id)) return null;
+  const watched = r.watched === true;
+  return {
+    id: r.id,
+    title: str(r.title, MAX.title) || "YouTube video",
+    channel: str(r.channel, MAX.channel),
+    channelUrl: safeUrl(r.channelUrl),
+    addedAt: iso(r.addedAt) || new Date(0).toISOString(),
+    watched,
+    watchedAt: watched ? iso(r.watchedAt) : "",
+    position: num(r.position),
+    duration: num(r.duration),
+    embeddable: r.embeddable !== false,
+  };
+}
+
+export function normalizeQueue(raw: unknown): Queue {
+  const items: QueueItem[] = [];
+  const seen = new Set<string>();
+  const list = raw && typeof raw === "object" ? (raw as { items?: unknown }).items : null;
+  for (const entry of Array.isArray(list) ? list : []) {
+    const item = normalizeItem(entry);
+    if (item && !seen.has(item.id)) {
+      seen.add(item.id);
+      items.push(item);
+    }
+  }
+  return { version: 1, items: trim(items) };
+}
+
+// Over the cap, drop the oldest watched videos first, then the oldest unwatched.
+function trim(items: QueueItem[]): QueueItem[] {
+  if (items.length <= MAX_ITEMS) return items;
+  const drop = new Set<QueueItem>();
+  const byAge = (a: QueueItem, b: QueueItem) => (a.watchedAt || a.addedAt).localeCompare(b.watchedAt || b.addedAt);
+  const ranked = [...items.filter((i) => i.watched).sort(byAge), ...items.filter((i) => !i.watched).sort(byAge)];
+  for (const item of ranked) {
+    if (items.length - drop.size <= MAX_ITEMS) break;
+    drop.add(item);
+  }
+  return items.filter((i) => !drop.has(i));
+}
+
+export type VideoInfo = { title: string; channel: string; channelUrl: string; embeddable: boolean };
+
+// Adds a video to the front of the queue. A video already there moves back to the front and,
+// if it was watched, returns to the unwatched list (you asked to see it again).
+export function addVideo(queue: Queue, id: string, info: VideoInfo, now: Date): { queue: Queue; item: QueueItem; existed: boolean } {
+  const existing = queue.items.find((i) => i.id === id);
+  const item: QueueItem = existing
+    ? { ...existing, watched: false, watchedAt: "", addedAt: now.toISOString() }
+    : normalizeItem({ id, ...info, addedAt: now.toISOString(), watched: false })!;
+  if (existing && info.title && info.title !== "YouTube video") {
+    item.title = str(info.title, MAX.title);
+    item.channel = str(info.channel, MAX.channel) || existing.channel;
+    item.channelUrl = safeUrl(info.channelUrl) || existing.channelUrl;
+  }
+  const items = [item, ...queue.items.filter((i) => i.id !== id)];
+  return { queue: { version: 1, items: trim(items) }, item, existed: Boolean(existing) };
+}
+
+export type Patch = { watched?: boolean; position?: number; duration?: number };
+
+export function parsePatch(raw: unknown): Patch | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const patch: Patch = {};
+  if ("watched" in r) {
+    if (typeof r.watched !== "boolean") return null;
+    patch.watched = r.watched;
+  }
+  if ("position" in r) {
+    if (typeof r.position !== "number" || !Number.isFinite(r.position) || r.position < 0) return null;
+    patch.position = num(r.position);
+  }
+  if ("duration" in r) {
+    if (typeof r.duration !== "number" || !Number.isFinite(r.duration) || r.duration < 0) return null;
+    patch.duration = num(r.duration);
+  }
+  return Object.keys(patch).length ? patch : null;
+}
+
+export function applyPatch(queue: Queue, id: string, patch: Patch, now: Date): Queue | null {
+  const idx = queue.items.findIndex((i) => i.id === id);
+  if (idx < 0) return null;
+  const item = { ...queue.items[idx] };
+  if (patch.duration !== undefined && patch.duration > 0) item.duration = patch.duration;
+  if (patch.position !== undefined) item.position = patch.position;
+  if (patch.watched !== undefined) {
+    if (patch.watched && !item.watched) item.watchedAt = now.toISOString();
+    if (!patch.watched) item.watchedAt = "";
+    item.watched = patch.watched;
+    // Finished or reset: the next play starts from the top.
+    item.position = 0;
+  }
+  const items = queue.items.slice();
+  items[idx] = item;
+  return { version: 1, items };
+}
+
+export function removeVideo(queue: Queue, id: string): Queue | null {
+  const items = queue.items.filter((i) => i.id !== id);
+  return items.length === queue.items.length ? null : { version: 1, items };
+}
+
+// YouTube's oEmbed answer, reduced to what the queue keeps. Anything unexpected falls back to
+// a placeholder title, which the page shows until the player loads the real one.
+export function videoInfoFromOEmbed(body: unknown): VideoInfo {
+  const r = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+  return {
+    title: str(r.title, MAX.title) || "YouTube video",
+    channel: str(r.author_name, MAX.channel),
+    channelUrl: safeUrl(r.author_url),
+    embeddable: true,
+  };
+}
+
+// Plex images are uploaded by the sync job as plex-thumbs/<ratingKey>-<version>.jpg (posters) and
+// <ratingKey>-<version>-w.jpg (16:9, for the Continue watching row).
+const THUMB_NAME = /^[0-9]{1,10}-[0-9]{1,12}(-w)?\.jpg$/;
+export function isThumbName(v: unknown): v is string {
+  return typeof v === "string" && THUMB_NAME.test(v);
+}

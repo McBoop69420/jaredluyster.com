@@ -60,3 +60,18 @@ bucket_name = "jaredluyster-comic"
 [[r2_buckets]]
 binding = "FHCONDOS"
 bucket_name = "jaredluyster-fhcondos"
+
+# dvr.jaredluyster.com's PRIVATE store (functions/dvr/api/[[path]].ts): the YouTube watch queue
+# (queue.json), the Plex snapshot (plex.json) and Plex posters (plex-thumbs/), the last two written
+# by scripts/dvr-plex-sync.ps1 on JARED-SERVER. Nothing is recorded or downloaded. Until the block
+# below is uncommented, and until the DVR_OWNER_EMAILS secret is set, the endpoint answers 503
+# "not-configured" (fails closed), so shipping without it is safe.
+#
+# ORDER MATTERS: create the bucket BEFORE uncommenting and pushing. Pages fails the deploy of the
+# WHOLE site if a bound R2 bucket doesn't exist, not just this feature.
+#   1. wrangler r2 bucket create jaredluyster-dvr
+#   2. wrangler pages secret put DVR_OWNER_EMAILS --project-name jaredluyster-com   (a SECRET)
+#   3. uncomment, then push:
+# [[r2_buckets]]
+# binding = "DVR"
+# bucket_name = "jaredluyster-dvr"

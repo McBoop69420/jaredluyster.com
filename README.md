@@ -33,6 +33,7 @@ Tunnel; `radio/` here is only the player page), `bcs.jaredluyster.com` (`bcs-web
 | social. | `social/` | `functions/social/api` → R2 |
 | comic. | `comic/` | `functions/comic/api` → R2 (public reader, private planner) |
 | fhcondos. | `fhcondos/` | `functions/fhcondos/api` → R2 |
+| dvr. | `dvr/` | `functions/dvr/api` → R2 (YouTube queue, Plex snapshot) |
 | redzone. | `redzone/` | `functions/redzone/api` (bet store not configured; answers 503) |
 | qr., rebuild., wintergreen., radio. | same names | none |
 
@@ -54,6 +55,11 @@ The push is what redeploys.
   `sports/brief/snapshot.json`.
 - **Comic Tracker** (6:00 AM and 6:00 PM ET): `scripts/comic-tracker/run-comic-tracker.sh` writes `calendar/comics.json`.
 
+One more runs from the main checkout and never commits:
+
+- **DVR Plex Sync** (every 15 minutes): `scripts/dvr-plex-sync.ps1` reads the local Plex server and
+  uploads a library snapshot and posters to the private `jaredluyster-dvr` bucket for dvr.
+
 ## Tests
 
 Node's built-in runner, no install needed:
@@ -61,7 +67,7 @@ Node's built-in runner, no install needed:
 ```bash
 node --test tests/*.test.mjs
 node --test roto/tests/*.test.js roto-worker/tests/*.test.js qr/tests/qr.test.js
-node --test comic/tests/api.test.mjs fhcondos/tests/api.test.mjs redzone/tests/*.test.*
+node --test comic/tests/api.test.mjs fhcondos/tests/api.test.mjs dvr/tests/api.test.mjs redzone/tests/*.test.*
 ```
 
 Only `tests/news-worker.test.mjs` runs in CI, as part of the news + calendar deploy.

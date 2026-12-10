@@ -32,3 +32,8 @@
 /fhcondos/*
   X-Robots-Tag: noindex, nofollow
   Cache-Control: private, no-store
+
+# The DVR is private too (Access-gated on its own host); same treatment as the condo hub.
+/dvr/*
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: private, no-store

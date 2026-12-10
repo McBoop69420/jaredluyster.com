@@ -1,0 +1,221 @@
+// Serves /dvr/api/* for dvr.jaredluyster.com: one place to keep up with what to watch. A private
+// queue of YouTube videos (pasted links) and a read-only snapshot of the Plex server on
+// JARED-SERVER, both in the DVR R2 bucket. Nothing is recorded: YouTube plays from YouTube and
+// Plex items open in Plex. Pages calls this by the absolute /dvr/api/ path even on the subdomain,
+// because Pages only runs a Function for the path as requested, never one a middleware rewrite
+// produces.
+//
+// Nothing here is public. Gated twice, the same layering as fhcondos:
+//   1. a `dvr` Access application covers the whole dvr.jaredluyster.com host;
+//   2. this Function verifies the signed Access JWT itself and only answers on that host, so the
+//      ungated *.pages.dev copy and the apex's /dvr/ path get nothing. Only emails in
+//      DVR_OWNER_EMAILS (a SECRET, the repo is public) get in; until it is set every route
+//      answers 503 (fails closed).
+//
+//   GET    state          the queue, the latest Plex snapshot (or null), and who is signed in
+//   POST   queue          add a video: {"url": "<any YouTube link>"}; a repeat moves it to the top
+//   PATCH  queue/<id>     {"watched": bool} and/or {"position": s, "duration": s}
+//   DELETE queue/<id>     take it off the list
+//   GET    thumb/<name>   a Plex poster the sync job uploaded (plex-thumbs/<name>)
+
+import { authenticate, type AccessEnv } from "../../redzone/_lib/access.ts";
+import {
+  addVideo,
+  applyPatch,
+  emptyQueue,
+  isThumbName,
+  isVideoId,
+  normalizeQueue,
+  parsePatch,
+  parseYouTubeId,
+  removeVideo,
+  videoInfoFromOEmbed,
+  type Queue,
+  type VideoInfo,
+} from "../_lib/dvr.ts";
+
+interface Env {
+  DVR?: R2Bucket;
+  DVR_OWNER_EMAILS?: string; // SECRET
+  DVR_ACCESS_AUD?: string; // optional: the `dvr` Access app's AUD tag
+  ACCESS_TEAM_DOMAIN?: string;
+  // Local dev only (`wrangler pages dev --binding DVR_DEV_EMAIL=...`): skips the JWT check, and
+  // only ever on a localhost host, so it can't open the real store.
+  DVR_DEV_EMAIL?: string;
+}
+
+type Context = { request: Request; env: Env; params: { path?: string | string[] } };
+
+const HOST = "dvr.jaredluyster.com";
+const DEV_HOSTS = new Set(["localhost", "127.0.0.1", "dvr.localhost"]);
+const QUEUE_KEY = "queue.json";
+const PLEX_KEY = "plex.json";
+const MAX_BODY = 4096;
+
+export const onRequest = async (context: Context): Promise<Response> => {
+  const { request, env } = context;
+  const host = new URL(request.url).hostname.toLowerCase();
+  const isDev = DEV_HOSTS.has(host);
+  if (host !== HOST && !isDev) return json({ error: "not-found" }, 404);
+  if (!env.DVR) return json({ error: "not-configured" }, 503);
+
+  let email: string;
+  if (isDev) {
+    if (!env.DVR_DEV_EMAIL) return json({ error: "not-found" }, 404);
+    email = env.DVR_DEV_EMAIL.toLowerCase();
+  } else {
+    const accessEnv: AccessEnv = { ACCESS_TEAM_DOMAIN: env.ACCESS_TEAM_DOMAIN, ACCESS_AUD: env.DVR_ACCESS_AUD };
+    const auth = await authenticate(request, accessEnv, env.DVR_OWNER_EMAILS);
+    if (!auth.ok) return json({ error: auth.error }, auth.status);
+    email = auth.email;
+  }
+
+  const raw = context.params.path;
+  const seg = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  const method = request.method;
+  const bucket = env.DVR;
+
+  if (seg.length === 1 && seg[0] === "state") {
+    if (method !== "GET") return json({ error: "method-not-allowed" }, 405, { Allow: "GET" });
+    const [queue, plex] = await Promise.all([readQueue(bucket), readPlex(bucket)]);
+    return json({ queue: queue.queue, plex, email });
+  }
+
+  if (seg.length === 1 && seg[0] === "queue") {
+    if (method !== "POST") return json({ error: "method-not-allowed" }, 405, { Allow: "POST" });
+    const body = await readBody(request);
+    const id = parseYouTubeId(body && typeof body === "object" ? (body as { url?: unknown }).url : null);
+    if (!id) return json({ error: "not-a-video" }, 400);
+    const info = await lookUp(id);
+    if (!info) return json({ error: "unavailable" }, 404);
+    let result: { item: unknown; existed: boolean } | null = null;
+    const saved = await mutate(bucket, (queue) => {
+      const r = addVideo(queue, id, info, new Date());
+      result = { item: r.item, existed: r.existed };
+      return r.queue;
+    });
+    if (!saved) return json({ error: "conflict" }, 409);
+    return json({ ok: true, ...result!, queue: saved }, result!.existed ? 200 : 201);
+  }
+
+  if (seg.length === 2 && seg[0] === "queue" && isVideoId(seg[1])) {
+    const id = seg[1];
+    if (method === "PATCH") {
+      const patch = parsePatch(await readBody(request));
+      if (!patch) return json({ error: "bad-patch" }, 400);
+      let missing = false;
+      const saved = await mutate(bucket, (queue) => {
+        const next = applyPatch(queue, id, patch, new Date());
+        if (!next) missing = true;
+        return next;
+      });
+      if (missing) return json({ error: "not-found" }, 404);
+      if (!saved) return json({ error: "conflict" }, 409);
+      return json({ ok: true, item: saved.items.find((i) => i.id === id) });
+    }
+    if (method === "DELETE") {
+      let missing = false;
+      const saved = await mutate(bucket, (queue) => {
+        const next = removeVideo(queue, id);
+        if (!next) missing = true;
+        return next;
+      });
+      if (missing) return json({ error: "not-found" }, 404);
+      if (!saved) return json({ error: "conflict" }, 409);
+      return json({ ok: true });
+    }
+    return json({ error: "method-not-allowed" }, 405, { Allow: "PATCH, DELETE" });
+  }
+
+  if (seg.length === 2 && seg[0] === "thumb" && isThumbName(seg[1])) {
+    if (method !== "GET") return json({ error: "method-not-allowed" }, 405, { Allow: "GET" });
+    const obj = await bucket.get(`plex-thumbs/${seg[1]}`);
+    if (!obj) return json({ error: "not-found" }, 404);
+    return new Response(obj.body, {
+      headers: {
+        "Content-Type": "image/jpeg",
+        "X-Content-Type-Options": "nosniff",
+        // The name carries Plex's thumb version, so a changed poster gets a new URL.
+        "Cache-Control": "private, max-age=2592000, immutable",
+      },
+    });
+  }
+
+  return json({ error: "not-found" }, 404);
+};
+
+async function readQueue(bucket: R2Bucket): Promise<{ queue: Queue; etag: string | null }> {
+  const obj = await bucket.get(QUEUE_KEY);
+  if (!obj) return { queue: emptyQueue(), etag: null };
+  return { queue: normalizeQueue(safeParse(await obj.text())), etag: obj.etag };
+}
+
+async function readPlex(bucket: R2Bucket): Promise<unknown> {
+  const obj = await bucket.get(PLEX_KEY);
+  if (!obj) return null;
+  const plex = safeParse(await obj.text());
+  return plex && typeof plex === "object" ? plex : null;
+}
+
+// Read, change, write back only if nobody wrote in between (another tab saving a play position,
+// say); on a clash, start over from the fresh copy. `change` returns null when there is nothing to
+// write (the caller then reports why).
+async function mutate(bucket: R2Bucket, change: (queue: Queue) => Queue | null): Promise<Queue | null> {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { queue, etag } = await readQueue(bucket);
+    const next = change(queue);
+    if (!next) return null;
+    const body = JSON.stringify(next);
+    const opts = { httpMetadata: { contentType: "application/json" } };
+    let written: R2Object | null;
+    if (etag) {
+      written = await bucket.put(QUEUE_KEY, body, { ...opts, onlyIf: { etagMatches: etag } });
+    } else {
+      if (await bucket.head(QUEUE_KEY)) continue;
+      written = await bucket.put(QUEUE_KEY, body, opts);
+    }
+    if (written) return next;
+  }
+  return null;
+}
+
+// Title and channel from YouTube's oEmbed endpoint (no API key). 404/400 means the video does not
+// exist or is private; 401/403 means it exists but its owner blocks embedding, so the page links
+// out to YouTube for that one. A network failure still adds it with a placeholder title.
+async function lookUp(id: string): Promise<VideoInfo | null> {
+  const watch = `https://www.youtube.com/watch?v=${id}`;
+  try {
+    const res = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(watch)}`, {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (res.ok) return videoInfoFromOEmbed(await res.json());
+    if (res.status === 401 || res.status === 403) {
+      return { title: "YouTube video", channel: "", channelUrl: "", embeddable: false };
+    }
+    if (res.status === 404 || res.status === 400) return null;
+  } catch {
+    // fall through to the placeholder
+  }
+  return { title: "YouTube video", channel: "", channelUrl: "", embeddable: true };
+}
+
+async function readBody(request: Request): Promise<unknown> {
+  const text = await request.text();
+  if (text.length > MAX_BODY) return null;
+  return safeParse(text);
+}
+
+function safeParse(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function json(data: unknown, status = 200, extra: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "private, no-store", ...extra },
+  });
+}

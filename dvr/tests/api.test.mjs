@@ -1,0 +1,227 @@
+// Run: node --test dvr/tests/api.test.mjs
+// Exercises functions/dvr/api/[[path]].ts and _lib/dvr.ts against an in-memory R2 fake, with
+// YouTube's oEmbed endpoint stubbed. Access JWT verification itself is covered by
+// redzone/tests/api.test.mjs (same module); here the routes are reached through the localhost dev
+// bypass, and the production host is checked to refuse without a token. Never served: the
+// middleware 404s /tests/.
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { onRequest } from "../../functions/dvr/api/[[path]].ts";
+import { addVideo, applyPatch, emptyQueue, isThumbName, MAX_ITEMS, normalizeQueue, parsePatch, parseYouTubeId } from "../../functions/dvr/_lib/dvr.ts";
+
+function fakeR2() {
+  const store = new Map();
+  let n = 0;
+  const meta = (key, v) => ({ key, etag: v.etag, httpEtag: `"${v.etag}"` });
+  return {
+    store,
+    async get(key) {
+      const v = store.get(key);
+      if (!v) return null;
+      return { ...meta(key, v), body: v.text, text: async () => v.text };
+    },
+    async head(key) {
+      const v = store.get(key);
+      return v ? meta(key, v) : null;
+    },
+    async put(key, value, opts = {}) {
+      const cur = store.get(key);
+      if (opts.onlyIf?.etagMatches && (!cur || cur.etag !== opts.onlyIf.etagMatches)) return null;
+      const v = { text: value, etag: `e${++n}` };
+      store.set(key, v);
+      return meta(key, v);
+    },
+  };
+}
+
+const DEV = "http://dvr.localhost:8797";
+const PROD = "https://dvr.jaredluyster.com";
+
+function call(env, path, { method = "GET", body, host = DEV } = {}) {
+  const request = new Request(`${host}/dvr/api/${path}`, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return onRequest({ request, env, params: { path: path.split("/") } });
+}
+
+const env = (extra = {}, bucket = fakeR2()) => ({
+  DVR: bucket,
+  DVR_OWNER_EMAILS: "me@example.com",
+  DVR_DEV_EMAIL: "me@example.com",
+  ...extra,
+});
+
+// oEmbed stub: ids starting "gone" are 404, "nembd" are 401 (embedding blocked).
+const realFetch = globalThis.fetch;
+test.beforeEach(() => {
+  globalThis.fetch = async (url) => {
+    const id = new URL(new URL(String(url)).searchParams.get("url")).searchParams.get("v");
+    if (id.startsWith("gone")) return new Response("Not Found", { status: 404 });
+    if (id.startsWith("nembd")) return new Response("Unauthorized", { status: 401 });
+    return Response.json({ title: `Video ${id}`, author_name: "A Channel", author_url: "https://www.youtube.com/@achannel" });
+  };
+});
+test.afterEach(() => {
+  globalThis.fetch = realFetch;
+});
+
+test("parses every YouTube link shape, and nothing else", () => {
+  const id = "dQw4w9WgXcQ";
+  for (const link of [
+    id,
+    `https://www.youtube.com/watch?v=${id}`,
+    `https://youtube.com/watch?v=${id}&t=42s&list=PL123`,
+    `youtube.com/watch?v=${id}`,
+    `https://m.youtube.com/watch?v=${id}`,
+    `https://music.youtube.com/watch?v=${id}`,
+    `https://youtu.be/${id}?si=abc`,
+    `https://www.youtube.com/shorts/${id}`,
+    `https://www.youtube.com/live/${id}?feature=share`,
+    `https://www.youtube-nocookie.com/embed/${id}`,
+    `  https://youtu.be/${id}  `,
+  ]) {
+    assert.equal(parseYouTubeId(link), id, link);
+  }
+  for (const bad of [
+    "",
+    "hello",
+    "https://www.youtube.com/playlist?list=PL123",
+    "https://www.youtube.com/@channel",
+    `https://evil.example/watch?v=${id}`,
+    `https://youtube.com.evil.example/watch?v=${id}`,
+    "https://youtu.be/short",
+    null,
+    42,
+  ]) {
+    assert.equal(parseYouTubeId(bad), null, String(bad));
+  }
+});
+
+test("queue rules: re-adding moves to the top and un-watches; patches; caps", () => {
+  const t0 = new Date("2026-12-01T00:00:00Z");
+  const info = { title: "T", channel: "C", channelUrl: "https://www.youtube.com/@c", embeddable: true };
+  let q = addVideo(emptyQueue(), "aaaaaaaaaaa", info, t0).queue;
+  q = addVideo(q, "bbbbbbbbbbb", info, t0).queue;
+  q = applyPatch(q, "aaaaaaaaaaa", { watched: true }, t0);
+  assert.equal(q.items[1].watched, true);
+  assert.equal(q.items[1].watchedAt, t0.toISOString());
+  const again = addVideo(q, "aaaaaaaaaaa", info, new Date("2026-12-02T00:00:00Z"));
+  assert.equal(again.existed, true);
+  assert.equal(again.queue.items[0].id, "aaaaaaaaaaa");
+  assert.equal(again.queue.items[0].watched, false);
+  assert.equal(again.queue.items.length, 2);
+
+  q = applyPatch(q, "bbbbbbbbbbb", parsePatch({ position: 95.6, duration: 600 }), t0);
+  assert.equal(q.items[0].position, 96);
+  assert.equal(q.items[0].duration, 600);
+  q = applyPatch(q, "bbbbbbbbbbb", { watched: true }, t0);
+  assert.equal(q.items[0].position, 0, "finishing resets the resume point");
+  assert.equal(applyPatch(q, "zzzzzzzzzzz", { watched: true }, t0), null);
+
+  assert.equal(parsePatch({ watched: "yes" }), null);
+  assert.equal(parsePatch({ position: -1 }), null);
+  assert.equal(parsePatch({}), null);
+  assert.deepEqual(parsePatch({ watched: false, extra: 1 }), { watched: false });
+
+  // Over the cap the oldest watched go first; unwatched survive.
+  const items = [];
+  for (let i = 0; i < MAX_ITEMS + 5; i++) {
+    const id = `v${String(i).padStart(10, "0")}`;
+    items.push({ id, title: "x", addedAt: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(), watched: i < 10, watchedAt: i < 10 ? new Date(Date.UTC(2026, 0, 2, 0, i)).toISOString() : "" });
+  }
+  const capped = normalizeQueue({ items });
+  assert.equal(capped.items.length, MAX_ITEMS);
+  assert.equal(capped.items.filter((i) => i.watched).length, 5);
+  assert.equal(capped.items.filter((i) => !i.watched).length, MAX_ITEMS - 5);
+
+  // Junk and duplicates are dropped; bad URLs are emptied.
+  const clean = normalizeQueue({ items: [{ id: "bad" }, { id: "ccccccccccc", channelUrl: "javascript:alert(1)" }, { id: "ccccccccccc" }] });
+  assert.equal(clean.items.length, 1);
+  assert.equal(clean.items[0].channelUrl, "");
+});
+
+test("thumb names are only <ratingKey>-<version>.jpg", () => {
+  assert.equal(isThumbName("123-1700000000.jpg"), true);
+  assert.equal(isThumbName("123-1700000000-w.jpg"), true);
+  assert.equal(isThumbName("../queue.json"), false);
+  assert.equal(isThumbName("123.jpg"), false);
+});
+
+test("add, list, mark watched, resume point, remove", async () => {
+  const e = env();
+  let res = await call(e, "state");
+  assert.equal(res.status, 200);
+  let body = await res.json();
+  assert.deepEqual(body.queue.items, []);
+  assert.equal(body.plex, null);
+  assert.equal(body.email, "me@example.com");
+
+  res = await call(e, "queue", { method: "POST", body: { url: "https://youtu.be/dQw4w9WgXcQ" } });
+  assert.equal(res.status, 201);
+  body = await res.json();
+  assert.equal(body.item.title, "Video dQw4w9WgXcQ");
+  assert.equal(body.item.channel, "A Channel");
+
+  res = await call(e, "queue", { method: "POST", body: { url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" } });
+  assert.equal(res.status, 200, "a repeat is not a new entry");
+  assert.equal((await res.json()).queue.items.length, 1);
+
+  res = await call(e, "queue/dQw4w9WgXcQ", { method: "PATCH", body: { position: 120, duration: 212 } });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).item.position, 120);
+
+  res = await call(e, "queue/dQw4w9WgXcQ", { method: "PATCH", body: { watched: true } });
+  body = await res.json();
+  assert.equal(body.item.watched, true);
+  assert.equal(body.item.position, 0);
+
+  res = await call(e, "queue/dQw4w9WgXcQ", { method: "DELETE" });
+  assert.equal(res.status, 200);
+  res = await call(e, "queue/dQw4w9WgXcQ", { method: "DELETE" });
+  assert.equal(res.status, 404);
+});
+
+test("bad links, missing videos, and embedding-blocked videos", async () => {
+  const e = env();
+  assert.equal((await call(e, "queue", { method: "POST", body: { url: "https://example.com" } })).status, 400);
+  assert.equal((await call(e, "queue", { method: "POST", body: { url: "https://youtu.be/gone1234567" } })).status, 404);
+  const res = await call(e, "queue", { method: "POST", body: { url: "https://youtu.be/nembd123456" } });
+  assert.equal(res.status, 201);
+  assert.equal((await res.json()).item.embeddable, false);
+  assert.equal((await call(e, "queue/nembd123456", { method: "PATCH", body: { watched: "no" } })).status, 400);
+  assert.equal((await call(e, "queue/zzzzzzzzzzz", { method: "PATCH", body: { watched: true } })).status, 404);
+});
+
+test("serves the Plex snapshot and its posters", async () => {
+  const bucket = fakeR2();
+  await bucket.put("plex.json", JSON.stringify({ version: 1, syncedAt: "2026-12-09T12:00:00Z", libraries: [] }));
+  await bucket.put("plex-thumbs/42-1700000000.jpg", "JPEG");
+  const e = env({}, bucket);
+  const body = await (await call(e, "state")).json();
+  assert.equal(body.plex.syncedAt, "2026-12-09T12:00:00Z");
+  const thumb = await call(e, "thumb/42-1700000000.jpg");
+  assert.equal(thumb.status, 200);
+  assert.equal(thumb.headers.get("Content-Type"), "image/jpeg");
+  assert.equal((await call(e, "thumb/43-1.jpg")).status, 404);
+  assert.equal((await call(e, "thumb/..%2Fqueue.json")).status, 404);
+});
+
+test("fails closed: wrong host, no bucket, no owner list, no login", async () => {
+  assert.equal((await call(env(), "state", { host: "https://jaredluyster-com.pages.dev" })).status, 404);
+  assert.equal((await call(env(), "state", { host: "https://jaredluyster.com" })).status, 404);
+  assert.equal((await call(env({ DVR: undefined }), "state")).status, 503);
+  assert.equal((await call(env({ DVR_DEV_EMAIL: undefined }), "state")).status, 404, "no dev bypass without the dev email");
+  assert.equal((await call(env({ DVR_OWNER_EMAILS: undefined }), "state", { host: PROD })).status, 503);
+  assert.equal((await call(env(), "state", { host: PROD })).status, 401, "production needs an Access token");
+});
+
+test("unknown routes and methods", async () => {
+  const e = env();
+  assert.equal((await call(e, "nope")).status, 404);
+  assert.equal((await call(e, "state", { method: "POST" })).status, 405);
+  assert.equal((await call(e, "queue")).status, 405);
+  assert.equal((await call(e, "queue/not-an-id", { method: "DELETE" })).status, 404);
+});

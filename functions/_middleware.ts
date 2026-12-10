@@ -24,6 +24,7 @@ const SUBDOMAIN_ROOTS: Record<string, string> = {
   comic: "/comic",
   rebuild: "/rebuild",
   fhcondos: "/fhcondos",
+  dvr: "/dvr",
 };
 
 // Assets that live at the repo root and are shared by the tools. A tool page links these
