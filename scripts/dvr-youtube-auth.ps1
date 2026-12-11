@@ -7,6 +7,10 @@
 # (downloaded JSON) in a project with the YouTube Data API v3 enabled. Google's reply comes back to
 # a one-shot listener on 127.0.0.1 (PKCE + state checked), so nothing is exposed to the network.
 
+# -NoBrowser prints the sign-in link instead of opening the default browser; -TimeoutMinutes sets
+# how long to wait for the approval (default 10).
+param([switch]$NoBrowser, [int]$TimeoutMinutes = 10)
+
 $ErrorActionPreference = "Stop"
 $StateDir = Join-Path $env:USERPROFILE "dvr-sync"
 $ClientFile = Join-Path $StateDir "google-client.json"
@@ -35,12 +39,16 @@ $q = @{
     code_challenge = $challenge; code_challenge_method = "S256"; state = $state
 }
 $url = "https://accounts.google.com/o/oauth2/v2/auth?" + (($q.GetEnumerator() | ForEach-Object { $_.Key + "=" + [Uri]::EscapeDataString($_.Value) }) -join "&")
-Write-Host "Opening Google sign-in. If no browser opens, visit:`n$url"
-Start-Process $url
+if ($NoBrowser) {
+    Write-Host "Open this link to sign in:`n$url"
+} else {
+    Write-Host "Opening Google sign-in. If no browser opens, visit:`n$url"
+    Start-Process $url
+}
 
-# Wait (up to 10 minutes) for Google to send the browser back with the code.
+# Wait (up to -TimeoutMinutes) for Google to send the browser back with the code.
 $task = $listener.AcceptTcpClientAsync()
-if (-not $task.Wait([TimeSpan]::FromMinutes(10))) { $listener.Stop(); throw "Timed out waiting for the Google sign-in" }
+if (-not $task.Wait([TimeSpan]::FromMinutes($TimeoutMinutes))) { $listener.Stop(); throw "Timed out waiting for the Google sign-in" }
 $conn = $task.Result
 $stream = $conn.GetStream()
 $reader = New-Object IO.StreamReader($stream)
