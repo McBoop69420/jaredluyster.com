@@ -3,7 +3,8 @@
 //
 // Pulls yesterday's finals (the recap) and today's slate (the preview) from ESPN
 // with the same code the page uses (sports/brief-core.js), selects My Teams plus
-// the top 10 of everything else for each half, and writes sports/brief/snapshot.json.
+// the top 10 of everything else for each half, adds my teams' standings, and
+// writes sports/brief/snapshot.json.
 // The page loads that file first so it opens instantly.
 //
 // Run by scripts/sports-brief.sh (Scheduled Task "Sports Daily Brief", 7:30 AM ET),
@@ -41,6 +42,7 @@ await writeFile(OUT, JSON.stringify(brief) + "\n");
 console.log(
   `snapshot ${brief.recapDate} -> ${brief.previewDate}: ` +
   `${brief.recap.total} finals (${brief.recap.mine.length} mine), ` +
-  `${brief.preview.total} today (${brief.preview.mine.length} mine)` +
+  `${brief.preview.total} today (${brief.preview.mine.length} mine), ` +
+  `standings for ${brief.standings.map(t => t.league.label).join(", ") || "no leagues"}` +
   (brief.failed ? `, ${brief.failed} feeds failed` : "")
 );

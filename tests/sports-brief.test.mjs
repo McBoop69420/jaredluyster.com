@@ -72,3 +72,48 @@ test("date helpers", () => {
   assert.equal(Core.addDays("2026-11-19", -1), "2026-11-18");
   assert.equal(Core.addDays("2026-12-31", 1), "2027-01-01");
 });
+
+// A minimal ESPN standings payload: one table of entries with named stats.
+function table(name, teams) {
+  return { children: [{ name, standings: { entries: teams.map(([team, stats]) => ({
+    team: { displayName: team, shortDisplayName: team.split(" ").pop() },
+    stats: Object.entries(stats).map(([k, v]) => ({ name: k, value: v, displayValue: String(v) })),
+  })) } }] };
+}
+
+test("standings: in-season check handles windows that cross New Year", () => {
+  assert.ok(Core.inSeason("2026-12-11", ["09-05", "02-10"]));
+  assert.ok(Core.inSeason("2027-01-20", ["09-05", "02-10"]));
+  assert.ok(!Core.inSeason("2026-06-01", ["09-05", "02-10"]));
+  assert.ok(Core.inSeason("2026-06-01", ["03-26", "11-01"]));
+  assert.ok(!Core.inSeason("2026-12-11", ["03-26", "11-01"]));
+});
+
+test("standings: US table sorts by win pct, says games back, and keeps a tie for 1st", () => {
+  const nfl = Core.LEAGUES.find(l => l.label === "NFL");
+  const s = Core.parseStandings(nfl, table("AFC North", [
+    ["Baltimore Ravens", { wins: 4, losses: 8, winPercent: 0.333 }],
+    ["Cincinnati Bengals", { wins: 8, losses: 4, winPercent: 0.667, playoffSeed: 3 }],
+    ["Pittsburgh Steelers", { wins: 8, losses: 4, winPercent: 0.667, playoffSeed: 2 }],
+  ]));
+  const g = s.groups[0];
+  assert.deepEqual(g.rows.map(r => r.short), ["Steelers", "Bengals", "Ravens"]);
+  assert.equal(g.rows[2].gb, "4");
+  assert.deepEqual(g.notes, ["Bengals: tied for 1st in the AFC North with the Steelers."]);
+});
+
+test("standings: a long soccer table trims to the leader and the rows around my teams", () => {
+  const epl = Core.LEAGUES.find(l => l.label === "Premier League");
+  const teams = [];
+  for (let i = 0; i < 20; i++) teams.push(["Club" + i, { points: 40 - i, rank: i + 1 }]);
+  teams[9][0] = "Liverpool";
+  const g = Core.parseStandings(epl, table("2026-27 English Premier League", teams)).groups[0];
+  assert.deepEqual(g.rows.map(r => r.rank), [1, 8, 9, 10, 11, 12]);
+  assert.equal(g.of, 20);
+  assert.deepEqual(g.notes, ["Liverpool: 10th, 9 points behind Club0."]);
+});
+
+test("standings: a table without my team is left out", () => {
+  const nba = Core.LEAGUES.find(l => l.label === "NBA");
+  assert.equal(Core.parseStandings(nba, table("Eastern Conference", [["Boston Celtics", { wins: 1, losses: 0 }]])), null);
+});

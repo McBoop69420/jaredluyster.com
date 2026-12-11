@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="A daily brief of yesterday's final scores and game recaps across the leagues I follow.">
+<meta name="description" content="A daily brief of yesterday's final scores, my teams' standings and today's games across the leagues I follow.">
 <title>Daily Brief — Sports</title>
 <link rel="preconnect" href="https://site.api.espn.com">
 <link rel="stylesheet" href="/fonts/fonts.css">
@@ -35,6 +35,19 @@
   /* Cards keep their own height: a short recap shouldn't stretch to match a long one */
   .brief .games-grid{align-items:start}
   .brief-status{text-align:center;padding:30px 10px;font-size:.95rem}
+  /* Standings: a card per table, in the scoreboard cards' paper-and-ink style */
+  .brief-stands{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:24px;align-items:start;margin-top:24px}
+  .brief-stand{background:var(--card);border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:12px 14px 6px;min-width:0}
+  .brief-stand-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .brief-stand-head h4{margin:0;font-family:var(--font-display);font-size:15px;text-transform:uppercase;letter-spacing:-.01em}
+  .brief-stand-note{margin:6px 0 2px;font-size:.85rem;line-height:1.5;font-weight:700}
+  .brief-stand .standings-division{margin:6px 0;overflow-y:hidden}
+  .brief-stand tr.stand-gap td{text-align:center;color:var(--muted);padding:0;line-height:1;letter-spacing:.2em}
+  @media (max-width:480px){
+    .brief-stands{grid-template-columns:1fr}
+    .brief-stand table.stand{min-width:0}
+    .brief-stand .opt{display:none}
+  }
 </style>
 </head>
 <body>
@@ -61,7 +74,7 @@
   </main>
 </article>
 <script src="/scoreboard.js?v=1"></script>
-<script src="/brief-core.js?v=4"></script>
-<script src="/brief.js?v=9"></script>
+<script src="/brief-core.js?v=5"></script>
+<script src="/brief.js?v=10"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 /* Sports — Daily Brief (page)
- * Shows yesterday's recap plus today's preview. The data comes from
+ * Shows yesterday's recap, my teams' standings and today's preview. The data comes from
  * brief-core.js. At 7:30 AM ET a scheduled job on Jared-Server writes both
  * halves to /brief/snapshot.json (scripts/sports-brief.mjs), so the page opens
  * instantly; the preview is then refreshed live from ESPN so start times,
@@ -110,6 +110,39 @@
   const part = (title, kicker) => '<div class="spotlight-head"><div><span class="spotlight-kicker">' + esc(kicker) +
     '</span><h2>' + esc(title) + "</h2></div></div>";
 
+  // My teams' standings: a card per table, a line on where each team stands,
+  // then the table (trimmed by brief-core to the leader and the rows around mine).
+  function standings(tables) {
+    if (!tables || !tables.length) return "";
+    let html = part("Standings", "Where my teams stand") + '<div class="brief-stands">';
+    tables.forEach(t => t.groups.forEach(g => {
+      const cols = t.soccer ? ["GP", "W", "D", "L", "GD", "Pts"] : ["W", "L"].concat(g.ties ? ["T"] : [], ["Pct", "GB", "Strk"]);
+      // Dropped on a phone so the table fits without scrolling sideways.
+      const opt = c => (/^(GP|GD|Pct)$/.test(c) ? ' class="opt"' : "");
+      const pct = v => v == null ? "" : v.toFixed(3).replace(/^0(?=\.)/, "");
+      const cells = r => t.soccer ? [r.gp, r.w, r.d, r.l, r.gd, r.pts]
+        : [r.w, r.l].concat(g.ties ? [r.t] : [], [pct(r.pct), r.gb, r.streak]);
+      const gap = '<tr class="stand-gap"><td colspan="' + (cols.length + 2) + '">&middot;&middot;&middot;</td></tr>';
+      let rows = "", last = 0;
+      g.rows.forEach(r => {
+        if (r.rank > last + 1) rows += gap;
+        last = r.rank;
+        const logo = r.logo ? '<img class="team-logo" src="' + esc(r.logo) + '" alt="" loading="lazy">' : "";
+        rows += "<tr" + (r.mine ? ' class="me"' : "") + '><td class="col-rank">' + r.rank + "</td>" +
+          '<td class="col-team"><div class="team-cell">' + logo + '<span class="team-name" title="' + esc(r.name) + '">' + esc(r.short) + "</span></div></td>" +
+          cells(r).map((v, i) => "<td" + opt(cols[i]) + ">" + esc(v == null ? "" : v) + "</td>").join("") + "</tr>";
+      });
+      if (last < g.of) rows += gap;
+      const title = t.by === "table" ? t.league.label : g.name;
+      html += '<section class="brief-stand"><div class="brief-stand-head"><span class="sb-league">' + esc(t.league.label) + "</span>" +
+        (title !== t.league.label ? "<h4>" + esc(title) + "</h4>" : "") + "</div>" +
+        '<p class="brief-stand-note">' + g.notes.map(esc).join("<br>") + "</p>" +
+        '<div class="standings-division"><table class="stand"><tr><th class="col-rank">#</th><th class="col-team">Team</th>' +
+        cols.map(c => "<th" + opt(c) + ">" + c + "</th>").join("") + "</tr>" + rows + "</table></div></section>";
+    }));
+    return html + "</div>";
+  }
+
   function render(brief) {
     const recap = brief.recap, pre = brief.preview;
     let html = "";
@@ -117,6 +150,7 @@
     html += recap.total
       ? half(recap, { none: "None of my teams played.", noun: "finals" })
       : '<div class="brief-status">No finished games found for this day' + (brief.failed ? " (some leagues failed to load)" : "") + ".</div>";
+    html += standings(brief.standings);
     if (pre) {
       html += part("Today's Preview", "Coming up");
       html += pre.total
@@ -145,7 +179,8 @@
       const res = await fetch("/brief/snapshot.json", { cache: "no-cache" });
       if (!res.ok) return null;
       const snap = await res.json();
-      return snap && snap.version === 2 && snap.recapDate === iso && snap.recap && snap.preview ? snap : null;
+      // Version 2 snapshots predate standings; the page fetches those live.
+      return snap && snap.version >= 2 && snap.version <= 3 && snap.recapDate === iso && snap.recap && snap.preview ? snap : null;
     } catch (e) {
       return null;
     }
@@ -159,10 +194,15 @@
 
     const snap = await loadSnapshot(iso);
     if (!snap) { render(await Core.buildBrief()); return; }
-    render(snap);
+    let cur = snap;
+    const update = part => { cur = Object.assign({}, cur, part); render(cur); };
+    render(cur);
     // Start times, lines and live scores move after 7:30: refresh just the preview.
-    const fresh = await Core.loadDay(today, "pre");
-    if (fresh.games.length) render(Object.assign({}, snap, { preview: Core.select(fresh.games, true) }));
+    // Standings come from the snapshot (last night's results are in by 7:30).
+    await Promise.all([
+      Core.loadDay(today, "pre").then(fresh => { if (fresh.games.length) update({ preview: Core.select(fresh.games, true) }); }),
+      snap.standings ? null : Core.loadStandings(today).then(s => update({ standings: s.tables })),
+    ]);
   }
 
   init();

@@ -1,7 +1,7 @@
 /* Sports — Daily Brief core
  * The data half of the brief: which leagues to ask ESPN about, how a finished
- * or upcoming game is scored for "worth reading", and the My Teams + top 10
- * selection. DOM-free, so the page (brief.js) and the 7:30 AM snapshot job
+ * or upcoming game is scored for "worth reading", the My Teams + top 10
+ * selection, and my teams' standings. DOM-free, so the page (brief.js) and the 7:30 AM snapshot job
  * (scripts/sports-brief.mjs) run the same code and cannot disagree.
  */
 (function (root, factory) {
@@ -14,21 +14,27 @@
   const TOP_N = 10;
 
   // `mine` marks the teams I follow (same list as the Games page).
+  // `stand`: show my team's standings while the league is in season.
+  //   by "division": the division table (needs ESPN's level=3 nesting).
+  //   by "conference": the conference table. by "table": one league table.
+  //   season: first game through the final, as "MM-DD" (same dates as the
+  //   Games page); a window that ends earlier in the year runs into the next.
+  // College teams get none: the Games page doesn't show college standings either.
   const LEAGUES = [
-    { key: "baseball/mlb", label: "MLB", mine: ["Cincinnati Reds"] },
-    { key: "football/nfl", label: "NFL", mine: ["Cincinnati Bengals"] },
+    { key: "baseball/mlb", label: "MLB", mine: ["Cincinnati Reds"], stand: { by: "division", season: ["03-26", "11-01"] } },
+    { key: "football/nfl", label: "NFL", mine: ["Cincinnati Bengals"], stand: { by: "division", season: ["09-05", "02-10"] } },
     { key: "football/college-football", label: "NCAAF", mine: ["Kentucky Wildcats", "Louisville Cardinals"], q: "groups=80&limit=500", college: true },
-    { key: "basketball/nba", label: "NBA", mine: ["San Antonio Spurs"] },
+    { key: "basketball/nba", label: "NBA", mine: ["San Antonio Spurs"], stand: { by: "conference", season: ["10-20", "06-20"] } },
     { key: "basketball/mens-college-basketball", label: "NCAAM", mine: ["Kentucky Wildcats", "Louisville Cardinals"], q: "groups=50&limit=500", college: true },
     { key: "basketball/womens-college-basketball", label: "NCAAW", mine: ["Kentucky Wildcats", "Louisville Cardinals"], q: "groups=50&limit=500", college: true },
     { key: "hockey/nhl", label: "NHL", mine: [] },
     { key: "basketball/wnba", label: "WNBA", mine: [] },
-    { key: "soccer/eng.1", label: "Premier League", mine: ["Liverpool", "Arsenal"] },
-    { key: "soccer/usa.1", label: "MLS", mine: ["FC Cincinnati"] },
-    { key: "soccer/usa.nwsl", label: "NWSL", mine: ["Racing Louisville FC"] },
-    { key: "soccer/usa.usl.1", label: "USL Championship", mine: ["Lexington SC"] },
-    { key: "soccer/usa.w.usl.1", label: "USL Super League", mine: ["Lexington SC"] },
-    { key: "soccer/esp.1", label: "La Liga", mine: ["Athletic Club"] },
+    { key: "soccer/eng.1", label: "Premier League", mine: ["Liverpool", "Arsenal"], stand: { by: "table", season: ["08-15", "05-25"] } },
+    { key: "soccer/usa.1", label: "MLS", mine: ["FC Cincinnati"], stand: { by: "conference", season: ["02-21", "12-07"] } },
+    { key: "soccer/usa.nwsl", label: "NWSL", mine: ["Racing Louisville FC"], stand: { by: "table", season: ["03-13", "11-22"] } },
+    { key: "soccer/usa.usl.1", label: "USL Championship", mine: ["Lexington SC"], stand: { by: "conference", season: ["03-07", "11-22"] } },
+    { key: "soccer/usa.w.usl.1", label: "USL Super League", mine: ["Lexington SC"], stand: { by: "table", season: ["08-15", "05-31"] } },
+    { key: "soccer/esp.1", label: "La Liga", mine: ["Athletic Club"], stand: { by: "table", season: ["08-15", "05-25"] } },
     { key: "soccer/mex.1", label: "Liga MX", mine: [] },
     { key: "soccer/ger.1", label: "Bundesliga", mine: [] },
     { key: "soccer/ita.1", label: "Serie A", mine: [] },
@@ -272,26 +278,178 @@
     return { total: games.length, mine, others, otherTotal: games.length - mine.length };
   }
 
+  // ---- Standings ---------------------------------------------------------
+  const ESPN_STAND = "https://site.api.espn.com/apis/v2/sports/";
+  const STAND_FULL = 8; // a table this short shows whole; longer ones trim to my teams
+  const STAND_AROUND = 2; // rows kept above and below each of my teams
+
+  function inSeason(iso, season) {
+    const md = iso.slice(5), [a, b] = season;
+    return a <= b ? md >= a && md <= b : md >= a || md <= b;
+  }
+
+  const ord = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+  const half = x => (Number.isInteger(x) ? String(x) : x.toFixed(1));
+
+  // ESPN standings JSON -> the tables that hold one of my teams, trimmed and
+  // with a plain line per team on where it stands. DOM-free, snapshot-sized.
+  function parseStandings(league, data) {
+    const by = league.stand.by;
+    const soccer = league.key.indexOf("soccer/") === 0;
+    const blocks = [];
+    (function walk(node, depth) {
+      if (!node || typeof node !== "object" || depth > 6) return;
+      if (node.standings && Array.isArray(node.standings.entries) && node.standings.entries.length)
+        blocks.push({ name: node.name || "", depth, entries: node.standings.entries });
+      (node.children || []).forEach(c => walk(c, depth + 1));
+    })(data, 0);
+    if (!blocks.length) return null;
+
+    let groups;
+    if (by === "table") {
+      // One league table, even if ESPN splits it.
+      const seen = new Set(), entries = [];
+      blocks.forEach(b => b.entries.forEach(e => {
+        const id = e.team && (e.team.id || e.team.displayName);
+        if (id && seen.has(id)) return;
+        seen.add(id); entries.push(e);
+      }));
+      groups = [{ name: league.label, entries }];
+    } else {
+      const deepest = Math.max(...blocks.map(b => b.depth));
+      groups = blocks.filter(b => b.depth === deepest);
+    }
+    groups = groups.filter(g => g.entries.some(e => e.team && isMine(league, e.team.displayName)));
+    if (!groups.length) return null;
+
+    const out = groups.map(g => {
+      const rows = g.entries.map(e => {
+        const st = {};
+        (e.stats || []).forEach(x => { if (x.name) st[x.name] = x; });
+        const num = k => (st[k] && Number.isFinite(Number(st[k].value)) ? Number(st[k].value) : null);
+        const shown = k => (st[k] && st[k].displayValue != null ? String(st[k].displayValue) : "");
+        const t = e.team || {};
+        return {
+          name: t.displayName || "", short: t.shortDisplayName || t.displayName || "", abbr: t.abbreviation || "",
+          logo: (t.logos && t.logos[0] && t.logos[0].href) || t.logo || "",
+          mine: isMine(league, t.displayName || ""),
+          w: num("wins") || 0, l: num("losses") || 0, t: num("ties") || 0,
+          pts: num("points"), gp: num("gamesPlayed"), gd: shown("pointDifferential"),
+          pct: num("winPercent"), seed: num("playoffSeed"), streak: shown("streak"),
+          _rank: num("rank"), _gd: num("pointDifferential") || 0, _gf: num("pointsFor") || 0,
+        };
+      });
+      rows.sort(soccer
+        ? (a, b) => (a._rank && b._rank ? a._rank - b._rank : 0) || (b.pts || 0) - (a.pts || 0) || b._gd - a._gd || b._gf - a._gf
+        : (a, b) => (b.pct || 0) - (a.pct || 0) || (a.seed || 99) - (b.seed || 99) || b.w - a.w);
+      const lead = rows[0];
+      rows.forEach((r, i) => {
+        r.rank = i + 1;
+        if (!soccer) {
+          const gb = ((lead.w - r.w) + (r.l - lead.l)) / 2;
+          r.gb = gb <= 0 ? "-" : half(gb);
+        }
+      });
+      const ties = rows.some(r => r.t > 0);
+
+      // One line per team of mine: place, then the gap to the top (or the lead).
+      const groupName = by === "table" ? "" : g.name;
+      const where = groupName ? " in the " + groupName : "";
+      const notes = rows.filter(r => r.mine).map(r => {
+        const second = rows[1];
+        // Level on games with the leader: "tied for 1st", whichever of the two ESPN lists first.
+        if (!soccer && second && (r.rank === 1 ? second.gb === "-" : r.gb === "-")) {
+          const other = rows.filter(x => x !== r && x.gb === "-").map(x => "the " + x.short);
+          return r.short + ": tied for 1st" + where + " with " + other.join(" and ") + ".";
+        }
+        let s = r.short + ": " + ord(r.rank) + where;
+        if (soccer) {
+          if (r.rank === 1 && second) {
+            const gap = (r.pts || 0) - (second.pts || 0);
+            s += gap > 0 ? ", " + gap + (gap === 1 ? " point" : " points") + " clear" : ", level on points with " + second.short;
+          } else if (r.rank > 1) {
+            const gap = (lead.pts || 0) - (r.pts || 0);
+            s += gap > 0 ? ", " + gap + (gap === 1 ? " point" : " points") + " behind " + lead.short : ", level on points with " + lead.short;
+          }
+        } else if (r.rank === 1 && second) {
+          const gap = ((r.w - second.w) + (second.l - r.l)) / 2;
+          s += gap > 0 ? ", " + half(gap) + (gap === 1 ? " game" : " games") + " ahead" : ", tied with the " + second.short;
+        } else if (r.rank > 1) {
+          s += ", " + r.gb + (r.gb === "1" ? " game" : " games") + " back";
+        }
+        return s + ".";
+      });
+
+      // Trim a long table to the leader plus a few rows around each of my teams.
+      let keep = rows;
+      if (rows.length > STAND_FULL) {
+        const want = new Set([0]);
+        rows.forEach((r, i) => {
+          if (!r.mine) return;
+          for (let j = i - STAND_AROUND; j <= i + STAND_AROUND; j++) if (j >= 0 && j < rows.length) want.add(j);
+        });
+        keep = rows.filter((r, i) => want.has(i));
+      }
+      return {
+        name: g.name, notes, of: rows.length, ties,
+        rows: keep.map(r => {
+          const o = { rank: r.rank, name: r.name, short: r.short, abbr: r.abbr, logo: r.logo, mine: r.mine, w: r.w, l: r.l };
+          if (soccer) Object.assign(o, { d: r.t, gp: r.gp, gd: r.gd, pts: r.pts });
+          else Object.assign(o, { t: r.t, pct: r.pct, gb: r.gb, streak: r.streak });
+          return o;
+        }),
+      };
+    });
+    return { league: { key: league.key, label: league.label }, soccer, by, groups: out };
+  }
+
+  async function loadLeagueStandings(league) {
+    const lvl = league.stand.by === "division" ? "level=3" : "";
+    const urls = [
+      ESPN_STAND + league.key + "/standings" + (lvl ? "?" + lvl : ""),
+      ESPN_STAND + league.key + "/standings?season=" + new Date().getFullYear() + (lvl ? "&" + lvl : ""),
+    ];
+    for (const url of urls) {
+      try {
+        const res = await fetch(url, typeof AbortSignal !== "undefined" && AbortSignal.timeout ? { signal: AbortSignal.timeout(20000) } : undefined);
+        if (!res.ok) continue;
+        const parsed = parseStandings(league, await res.json());
+        if (parsed) return parsed;
+      } catch (e) { /* try the next url */ }
+    }
+    return null;
+  }
+
+  // My teams' standings for every league that is in season on `iso`, in LEAGUES order.
+  async function loadStandings(iso) {
+    const leagues = LEAGUES.filter(l => l.stand && l.mine.length && inSeason(iso, l.stand.season));
+    const tables = await Promise.all(leagues.map(loadLeagueStandings));
+    return { tables: tables.filter(Boolean), failed: tables.filter(t => !t).length };
+  }
+
   // The whole brief: yesterday's recap and, optionally, today's preview.
   async function buildBrief(opts) {
     opts = opts || {};
     const today = etDate(new Date());
     const recapDate = opts.recapDate || addDays(today, -1);
     const withPreview = opts.withPreview !== false && recapDate === addDays(today, -1);
-    const [recap, preview] = await Promise.all([
+    // Standings are only today's, so they go with the default view only, like the preview.
+    const [recap, preview, standings] = await Promise.all([
       loadDay(recapDate, "post"),
       withPreview ? loadDay(today, "pre") : null,
+      withPreview ? loadStandings(today) : null,
     ]);
     return {
-      version: 2, // 2: teams carry short name, abbreviation and colors for the scoreboard cards
+      version: 3, // 2: teams carry short name, abbreviation and colors. 3: adds standings
       generatedAt: new Date().toISOString(),
       recapDate,
       previewDate: withPreview ? today : null,
       failed: recap.failed + (preview ? preview.failed : 0),
       recap: select(recap.games, false),
       preview: preview ? select(preview.games, true) : null,
+      standings: standings ? standings.tables : null,
     };
   }
 
-  return { LEAGUES, TOP_N, etDate, addDays, parse, select, loadDay, buildBrief };
+  return { LEAGUES, TOP_N, etDate, addDays, parse, select, loadDay, inSeason, parseStandings, loadStandings, buildBrief };
 });
