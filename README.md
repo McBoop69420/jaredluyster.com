@@ -65,6 +65,11 @@ One more runs from the main checkout and never commits:
   Cloud OAuth client (Desktop app) in `%USERPROFILE%\dvr-sync\google-client.json`, then
   `scripts/dvr-youtube-auth.ps1` for a read-only sign-in.
 
+Shows on YouTube that the DVR follows one episode at a time (Taskmaster, for now) come from a
+catalog in the repo, `functions/dvr/_lib/shows.ts`. When a new series is posted, add its playlist
+to `scripts/dvr-show-catalog.mjs`, run `node scripts/dvr-show-catalog.mjs`, and push; a show you
+were caught up on picks up the new episodes by itself.
+
 ## Tests
 
 Node's built-in runner, no install needed:

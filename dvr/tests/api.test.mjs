@@ -8,7 +8,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { onRequest } from "../../functions/dvr/api/[[path]].ts";
-import { addVideo, applyPatch, emptyQueue, importPlaylist, isThumbName, MAX_ITEMS, normalizePlaylist, normalizeQueue, parsePatch, parseYouTubeId, removeVideo } from "../../functions/dvr/_lib/dvr.ts";
+import { addVideo, applyPatch, emptyQueue, followShow, importPlaylist, syncShows, unfollowShow, isThumbName, MAX_ITEMS, normalizePlaylist, normalizeQueue, parsePatch, parseYouTubeId, removeVideo } from "../../functions/dvr/_lib/dvr.ts";
+import { SHOWS } from "../../functions/dvr/_lib/shows.ts";
+import { describe } from "../../scripts/dvr-show-catalog.mjs";
 
 function fakeR2() {
   const store = new Map();
@@ -275,4 +277,114 @@ test("unknown routes and methods", async () => {
   assert.equal((await call(e, "state", { method: "POST" })).status, 405);
   assert.equal((await call(e, "queue")).status, 405);
   assert.equal((await call(e, "queue/not-an-id", { method: "DELETE" })).status, 404);
+});
+
+// ---------- shows ----------
+
+const SHOW = {
+  key: "panel", title: "Panel Show", channel: "Panel", channelUrl: "https://www.youtube.com/@panel",
+  episodes: [
+    { id: "ep1aaaaaaaa", label: "S1E1", title: "First", duration: 2700 },
+    { id: "ep2aaaaaaaa", label: "S1E2", title: "Second", duration: 2700 },
+    { id: "ep3aaaaaaaa", label: "S1E3", title: "", duration: 2700 },
+  ],
+};
+
+test("shows: one episode queued at a time, watched or skipped moves on, the end waits", () => {
+  const t = new Date("2026-12-12T00:00:00Z");
+  let q = followShow(emptyQueue(), [SHOW], "panel", "ep2aaaaaaaa", t);
+  assert.deepEqual(q.shows, [{ key: "panel", current: "ep2aaaaaaaa", queued: true }]);
+  assert.equal(q.items.length, 1);
+  assert.equal(q.items[0].title, "Panel Show S1E2: Second");
+  assert.equal(q.items[0].show, "panel");
+  assert.equal(q.items[0].duration, 2700);
+  assert.equal(syncShows(q, [SHOW], t), null, "nothing to do while the episode is unwatched");
+
+  // Watching it queues the next, at the front.
+  q = applyPatch(q, "ep2aaaaaaaa", { watched: true }, t);
+  q = syncShows(q, [SHOW], t);
+  assert.equal(q.shows[0].current, "ep3aaaaaaaa");
+  assert.deepEqual(q.items.map((i) => [i.id, i.watched]), [["ep3aaaaaaaa", false], ["ep2aaaaaaaa", true]]);
+  assert.equal(q.items[0].title, "Panel Show S1E3", "no episode name, no colon");
+
+  // The last one watched: caught up, until the catalog grows.
+  q = applyPatch(q, "ep3aaaaaaaa", { watched: true }, t);
+  assert.equal(syncShows(q, [SHOW], t), null);
+  const grown = { ...SHOW, episodes: [...SHOW.episodes, { id: "ep4aaaaaaaa", label: "S2E1", title: "New", duration: 0 }] };
+  q = syncShows(q, [grown], t);
+  assert.equal(q.shows[0].current, "ep4aaaaaaaa");
+  assert.equal(q.items[0].id, "ep4aaaaaaaa");
+
+  // Removing the episode that's up skips it.
+  let r = followShow(emptyQueue(), [SHOW], "panel", "ep1aaaaaaaa", t);
+  r = syncShows(removeVideo(r, "ep1aaaaaaaa"), [SHOW], t);
+  assert.deepEqual(r.items.map((i) => i.id), ["ep2aaaaaaaa"]);
+
+  // Jumping drops the old unwatched episode; a watched one comes back unwatched.
+  r = followShow(r, [SHOW], "panel", "ep3aaaaaaaa", t);
+  assert.deepEqual(r.items.map((i) => i.id), ["ep3aaaaaaaa"]);
+  r = applyPatch(r, "ep3aaaaaaaa", { watched: true }, t);
+  r = followShow(r, [SHOW], "panel", "ep3aaaaaaaa", t);
+  assert.equal(r.items[0].watched, false);
+
+  // Unknown shows and episodes are refused; unfollowing clears the unwatched episode only.
+  assert.equal(followShow(emptyQueue(), [SHOW], "nope", "ep1aaaaaaaa", t), null);
+  assert.equal(followShow(emptyQueue(), [SHOW], "panel", "zzzzzzzzzzz", t), null);
+  let u = followShow(emptyQueue(), [SHOW], "panel", "ep1aaaaaaaa", t);
+  u = syncShows(applyPatch(u, "ep1aaaaaaaa", { watched: true }, t), [SHOW], t);
+  u = unfollowShow(u, "panel");
+  assert.deepEqual(u.shows, []);
+  assert.deepEqual(u.items.map((i) => i.id), ["ep1aaaaaaaa"]);
+  assert.equal(unfollowShow(u, "panel"), null);
+
+  // Follows survive a round trip; junk ones don't.
+  const n = normalizeQueue({ items: [], shows: [{ key: "panel", current: "ep1aaaaaaaa", queued: true }, { key: "panel", current: "ep2aaaaaaaa" }, { key: "Bad Key", current: "ep1aaaaaaaa" }, { key: "x", current: "short" }] });
+  assert.deepEqual(n.shows, [{ key: "panel", current: "ep1aaaaaaaa", queued: true }]);
+  assert.deepEqual(normalizeQueue({}).shows, []);
+});
+
+test("shows over the API: follow, watch to advance, skip, stop", async () => {
+  const e = env();
+  const tm = SHOWS.find((s) => s.key === "taskmaster");
+  const ep = (label) => tm.episodes.find((x) => x.label === label).id;
+  let body = await (await call(e, "state")).json();
+  assert.ok(body.shows.some((s) => s.key === "taskmaster" && s.episodes.length > 100));
+  assert.deepEqual(body.queue.shows, []);
+
+  let res = await call(e, "shows/taskmaster", { method: "POST", body: { episode: ep("S6E5") } });
+  assert.equal(res.status, 200);
+  body = await res.json();
+  assert.equal(body.queue.items[0].id, ep("S6E5"));
+  assert.match(body.queue.items[0].title, /^Taskmaster S6E5: H\.$/);
+
+  res = await call(e, `queue/${ep("S6E5")}`, { method: "PATCH", body: { watched: true } });
+  body = await res.json();
+  assert.equal(body.item.watched, true);
+  assert.equal(body.queue.items[0].id, ep("S6E6"), "the next episode comes back with the answer");
+
+  body = await (await call(e, `queue/${ep("S6E6")}`, { method: "DELETE" })).json();
+  assert.equal(body.queue.items[0].id, ep("S6E7"), "removing skips");
+  assert.equal(body.queue.shows[0].current, ep("S6E7"));
+
+  assert.equal((await call(e, "shows/taskmaster", { method: "POST", body: { episode: "dQw4w9WgXcQ" } })).status, 400);
+  assert.equal((await call(e, "shows/nope", { method: "POST", body: { episode: ep("S1E1") } })).status, 404);
+  assert.equal((await call(e, "shows/taskmaster")).status, 405);
+  body = await (await call(e, "shows/taskmaster", { method: "DELETE" })).json();
+  assert.deepEqual(body.queue.shows, []);
+  assert.equal(body.queue.items.filter((i) => !i.watched).length, 0);
+  assert.equal((await call(e, "shows/taskmaster", { method: "DELETE" })).status, 404);
+});
+
+test("show catalog: titles read right, ids unique", () => {
+  assert.deepEqual(describe("Season 6, Episode 5 - 'H.' | Full Episode | Taskmaster"), { label: "S6E5", name: "H." });
+  assert.deepEqual(describe("Season 2, Episode 5 - 'There's Strength in Arches.' | Full Episode | Taskmaster"), { label: "S2E5", name: "There's Strength in Arches." });
+  assert.deepEqual(describe("Season 9, Episode 6 | Full Episode | \"Bready Bready Bready' | Taskmaster"), { label: "S9E6", name: "Bready Bready Bready" });
+  assert.deepEqual(describe("Series 15, Episode 1 - The Curse Of Politeness"), { label: "S15E1", name: "The Curse Of Politeness" });
+  assert.deepEqual(describe("Champion of Champions 2 - The Alpine Darling | Full Episode | Taskmaster"), { label: "Champion of Champions 2", name: "The Alpine Darling" });
+  for (const show of SHOWS) {
+    const ids = show.episodes.map((e) => e.id);
+    assert.equal(new Set(ids).size, ids.length, `${show.key}: an episode twice`);
+    assert.ok(ids.every((id) => /^[A-Za-z0-9_-]{11}$/.test(id)));
+    assert.ok(show.episodes.every((e) => e.label), `${show.key}: an episode without a label`);
+  }
 });

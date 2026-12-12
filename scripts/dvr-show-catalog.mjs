@@ -1,0 +1,130 @@
+// Builds the DVR's show catalog (functions/dvr/_lib/shows.ts) from public YouTube playlists: the
+// episode list a show card in dvr.jaredluyster.com walks through one at a time. Reads YouTube's
+// public playlist pages (no key, no sign-in); writes nothing anywhere but that one file.
+//
+// Run: node scripts/dvr-show-catalog.mjs
+// Then check the diff (a new series shows up as new lines), run the DVR tests, commit and push.
+// Progress is saved by video id, so a regenerated list never moves anyone's place.
+
+import { writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+// Each show: its playlists, read in order; a video already seen in an earlier playlist is skipped.
+// The first playlist sets the order; later ones only add what it lacks (newer series), so put the
+// complete "all episodes" playlist first and the per-series ones after it.
+const SHOWS = [
+  {
+    key: "taskmaster",
+    title: "Taskmaster",
+    channel: "Taskmaster",
+    channelUrl: "https://www.youtube.com/@Taskmaster",
+    playlists: [
+      "PLRWvNQVqAeWIH8s4IZfWLylrMoIO379df", // Taskmaster - Full Episodes
+      ...[
+        "PLRWvNQVqAeWLgSYhY37RzGKSJV-NXp5wt", // Season 12
+        "PLRWvNQVqAeWKI_aaJJTlJPYV2tgeEJ0VL", // Season 13
+        "PLRWvNQVqAeWKOS500GkZc66Fx2bm0Jdtz", // Season 14
+        "PLRWvNQVqAeWK0lxht_Hrgh_bqcyzJOu73", // Season 15
+        "PLRWvNQVqAeWIMRiSQjbKp8_v0wHOiWALn", // Season 16
+        "PLRWvNQVqAeWKVc1UOyI-UzgT5u88ohWMr", // Season 17
+        "PLRWvNQVqAeWKov-zTwmgQ1J7AFNKlJOrK", // Season 18
+        "PLRWvNQVqAeWIkom7BxCSd6Cag1IzfyZSQ", // Season 19
+        "PLRWvNQVqAeWIw0I16OiwaYadP76yrM1H2", // Season 20
+        "PLRWvNQVqAeWIafhw3XHnmz_EHOp32qoZW", // Season 21
+        "PLFVQxZZUqPnA", // Season 22
+      ],
+    ],
+    // Only full episodes: the playlists also hold the odd trailer or clip.
+    keep: (title) => /full episode|^(taskmaster )?(series|season) \d+,? episode \d+|champion of champions|new year/i.test(title),
+  },
+];
+
+const OUT = fileURLToPath(new URL("../functions/dvr/_lib/shows.ts", import.meta.url));
+const UA = { "User-Agent": "Mozilla/5.0", "Accept-Language": "en-US,en;q=0.9" };
+
+// "Season 6, Episode 5 - 'H.' | Full Episode | Taskmaster" -> { label: "S6E5", name: "H." }
+export function describe(raw) {
+  const title = raw.replace(/\s+/g, " ").trim();
+  const se = title.match(/(?:series|season)\s*(\d+),?\s*episode\s*(\d+)/i);
+  const coc = !se && title.match(/champion of champions\s*(\d+)?(?:\s*-\s*episode\s*(\d+))?/i);
+  const label = se ? `S${+se[1]}E${+se[2]}`
+    : coc ? `Champion of Champions${coc[1] ? " " + coc[1] : ""}${coc[2] ? ", Ep " + coc[2] : ""}`
+    : /new year/i.test(title) ? "New Year Treat" : "";
+  // The episode's own name: the first part after the label, between the | separators, that isn't
+  // "Full Episode" or the show's name, with its quotes taken off.
+  const rest = se || coc ? title.slice((se || coc).index + (se || coc)[0].length) : title;
+  const name = rest.split("|")
+    .map((part) => part.trim().replace(/^[-–:]\s*/, "").replace(/^['"‘’“”]+|['"‘’“”]+$/g, "").trim())
+    .find((part) => part && !/^(full episodes?|taskmaster)$/i.test(part)) ?? "";
+  return { label, name };
+}
+
+// The videos on a playlist's public page: the first 100, which is why the long "all episodes"
+// playlist is backed by the per-series ones.
+async function readPlaylist(id) {
+  const html = await (await fetch(`https://www.youtube.com/playlist?list=${id}`, { headers: UA })).text();
+  const m = html.match(/var ytInitialData = (\{.*?\});<\/script>/s);
+  if (!m) throw new Error(`playlist ${id}: no page data`);
+  const videos = [];
+  collect(JSON.parse(m[1]), videos);
+  return videos;
+}
+
+// Pulls the videos out of a playlist page (old and new layouts).
+function collect(data, out) {
+  (function walk(o) {
+    if (Array.isArray(o)) return o.forEach(walk);
+    if (!o || typeof o !== "object") return;
+    if (o.playlistVideoRenderer) {
+      const v = o.playlistVideoRenderer;
+      const t = v.title?.simpleText ?? (v.title?.runs ?? []).map((r) => r.text).join("");
+      if (v.videoId && v.isPlayable !== false) out.push({ id: v.videoId, title: t, duration: +v.lengthSeconds || 0 });
+      return;
+    }
+    if (o.lockupViewModel) {
+      const l = o.lockupViewModel;
+      if (l.contentType === "LOCKUP_CONTENT_TYPE_VIDEO" && l.contentId) {
+        const t = l.metadata?.lockupMetadataViewModel?.title?.content ?? "";
+        const d = JSON.stringify(l.contentImage ?? {}).match(/"text":"(\d+(?::\d\d){1,2})"/)?.[1];
+        out.push({ id: l.contentId, title: t, duration: d ? d.split(":").reduce((a, n) => a * 60 + +n, 0) : 0 });
+      }
+      return;
+    }
+    Object.values(o).forEach(walk);
+  })(data);
+}
+
+async function build(show) {
+  const seen = new Set();
+  const episodes = [];
+  for (const id of show.playlists) {
+    const videos = await readPlaylist(id);
+    let added = 0;
+    for (const v of videos) {
+      if (seen.has(v.id) || !show.keep(v.title)) continue;
+      seen.add(v.id);
+      const { label, name } = describe(v.title);
+      episodes.push({ id: v.id, label, title: name, duration: v.duration });
+      added++;
+    }
+    console.log(`${show.key}: playlist ${id}: ${videos.length} videos, ${added} new episodes`);
+  }
+  return { key: show.key, title: show.title, channel: show.channel, channelUrl: show.channelUrl, episodes };
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const shows = [];
+  for (const show of SHOWS) shows.push(await build(show));
+  const body = [
+    "// GENERATED by scripts/dvr-show-catalog.mjs from the shows' public YouTube playlists. Edit that",
+    "// script, not this file. Shows in the DVR walk these lists one episode at a time",
+    "// (functions/dvr/_lib/dvr.ts syncShows). Public data only: video ids and episode titles.",
+    "",
+    'import type { Show } from "./dvr.ts";',
+    "",
+    "export const SHOWS: Show[] = " + JSON.stringify(shows, null, 2) + ";",
+    "",
+  ].join("\n");
+  writeFileSync(OUT, body);
+  for (const s of shows) console.log(`${s.key}: ${s.episodes.length} episodes -> ${OUT}`);
+}

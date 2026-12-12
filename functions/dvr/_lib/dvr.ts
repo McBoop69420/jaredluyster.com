@@ -1,8 +1,9 @@
 // The DVR's data: a private watch queue of YouTube videos (`queue.json` in the DVR bucket), a
 // read-only snapshot of Plex (`plex.json`, written by scripts/dvr-plex-sync.ps1 on JARED-SERVER),
 // and the videos in the owner's private YouTube playlist called "DVR" (`youtube-playlist.json`,
-// written by scripts/dvr-youtube-sync.ps1), which flow into the queue. Nothing is recorded or
-// downloaded; YouTube plays from YouTube, Plex from Plex.
+// written by scripts/dvr-youtube-sync.ps1), which flow into the queue. Shows on YouTube (the catalog
+// in shows.ts) feed the queue one episode at a time. Nothing is recorded or downloaded; YouTube
+// plays from YouTube, Plex from Plex.
 //
 // Pure functions only (no R2, no Request) so the rules can be unit-tested directly. This file
 // exports helpers only (no onRequest*), so Pages doesn't turn it into a route.
@@ -18,11 +19,16 @@ export type QueueItem = {
   position: number; // seconds into the video, for resuming
   duration: number; // seconds, 0 until the player reports it
   embeddable: boolean; // false when the uploader blocks embedding: the page links out instead
+  show: string; // the followed show this episode was queued for (a SHOWS key), "" for anything else
 };
+
+// A followed show: `current` is its episode that is up now. `queued` says it has been put in the
+// queue; once that queue item is watched or removed, the show moves on to the next episode.
+export type Follow = { key: string; current: string; queued: boolean };
 
 // `imported`: ids already taken in from the YouTube playlist, so a video removed here doesn't come
 // back while it's still in the playlist.
-export type Queue = { version: 1; items: QueueItem[]; imported: string[] };
+export type Queue = { version: 1; items: QueueItem[]; imported: string[]; shows: Follow[] };
 
 // Bounded: the whole queue is rewritten on every change. Watched videos are trimmed first.
 export const MAX_ITEMS = 1500;
@@ -30,6 +36,8 @@ export const MAX_IMPORTED = 5000; // a YouTube playlist holds at most 5,000 vide
 const MAX = { title: 200, channel: 120, url: 300 };
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+const SHOW_KEY = /^[a-z0-9-]{1,40}$/;
+const MAX_FOLLOWS = 50;
 const YOUTUBE_HOSTS = new Set([
   "youtube.com",
   "www.youtube.com",
@@ -92,7 +100,7 @@ export function safeUrl(v: unknown): string {
 }
 
 export function emptyQueue(): Queue {
-  return { version: 1, items: [], imported: [] };
+  return { version: 1, items: [], imported: [], shows: [] };
 }
 
 export function normalizeItem(raw: unknown): QueueItem | null {
@@ -111,6 +119,7 @@ export function normalizeItem(raw: unknown): QueueItem | null {
     position: num(r.position),
     duration: num(r.duration),
     embeddable: r.embeddable !== false,
+    show: typeof r.show === "string" && SHOW_KEY.test(r.show) ? r.show : "",
   };
 }
 
@@ -125,8 +134,20 @@ export function normalizeQueue(raw: unknown): Queue {
       items.push(item);
     }
   }
-  const imported = (raw && typeof raw === "object" ? (raw as { imported?: unknown }).imported : null);
-  return { version: 1, items: trim(items), imported: cleanIds(imported) };
+  const r = raw && typeof raw === "object" ? (raw as { imported?: unknown; shows?: unknown }) : {};
+  return { version: 1, items: trim(items), imported: cleanIds(r.imported), shows: cleanFollows(r.shows) };
+}
+
+function cleanFollows(raw: unknown): Follow[] {
+  const out: Follow[] = [];
+  for (const f of Array.isArray(raw) ? raw : []) {
+    if (!f || typeof f !== "object") continue;
+    const { key, current, queued } = f as Record<string, unknown>;
+    if (typeof key !== "string" || !SHOW_KEY.test(key) || !isVideoId(current) || out.some((o) => o.key === key)) continue;
+    out.push({ key, current, queued: queued === true });
+    if (out.length >= MAX_FOLLOWS) break;
+  }
+  return out;
 }
 
 // Valid, unique video ids, newest (last) kept when over the cap.
@@ -278,5 +299,92 @@ export function importPlaylist(queue: Queue, playlist: Playlist, now: Date): { q
     added++;
   }
   const imported = cleanIds([...queue.imported, ...oldestFirst.map((p) => p.id)]);
-  return { queue: { version: 1, items: trim(items), imported }, added };
+  return { queue: { ...queue, items: trim(items), imported }, added };
+}
+
+// ---------- shows: a YouTube series watched in order, one episode in the queue at a time ----------
+
+export type Episode = { id: string; label: string; title: string; duration: number };
+export type Show = { key: string; title: string; channel: string; channelUrl: string; episodes: Episode[] };
+
+function episodeItem(show: Show, ep: Episode): VideoInfo {
+  const name = [show.title, ep.label].filter(Boolean).join(" ");
+  return {
+    title: ep.title ? `${name}: ${ep.title}` : name,
+    channel: show.channel || show.title,
+    channelUrl: show.channelUrl,
+    embeddable: true,
+  };
+}
+
+// Puts an episode at the front of the queue, unwatched, tagged with its show. Like addVideo, a
+// copy already there (pasted, or watched before) moves up rather than repeating.
+function queueEpisode(queue: Queue, show: Show, ep: Episode, now: Date): Queue {
+  const r = addVideo(queue, ep.id, episodeItem(show, ep), now);
+  const item = { ...r.item, show: show.key, duration: r.item.duration || num(ep.duration) };
+  return { ...r.queue, items: r.queue.items.map((i) => (i.id === ep.id ? item : i)) };
+}
+
+// Brings each followed show up to date: queues its current episode if it isn't yet, and moves on to
+// the next episode once the current one is watched or taken off the queue (that is how you skip
+// one). After the last episode the show waits, and picks up again when the catalog gains more.
+// Returns null when nothing changed.
+export function syncShows(queue: Queue, catalog: Show[], now: Date): Queue | null {
+  let q = queue;
+  let changed = false;
+  q.shows.forEach((follow, n) => {
+    const show = catalog.find((s) => s.key === follow.key);
+    if (!show) return;
+    let f = follow;
+    const idx = show.episodes.findIndex((e) => e.id === f.current);
+    if (idx < 0) return;
+    if (f.queued) {
+      const item = q.items.find((i) => i.id === f.current);
+      if (item && !item.watched) return;
+      const next = show.episodes[idx + 1];
+      if (!next) return;
+      f = { ...f, current: next.id, queued: false };
+    }
+    const ep = show.episodes.find((e) => e.id === f.current)!;
+    q = queueEpisode(q, show, ep, now);
+    const shows = q.shows.slice();
+    shows[n] = { ...f, queued: true };
+    q = { ...q, shows };
+    changed = true;
+  });
+  return changed ? q : null;
+}
+
+// Follows a show from a chosen episode (also how you jump around in one you follow). The show's
+// other unwatched episodes leave the queue, so only the chosen one is up.
+export function followShow(queue: Queue, catalog: Show[], key: string, episodeId: string, now: Date): Queue | null {
+  const show = catalog.find((s) => s.key === key);
+  const ep = show?.episodes.find((e) => e.id === episodeId);
+  if (!show || !ep) return null;
+  const items = queue.items.filter((i) => i.show !== key || i.watched || i.id === ep.id);
+  const shows = queue.shows.filter((f) => f.key !== key);
+  if (shows.length >= MAX_FOLLOWS) return null;
+  // A copy of the episode watched before comes back unwatched: you chose to see it again.
+  return queueEpisode({ ...queue, items, shows: [...shows, { key, current: ep.id, queued: true }] }, show, ep, now);
+}
+
+// Stops following a show; its unwatched episode leaves the queue.
+export function unfollowShow(queue: Queue, key: string): Queue | null {
+  if (!queue.shows.some((f) => f.key === key)) return null;
+  return {
+    ...queue,
+    items: queue.items.filter((i) => i.show !== key || i.watched),
+    shows: queue.shows.filter((f) => f.key !== key),
+  };
+}
+
+// The catalog as the page needs it (where you are in each show comes from the queue's `shows`).
+export function catalogView(catalog: Show[]) {
+  return catalog.map((show) => ({
+    key: show.key,
+    title: show.title,
+    channel: show.channel,
+    channelUrl: show.channelUrl,
+    episodes: show.episodes.map((e) => ({ id: e.id, label: e.label, title: e.title })),
+  }));
 }

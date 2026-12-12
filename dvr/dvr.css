@@ -99,6 +99,20 @@ h3.sub { font: 700 1rem var(--font-display); margin: 22px 0 10px; }
 .card .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .badge-ok { color: var(--ok); font-weight: 700; }
 
+/* Shows: one row per show, the episode that's up beside its controls */
+.show { display: grid; grid-template-columns: minmax(200px, 320px) 1fr; gap: 14px 18px; align-items: start; padding: 12px 0; }
+.show + .show { border-top: 1px solid color-mix(in srgb, var(--line) 25%, transparent); }
+.show .thumb { aspect-ratio: 16 / 9; }
+span.thumb { cursor: default; }
+.show.unfollowed .thumb img { opacity: .55; }
+.show-info h3 { font: 700 1.15rem var(--font-display); margin: 0; }
+.show-info h3 a { color: var(--text); text-decoration: none; }
+.show-info h3 a:hover { color: var(--accent-text); }
+.show-info .up { margin: 6px 0 0; font-weight: 600; }
+.show-info .meta { margin: 2px 0 0; }
+.show-info .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.show-info select { font: 600 .8rem var(--font-body); color: var(--text); background: var(--surface); border: 2px solid var(--line); padding: 2px 6px; max-width: 100%; }
+
 /* Watched list */
 details.watched { margin-top: 22px; }
 details.watched summary { cursor: pointer; font: 700 1rem var(--font-display); }
@@ -114,6 +128,7 @@ details.watched summary { cursor: pointer; font: 700 1rem var(--font-display); }
 .head + .note { margin-bottom: 14px; }
 
 @media (max-width: 620px) {
+  .show { grid-template-columns: 1fr; }
   .grid.wide { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
   .grid.poster { grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); }
   .add .btn { padding: 8px 14px; }

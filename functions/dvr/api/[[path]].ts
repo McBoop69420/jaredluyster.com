@@ -13,18 +13,24 @@
 //      answers 503 (fails closed).
 //
 //   GET    state          the queue, the latest Plex snapshot (or null), the YouTube playlist's
-//                         sync status (or null), and who is signed in. New videos in the playlist
-//                         snapshot are taken into the queue here.
+//                         sync status (or null), the show catalog, and who is signed in. New
+//                         videos in the playlist snapshot, and followed shows' next episodes, are
+//                         taken into the queue here.
 //   POST   queue          add a video: {"url": "<any YouTube link>"}; a repeat moves it to the top
-//   PATCH  queue/<id>     {"watched": bool} and/or {"position": s, "duration": s}
-//   DELETE queue/<id>     take it off the list
+//   PATCH  queue/<id>     {"watched": bool} and/or {"position": s, "duration": s}; watching a
+//                         show's episode queues its next one
+//   DELETE queue/<id>     take it off the list (for a show's episode, that skips it)
+//   POST   shows/<key>    follow a show from an episode, or jump to one: {"episode": "<video id>"}
+//   DELETE shows/<key>    stop following it
 //   GET    thumb/<name>   a Plex poster the sync job uploaded (plex-thumbs/<name>)
 
 import { authenticate, type AccessEnv } from "../../redzone/_lib/access.ts";
 import {
   addVideo,
   applyPatch,
+  catalogView,
   emptyQueue,
+  followShow,
   importPlaylist,
   isThumbName,
   isVideoId,
@@ -33,11 +39,14 @@ import {
   parsePatch,
   parseYouTubeId,
   removeVideo,
+  syncShows,
+  unfollowShow,
   videoInfoFromOEmbed,
   type Playlist,
   type Queue,
   type VideoInfo,
 } from "../_lib/dvr.ts";
+import { SHOWS } from "../_lib/shows.ts";
 
 interface Env {
   DVR?: R2Bucket;
@@ -85,12 +94,17 @@ export const onRequest = async (context: Context): Promise<Response> => {
     if (method !== "GET") return json({ error: "method-not-allowed" }, 405, { Allow: "GET" });
     const [read, plex, playlist] = await Promise.all([readQueue(bucket), readPlex(bucket), readPlaylist(bucket)]);
     let queue = read.queue;
-    if (playlist && importPlaylist(queue, playlist, new Date())) {
-      // Something new in the playlist: take it in (a clash just leaves it for the next load).
-      queue = (await mutate(bucket, (q) => importPlaylist(q, playlist, new Date())?.queue ?? null)) ?? queue;
+    const catchUp = (q: Queue): Queue | null => {
+      const now = new Date();
+      const imported = playlist ? importPlaylist(q, playlist, now)?.queue ?? null : null;
+      return syncShows(imported ?? q, SHOWS, now) ?? imported;
+    };
+    if (catchUp(queue)) {
+      // New playlist videos or a show's next episode: take them in (a clash leaves it for next load).
+      queue = (await mutate(bucket, catchUp)) ?? queue;
     }
     const youtube = playlist ? { title: playlist.title, syncedAt: playlist.syncedAt, count: playlist.items.length } : null;
-    return json({ queue, plex, playlist: youtube, email });
+    return json({ queue, plex, playlist: youtube, shows: catalogView(SHOWS), email });
   }
 
   if (seg.length === 1 && seg[0] === "queue") {
@@ -119,24 +133,50 @@ export const onRequest = async (context: Context): Promise<Response> => {
       const saved = await mutate(bucket, (queue) => {
         const next = applyPatch(queue, id, patch, new Date());
         if (!next) missing = true;
-        return next;
+        return next && (syncShows(next, SHOWS, new Date()) ?? next);
       });
       if (missing) return json({ error: "not-found" }, 404);
       if (!saved) return json({ error: "conflict" }, 409);
-      return json({ ok: true, item: saved.items.find((i) => i.id === id) });
+      return json({ ok: true, item: saved.items.find((i) => i.id === id), queue: saved });
     }
     if (method === "DELETE") {
       let missing = false;
       const saved = await mutate(bucket, (queue) => {
         const next = removeVideo(queue, id);
         if (!next) missing = true;
+        return next && (syncShows(next, SHOWS, new Date()) ?? next);
+      });
+      if (missing) return json({ error: "not-found" }, 404);
+      if (!saved) return json({ error: "conflict" }, 409);
+      return json({ ok: true, queue: saved });
+    }
+    return json({ error: "method-not-allowed" }, 405, { Allow: "PATCH, DELETE" });
+  }
+
+  if (seg.length === 2 && seg[0] === "shows" && SHOWS.some((s) => s.key === seg[1])) {
+    const key = seg[1];
+    if (method === "POST") {
+      const body = await readBody(request);
+      const episode = body && typeof body === "object" ? (body as { episode?: unknown }).episode : null;
+      if (!isVideoId(episode) || !SHOWS.find((s) => s.key === key)!.episodes.some((e) => e.id === episode)) {
+        return json({ error: "not-an-episode" }, 400);
+      }
+      const saved = await mutate(bucket, (queue) => followShow(queue, SHOWS, key, episode, new Date()));
+      if (!saved) return json({ error: "conflict" }, 409);
+      return json({ ok: true, queue: saved });
+    }
+    if (method === "DELETE") {
+      let missing = false;
+      const saved = await mutate(bucket, (queue) => {
+        const next = unfollowShow(queue, key);
+        if (!next) missing = true;
         return next;
       });
       if (missing) return json({ error: "not-found" }, 404);
       if (!saved) return json({ error: "conflict" }, 409);
-      return json({ ok: true });
+      return json({ ok: true, queue: saved });
     }
-    return json({ error: "method-not-allowed" }, 405, { Allow: "PATCH, DELETE" });
+    return json({ error: "method-not-allowed" }, 405, { Allow: "POST, DELETE" });
   }
 
   if (seg.length === 2 && seg[0] === "thumb" && isThumbName(seg[1])) {
