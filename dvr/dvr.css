@@ -99,21 +99,20 @@ h3.sub { font: 700 1rem var(--font-display); margin: 22px 0 10px; }
 .card .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .badge-ok { color: var(--ok); font-weight: 700; }
 
-/* Shows: one row per show, the episode that's up beside its controls */
-.show { display: grid; grid-template-columns: minmax(200px, 320px) 1fr; gap: 14px 18px; align-items: start; padding: 12px 0; }
-.show + .show { border-top: 1px solid color-mix(in srgb, var(--line) 25%, transparent); }
-.show .thumb { aspect-ratio: 16 / 9; }
+/* Shows: a title card each at the top of the YouTube section; "Episodes" opens a list under them */
 span.thumb { cursor: default; }
-.show.unfollowed .thumb img { opacity: .55; }
-.show-info h3 { font: 700 1.15rem var(--font-display); margin: 0; }
-.show-info h3 a { color: var(--text); text-decoration: none; }
-.show-info h3 a:hover { color: var(--accent-text); }
-.show-info .up { margin: 6px 0 0; font-weight: 600; }
-.show-info .meta { margin: 2px 0 0; }
-.show-info .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
-.show-info select { font: 600 .8rem var(--font-body); color: var(--text); background: var(--surface); border: 2px solid var(--line); padding: 2px 6px; max-width: 100%; }
+.show-card .title { font: 700 1rem var(--font-display); }
+.show-card.open .thumb { border-color: var(--accent); box-shadow: var(--shadow-soft); }
+.show-card .btn[aria-expanded="true"] { background: var(--line); color: var(--bg); }
+.show-panel { margin-top: 18px; border: 2px solid var(--line); padding: 10px 14px 12px; scroll-margin-top: 96px; }
+.show-panel .head { margin-bottom: 4px; }
+.show-panel h3 { font: 700 1.1rem var(--font-display); margin: 0; }
+.show-panel h3 a { color: var(--text); text-decoration: none; }
+.show-panel h3 a:hover { color: var(--accent-text); }
+.show-panel h3 .count, h3.sub .count { color: var(--muted); font-weight: 500; font-size: .85rem; margin-left: 6px; }
+h3.sub { scroll-margin-top: 72px; }
 
-/* A show's own playlist: every episode still to come */
+/* A show's episode list */
 .playlist { list-style: none; margin: 8px 0 0; padding: 0; counter-reset: none; }
 .playlist li { display: grid; grid-template-columns: 96px 64px 1fr auto auto; align-items: center; gap: 4px 12px; padding: 6px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 25%, transparent); }
 .playlist li.up { background: color-mix(in srgb, var(--accent) 12%, transparent); }
@@ -123,6 +122,7 @@ span.thumb { cursor: default; }
 .playlist .pl-label { font: 700 .85rem var(--font-display); color: var(--accent-text); }
 .playlist .pl-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: .92rem; }
 .playlist li.up .pl-meta { color: var(--accent-text); font-weight: 600; }
+.playlist li.past { opacity: .5; }
 
 /* Watched list */
 details.watched { margin-top: 22px; }
@@ -139,7 +139,6 @@ details.watched summary { cursor: pointer; font: 700 1rem var(--font-display); }
 .head + .note { margin-bottom: 14px; }
 
 @media (max-width: 620px) {
-  .show { grid-template-columns: 1fr; }
   .playlist li { grid-template-columns: 72px 1fr auto; }
   .playlist .pl-label { grid-column: 2; grid-row: 1; }
   .playlist .pl-title { grid-column: 2; grid-row: 2; white-space: normal; }

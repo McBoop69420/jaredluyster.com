@@ -113,18 +113,13 @@
   function inProgress(i) { return !i.watched && i.position > 5; }
 
   function render() {
-    content.replaceChildren(renderContinue(), renderShows(), renderYouTube(), renderPlex());
+    content.replaceChildren(renderContinue(), renderYouTube(), renderPlex());
     renderNav();
   }
 
   function renderNav() {
     var nav = $("nav");
-    var links = [h("a", { href: "#continue", text: "Continue" })];
-    state.shows.forEach(function (show) {
-      var followed = follows().some(function (f) { return f.key === show.key; });
-      links.push(h("a", { href: followed ? "#show-" + show.key : "#shows-new", text: show.title }));
-    });
-    links.push(h("a", { href: "#youtube", text: "Queue" }));
+    var links = [h("a", { href: "#continue", text: "Continue" }), h("a", { href: "#youtube", text: "YouTube" })];
     var libs = state.plex && Array.isArray(state.plex.libraries) ? state.plex.libraries : [];
     if (!libs.length) links.push(h("a", { href: "#plex", text: "Plex" }));
     libs.forEach(function (lib) { links.push(h("a", { href: "#lib-" + lib.key, text: libLabel(lib) })); });
@@ -159,113 +154,100 @@
   function queueItem(id) { return state.queue.items.filter(function (i) { return i.id === id; })[0] || null; }
   function epName(ep) { return ep.label + (ep.title ? " · " + ep.title : ""); }
 
-  // Each show you follow gets its own section: a card for the episode that's up (play, watched,
-  // skip, jump), then the show's own playlist, every episode still to come, in order. Shows you
-  // don't follow yet sit together in a "Shows" section with a starting episode to pick.
-  var SHOW_PAGE = 12;
-  function renderShows() {
-    var wrap = h("div", { id: "shows" });
-    var unfollowed = [];
-    state.shows.forEach(function (show) {
-      var f = follows().filter(function (x) { return x.key === show.key; })[0];
-      if (f) wrap.appendChild(renderShow(show, f));
-      else unfollowed.push(show);
-    });
-    if (unfollowed.length) {
-      var sec = section("shows-new", "Shows", null);
-      unfollowed.forEach(function (show) {
-        var eps = show.episodes || [];
-        var picker = episodePicker(show, 0);
-        sec.appendChild(h("div", { class: "show unfollowed" },
-          h("span", { class: "thumb" }, h("img", { src: ytThumb((eps[0] || {}).id), alt: "", loading: "lazy" })),
-          h("div", { class: "show-info" },
-            showTitle(show),
-            h("p", { class: "meta", text: eps.length + " episodes on YouTube. Pick where to start." }),
-            h("div", { class: "actions" }, picker,
-              h("button", { type: "button", class: "btn small primary", text: "Follow", onclick: function () { follow(show.key, picker.value); } })))));
-      });
-      wrap.appendChild(sec);
-    }
-    return wrap;
-  }
-
-  function renderShow(show, f) {
+  // Where a show stands: the follow (null if not started), the episode that's up (the first one for
+  // a show not started), its queue item, and whether you've watched to the end.
+  function showState(show) {
     var eps = show.episodes || [];
-    var idx = eps.findIndex(function (e) { return e.id === f.current; });
-    var ep = idx >= 0 ? eps[idx] : null;
-    var item = ep ? queueItem(ep.id) : null;
-    var caughtUp = !ep || (item && item.watched && idx === eps.length - 1);
-    var upcoming = caughtUp ? [] : eps.slice(idx);
-    var sec = section("show-" + show.key, show.title, upcoming.length ? upcoming.length + " to go" : null,
-      h("div", { class: "tools" },
-        h("button", { type: "button", class: "btn small danger", text: "Stop following", onclick: function () {
-          if (window.confirm("Stop following " + show.title + "? Your place will be forgotten.")) unfollow(show.key);
-        } })));
+    var f = follows().filter(function (x) { return x.key === show.key; })[0] || null;
+    var idx = f ? eps.findIndex(function (e) { return e.id === f.current; }) : 0;
+    var ep = idx >= 0 ? eps[idx] || null : null;
+    var item = f && ep ? queueItem(ep.id) : null;
+    var caughtUp = !!f && (!ep || (item && item.watched && idx === eps.length - 1));
+    return { eps: eps, f: f, idx: Math.max(0, idx), ep: ep, item: item, caughtUp: caughtUp, left: caughtUp ? 0 : eps.length - Math.max(0, idx) };
+  }
+  function showByKey(key) { return state.shows.filter(function (s) { return s.key === key; })[0] || null; }
 
-    var picker = episodePicker(show, Math.max(0, idx));
+  // A show's title card: its next episode's thumbnail plays it (a show not started begins at its
+  // first episode). "Episodes" opens the show's episode list under the cards.
+  var openShow = null; // key of the show whose episode list is open
+  function showCard(show) {
+    var s = showState(show);
+    var ep = s.ep;
+    var canPlay = ep && !s.caughtUp;
+    var resume = s.item && inProgress(s.item);
+    var thumb = h(canPlay ? "button" : "span", canPlay
+      ? { type: "button", class: "thumb", "aria-label": "Play " + show.title + " " + epName(ep), onclick: function () { playEpisode(show, ep); } }
+      : { class: "thumb" },
+      h("img", { src: ytThumb((ep || s.eps[s.eps.length - 1] || {}).id), alt: "", loading: "lazy" }),
+      canPlay ? h("span", { class: "play" }) : null,
+      canPlay ? h("span", { class: "tag", text: resume ? clock(s.item.position) + " in" : s.f ? ep.label : "Start" }) : h("span", { class: "tag dark", text: "Caught up" }),
+      s.item && s.item.duration && resume ? h("span", { class: "bar" }, h("span", { style: "width:" + Math.min(100, (s.item.position / s.item.duration) * 100).toFixed(1) + "%" })) : null);
+    var open = openShow === show.key;
     var actions = h("div", { class: "actions" });
-    if (item && !item.watched) {
-      actions.appendChild(h("button", { type: "button", class: "btn small primary", text: inProgress(item) ? "Resume" : "Play", onclick: function () { play(item); } }));
-      actions.appendChild(h("button", { type: "button", class: "btn small", text: "Watched", onclick: function () { setWatched(item, true); } }));
-      actions.appendChild(h("button", { type: "button", class: "btn small", text: "Skip", onclick: function () { remove(item); } }));
+    if (s.item && !s.item.watched) {
+      actions.appendChild(h("button", { type: "button", class: "btn small", text: "Watched", onclick: function () { setWatched(s.item, true); } }));
+      actions.appendChild(h("button", { type: "button", class: "btn small", text: "Skip", onclick: function () { remove(s.item); } }));
     }
-    actions.appendChild(picker);
-    actions.appendChild(h("button", { type: "button", class: "btn small", text: "Jump", onclick: function () { if (picker.value !== f.current || caughtUp) follow(show.key, picker.value); } }));
-    var info = h("div", { class: "show-info" },
-      showTitle(show),
-      h("p", { class: "up", text: caughtUp ? "You're caught up. New episodes land here when they're added." : "Up next: " + epName(ep) }),
-      !caughtUp ? h("p", { class: "meta", text: (item && inProgress(item) ? clock(item.position) + " in · " : "") + (ep.duration ? length(ep.duration) : "") }) : null,
+    actions.appendChild(h("button", { type: "button", class: "btn small", text: "Episodes", "aria-expanded": String(open), "aria-controls": "episodes", onclick: function () {
+      openShow = open ? null : show.key;
+      render();
+      if (openShow) { var p = $("episodes"); if (p) p.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+    } }));
+    return h("div", { class: "card show-card" + (open ? " open" : "") + (s.caughtUp ? " seen" : "") },
+      thumb,
+      h("p", { class: "title", text: show.title }),
+      h("p", { class: "meta", title: ep ? epName(ep) : "", text: s.caughtUp ? "All " + s.eps.length + " episodes watched" : s.f ? epName(ep) : plural(s.eps.length, "episode", "episodes") + " · " + (show.channel || "YouTube") }),
+      s.f && !s.caughtUp ? h("p", { class: "meta", text: plural(s.left, "episode", "episodes") + " left" + (ep.duration ? " · " + length(ep.duration) : "") }) : null,
       actions);
-    var thumb = item && !item.watched
-      ? h("button", { type: "button", class: "thumb", "aria-label": "Play " + show.title + " " + epName(ep), onclick: function () { play(item); } },
-        h("img", { src: ytThumb(ep.id), alt: "", loading: "lazy" }),
-        h("span", { class: "play" }),
-        h("span", { class: "tag", text: ep.label }),
-        item.duration ? h("span", { class: "dur", text: clock(item.duration) }) : null,
-        item.duration && item.position ? h("span", { class: "bar" }, h("span", { style: "width:" + Math.min(100, (item.position / item.duration) * 100).toFixed(1) + "%" })) : null)
-      : h("span", { class: "thumb" }, h("img", { src: ytThumb((ep || eps[0] || {}).id), alt: "", loading: "lazy" }));
-    sec.appendChild(h("div", { class: "show" }, thumb, info));
+  }
 
-    // The playlist: this episode and everything after it. Playing a later one jumps there.
-    if (upcoming.length) {
-      var open = expanded["show-" + show.key];
-      var list = h("ol", { class: "playlist", "aria-label": show.title + " playlist" });
-      (open ? upcoming : upcoming.slice(0, SHOW_PAGE)).forEach(function (e, n) {
-        var isUp = n === 0;
-        list.appendChild(h("li", { class: isUp ? "up" : null },
-          h("button", { type: "button", class: "pl-thumb", "aria-label": "Play " + epName(e), onclick: function () { playEpisode(show, f, e); } },
-            h("img", { src: ytThumb(e.id), alt: "", loading: "lazy" })),
-          h("span", { class: "pl-label", text: e.label }),
-          h("span", { class: "pl-title", text: e.title || "" }),
-          h("span", { class: "meta pl-meta", text: isUp ? "Up next" + (item && inProgress(item) ? " · " + clock(item.position) + " in" : "") : (e.duration ? length(e.duration) : "") }),
-          h("button", { type: "button", class: "btn small" + (isUp ? " primary" : ""), text: isUp && item && inProgress(item) ? "Resume" : "Play", onclick: function () { playEpisode(show, f, e); } })));
-      });
-      sec.appendChild(list);
-      if (!open && upcoming.length > SHOW_PAGE) {
-        sec.appendChild(h("p", { class: "more" }, h("button", {
-          type: "button", class: "btn", text: "Show all " + upcoming.length,
-          onclick: function () { expanded["show-" + show.key] = true; render(); },
-        })));
-      }
+  // The open show's episodes, from the one that's up, twelve at first; "Show all" lists every one,
+  // earlier ones dimmed. Playing one makes it the one that's up (the ones before it are skipped).
+  var SHOW_PAGE = 12;
+  function episodePanel(show) {
+    var s = showState(show);
+    var all = expanded["show-" + show.key];
+    var from = all ? 0 : s.idx;
+    var list = h("ol", { class: "playlist", "aria-label": show.title + " episodes" });
+    (all ? s.eps : s.eps.slice(from, from + SHOW_PAGE)).forEach(function (e, n) {
+      var at = from + n;
+      var isUp = !!s.f && !s.caughtUp && at === s.idx;
+      var resume = isUp && s.item && inProgress(s.item);
+      list.appendChild(h("li", { class: isUp ? "up" : s.f && (at < s.idx || s.caughtUp) ? "past" : null },
+        h("button", { type: "button", class: "pl-thumb", "aria-label": "Play " + epName(e), onclick: function () { playEpisode(show, e); } },
+          h("img", { src: ytThumb(e.id), alt: "", loading: "lazy" })),
+        h("span", { class: "pl-label", text: e.label }),
+        h("span", { class: "pl-title", text: e.title || "" }),
+        h("span", { class: "meta pl-meta", text: isUp ? "Up next" + (resume ? " · " + clock(s.item.position) + " in" : "") : (e.duration ? length(e.duration) : "") }),
+        h("button", { type: "button", class: "btn small" + (isUp ? " primary" : ""), text: resume ? "Resume" : "Play", onclick: function () { playEpisode(show, e); } })));
+    });
+    var tools = h("div", { class: "tools" },
+      s.f ? h("button", { type: "button", class: "btn small danger", text: "Stop following", onclick: function () {
+        if (window.confirm("Stop following " + show.title + "? Your place will be forgotten.")) unfollow(show.key);
+      } }) : null,
+      h("button", { type: "button", class: "btn small", text: "Close", onclick: function () { openShow = null; render(); } }));
+    var panel = h("div", { class: "show-panel", id: "episodes" },
+      h("div", { class: "head" },
+        h("h3", null, show.channelUrl ? h("a", { href: show.channelUrl, target: "_blank", rel: "noopener", text: show.title }) : show.title,
+          h("span", { class: "count", text: plural(s.eps.length, "episode", "episodes") })),
+        tools),
+      list);
+    if (!all && (from > 0 || s.eps.length > from + SHOW_PAGE)) {
+      panel.appendChild(h("p", { class: "more" }, h("button", {
+        type: "button", class: "btn", text: "Show all " + s.eps.length,
+        onclick: function () { expanded["show-" + show.key] = true; render(); },
+      })));
     }
-    return sec;
+    return panel;
   }
 
-  function showTitle(show) {
-    return h("h3", null, show.channelUrl ? h("a", { href: show.channelUrl, target: "_blank", rel: "noopener", text: show.title }) : show.title);
-  }
-  function episodePicker(show, selected) {
-    var picker = h("select", { "aria-label": "Episode of " + show.title });
-    (show.episodes || []).forEach(function (e, n) { picker.appendChild(h("option", { value: e.id, text: epName(e), selected: n === selected })); });
-    return picker;
-  }
   function ytThumb(id) { return "https://i.ytimg.com/vi/" + encodeURIComponent(id || "") + "/mqdefault.jpg"; }
 
-  // Plays an episode from a show's playlist. The one that's up just plays; a later one becomes the
-  // one that's up first (the episodes before it are skipped), then plays.
-  function playEpisode(show, f, ep) {
-    var item = queueItem(ep.id);
-    if (ep.id === f.current && item && !item.watched) { play(item); return; }
+  // Plays a show's episode. The one that's up just plays; any other (or the first, for a show not
+  // started) becomes the one that's up, then plays.
+  function playEpisode(show, ep) {
+    var s = showState(show);
+    if (s.f && ep.id === s.f.current && s.item && !s.item.watched) { play(s.item); return; }
     follow(show.key, ep.id).then(function () {
       var it = queueItem(ep.id);
       if (it && !it.watched) play(it);
@@ -287,10 +269,19 @@
     }).catch(function () { flash("Couldn't save that. Try again.", true); });
   }
 
-  // The queue below leaves out show episodes: each show's card above holds its one.
+  // YouTube: a title card for each show, then the queue. The queue leaves out show episodes: each
+  // show's card holds its one.
   function renderYouTube() {
     var list = unwatched().filter(function (i) { return !i.show; });
-    var sec = section("youtube", "YouTube queue", list.length);
+    var sec = section("youtube", "YouTube", null);
+    if (state.shows.length) {
+      var cards = h("div", { class: "grid wide shows" });
+      state.shows.forEach(function (show) { cards.appendChild(showCard(show)); });
+      sec.appendChild(cards);
+      var shown = openShow && showByKey(openShow);
+      if (shown) sec.appendChild(episodePanel(shown));
+    }
+    sec.appendChild(h("h3", { class: "sub", id: "queue" }, "Queue", h("span", { class: "count", text: String(list.length) })));
     var pl = state.playlist;
     sec.appendChild(h("p", { class: "meta source" }, pl
       ? "Videos you save to your YouTube playlist “" + pl.title + "” land here too. Checked " + ago(pl.syncedAt) + "."
