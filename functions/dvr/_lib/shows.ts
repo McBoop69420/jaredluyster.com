@@ -1296,5 +1296,85 @@ export const SHOWS: Show[] = [
         "duration": 2812
       }
     ]
+  },
+  {
+    "key": "road-quest",
+    "title": "Road Quest",
+    "channel": "LoadingReadyRun",
+    "channelUrl": "https://www.youtube.com/@loadingreadyrun",
+    "episodes": [
+      {
+        "id": "tFVMs4Ru_jI",
+        "label": "Ep 1",
+        "title": "Getting Off the Island",
+        "duration": 2466
+      },
+      {
+        "id": "Agn10Jt4A68",
+        "label": "Ep 2",
+        "title": "Into the Night",
+        "duration": 2442
+      },
+      {
+        "id": "9hV1siMB-C4",
+        "label": "Ep 3",
+        "title": "1860s Wagon Road",
+        "duration": 2781
+      },
+      {
+        "id": "t-0BFT4FyzA",
+        "label": "Ep 4",
+        "title": "Ghosts Aren't Real",
+        "duration": 2365
+      },
+      {
+        "id": "MwhL8T1lkqk",
+        "label": "Ep 5",
+        "title": "The Long Haul",
+        "duration": 3078
+      },
+      {
+        "id": "-6xILrbZkVw",
+        "label": "Ep 6",
+        "title": "A Lineage of Jets",
+        "duration": 2283
+      },
+      {
+        "id": "epvUv5xRvqM",
+        "label": "Ep 7",
+        "title": "The Worst Highway in BC",
+        "duration": 2362
+      },
+      {
+        "id": "0RoOHFvaTlQ",
+        "label": "Ep 8",
+        "title": "The Hangman is Hungry",
+        "duration": 3121
+      },
+      {
+        "id": "SIvp7Hkbsfw",
+        "label": "Ep 9",
+        "title": "Abandoned Mining Town",
+        "duration": 2812
+      },
+      {
+        "id": "HOpImxWiwCo",
+        "label": "Ep 10",
+        "title": "Perils of the Yukon",
+        "duration": 2885
+      },
+      {
+        "id": "VXksNn_Q4es",
+        "label": "Ep 11",
+        "title": "Get to Dawson",
+        "duration": 2504
+      },
+      {
+        "id": "8uv89c87EZ4",
+        "label": "Ep 12",
+        "title": "Top of the World",
+        "duration": 2834
+      }
+    ]
   }
 ];

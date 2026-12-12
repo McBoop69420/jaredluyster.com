@@ -56,12 +56,31 @@ const SHOWS = [
     // Only full episodes: the playlists also hold the odd trailer or clip.
     keep: (title) => /full episode|^(taskmaster )?(series|season) \d+,? episode \d+|champion of champions|new year/i.test(title),
   },
+  {
+    key: "road-quest",
+    title: "Road Quest",
+    channel: "LoadingReadyRun",
+    channelUrl: "https://www.youtube.com/@loadingreadyrun",
+    playlists: ["PLV_qemO0oath2Wpt7-8jQMT2yChOf9mjs"], // Road Quest
+    // The twelve episodes only: the playlist also holds the pilot, a Q&A, backer shoutouts and
+    // ten days of dashcam footage.
+    keep: (title) => /\|\|\s*road quest ep\s*\d+\s*$/i.test(title),
+    describe: describeEp,
+  },
 ];
 
 const OUT = fileURLToPath(new URL("../functions/dvr/_lib/shows.ts", import.meta.url));
 const UA = { "User-Agent": "Mozilla/5.0", "Accept-Language": "en-US,en;q=0.9" };
 
+// "Getting Off the Island || Road Quest Ep1" -> { label: "Ep 1", name: "Getting Off the Island" }
+// (LoadingReadyRun's titles: the episode's name, then the show and its number.)
+export function describeEp(raw) {
+  const m = raw.replace(/\s+/g, " ").trim().match(/^(.*?)\s*\|\|.*?\bep(?:isode)?\s*(\d+)\s*$/i);
+  return m ? { label: `Ep ${+m[2]}`, name: m[1] } : { label: "", name: "" };
+}
+
 // "Season 6, Episode 5 - 'H.' | Full Episode | Taskmaster" -> { label: "S6E5", name: "H." }
+// Each show reads its titles with this unless it names its own `describe`.
 export function describe(raw) {
   const title = raw.replace(/\s+/g, " ").trim();
   const se = title.match(/(?:series|season)\s*(\d+),?\s*episode\s*(\d+)/i);
@@ -125,7 +144,7 @@ async function build(show) {
     for (const v of videos) {
       if (seen.has(v.id) || !show.keep(v.title)) continue;
       seen.add(v.id);
-      const { label, name } = describe(v.title);
+      const { label, name } = (show.describe ?? describe)(v.title);
       episodes.push({ id: v.id, label, title: name, duration: v.duration });
       added++;
     }
@@ -135,7 +154,7 @@ async function build(show) {
     if (seen.has(x.id)) continue;
     const at = episodes.findIndex((e) => e.label === x.after);
     if (at < 0) throw new Error(`${show.key}: no episode ${x.after} to put ${x.id} after`);
-    const { label, name } = describe(x.title);
+    const { label, name } = (show.describe ?? describe)(x.title);
     episodes.splice(at + 1, 0, { id: x.id, label, title: name, duration: x.duration });
     seen.add(x.id);
   }

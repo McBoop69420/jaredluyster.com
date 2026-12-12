@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { onRequest } from "../../functions/dvr/api/[[path]].ts";
 import { addVideo, applyPatch, emptyQueue, followShow, importPlaylist, syncShows, unfollowShow, isThumbName, MAX_ITEMS, normalizePlaylist, normalizeQueue, parsePatch, parseYouTubeId, removeVideo } from "../../functions/dvr/_lib/dvr.ts";
 import { SHOWS } from "../../functions/dvr/_lib/shows.ts";
-import { describe } from "../../scripts/dvr-show-catalog.mjs";
+import { describe, describeEp } from "../../scripts/dvr-show-catalog.mjs";
 
 function fakeR2() {
   const store = new Map();
@@ -383,6 +383,9 @@ test("show catalog: titles read right, ids unique", () => {
   assert.deepEqual(describe("Champion of Champions 2 - The Alpine Darling | Full Episode | Taskmaster"), { label: "Champion of Champions 2", name: "The Alpine Darling" });
   assert.deepEqual(describe("Taskmaster's New Year Treat 2024 | Full Episode | Taskmaster"), { label: "New Year Treat 2024", name: "" });
   assert.deepEqual(describe("Taskmaster's New Year Treat 2026 - Episode 2 | Full Episode"), { label: "New Year Treat 2026, Ep 2", name: "" });
+  assert.deepEqual(describeEp("Getting Off the Island || Road Quest Ep1"), { label: "Ep 1", name: "Getting Off the Island" });
+  assert.deepEqual(describeEp("The Worst Highway in BC || Road Quest Ep7"), { label: "Ep 7", name: "The Worst Highway in BC" });
+  assert.equal(SHOWS.find((s) => s.key === "road-quest").episodes.length, 12);
   for (const show of SHOWS) {
     const ids = show.episodes.map((e) => e.id);
     assert.equal(new Set(ids).size, ids.length, `${show.key}: an episode twice`);
