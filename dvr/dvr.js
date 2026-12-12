@@ -575,7 +575,7 @@
     var start = item.position > 5 && (!item.duration || item.position < item.duration - 15) ? Math.floor(item.position) : 0;
     $("player").hidden = false;
     updatePlayerBar();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    $("player").scrollIntoView({ behavior: "smooth", block: "start" });
     loadYT().then(function (YT) {
       if (player) {
         player.loadVideoById({ videoId: item.id, startSeconds: start });
@@ -847,7 +847,7 @@
     showScreen("plex");
     $("player").hidden = false;
     updatePlexBar();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    $("player").scrollIntoView({ behavior: "smooth", block: "start" });
     var now = plexNow;
     var native = video.canPlayType("application/vnd.apple.mpegurl");
     Promise.all([native ? null : loadHls(), stopped]).then(function (got) {
