@@ -14,6 +14,8 @@
   var playing = null; // the queue item now in the player
   var saveTimer = null;
   var AUTOPLAY_SECS = 10;
+  var CAPTIONS_SETTLE_MS = 3000;
+  var captionsOffUntil = null; // set when the current video first plays
   var autoplay = loadAutoplay(); // play a show's next episode when one ends
   var countdown = null; // { item, left, timer } while the next episode counts down
   var ytReady = null; // Promise for the IFrame API
@@ -551,6 +553,7 @@
     cancelCountdown();
     if (playing && playing.id !== item.id) savePosition(false);
     playing = item;
+    captionsOffUntil = null;
     var start = item.position > 5 && (!item.duration || item.position < item.duration - 15) ? Math.floor(item.position) : 0;
     $("player").hidden = false;
     updatePlayerBar();
@@ -566,6 +569,7 @@
         playerVars: { autoplay: 1, start: start, rel: 0, modestbranding: 1, playsinline: 1 },
         events: {
           onStateChange: onState,
+          onApiChange: captionsOff,
           onError: function () { flash("YouTube won't play this one here. Use Open on YouTube.", true); },
         },
       });
@@ -575,10 +579,26 @@
     });
   }
 
+  // Videos start with captions off. The player has no setting for that, so the track is cleared
+  // as it loads. After the first few seconds it's left alone, so the CC button still works.
+  function captionsOff() {
+    if (!captionsOffUntil) {
+      if (player.getPlayerState() !== window.YT.PlayerState.PLAYING) return clearCaptions();
+      captionsOffUntil = Date.now() + CAPTIONS_SETTLE_MS;
+    }
+    if (Date.now() < captionsOffUntil) clearCaptions();
+  }
+
+  function clearCaptions() {
+    var track = player.getOption && player.getOption("captions", "track");
+    if (track && track.languageCode) player.setOption("captions", "track", {});
+  }
+
   function onState(ev) {
     var YT = window.YT;
     clearInterval(saveTimer);
     if (ev.data === YT.PlayerState.PLAYING) {
+      captionsOff();
       saveTimer = setInterval(function () { savePosition(false); }, SAVE_EVERY_MS);
       // Fill in a placeholder title once the player knows the real one.
       var data = player.getVideoData && player.getVideoData();
