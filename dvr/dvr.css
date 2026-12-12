@@ -113,6 +113,17 @@ span.thumb { cursor: default; }
 .show-info .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
 .show-info select { font: 600 .8rem var(--font-body); color: var(--text); background: var(--surface); border: 2px solid var(--line); padding: 2px 6px; max-width: 100%; }
 
+/* A show's own playlist: every episode still to come */
+.playlist { list-style: none; margin: 8px 0 0; padding: 0; counter-reset: none; }
+.playlist li { display: grid; grid-template-columns: 96px 64px 1fr auto auto; align-items: center; gap: 4px 12px; padding: 6px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 25%, transparent); }
+.playlist li.up { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.playlist .pl-thumb { display: block; padding: 0; border: 2px solid var(--line); background: var(--surface); aspect-ratio: 16 / 9; overflow: hidden; cursor: pointer; }
+.playlist .pl-thumb:hover, .playlist .pl-thumb:focus-visible { border-color: var(--accent); }
+.playlist .pl-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.playlist .pl-label { font: 700 .85rem var(--font-display); color: var(--accent-text); }
+.playlist .pl-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: .92rem; }
+.playlist li.up .pl-meta { color: var(--accent-text); font-weight: 600; }
+
 /* Watched list */
 details.watched { margin-top: 22px; }
 details.watched summary { cursor: pointer; font: 700 1rem var(--font-display); }
@@ -129,6 +140,12 @@ details.watched summary { cursor: pointer; font: 700 1rem var(--font-display); }
 
 @media (max-width: 620px) {
   .show { grid-template-columns: 1fr; }
+  .playlist li { grid-template-columns: 72px 1fr auto; }
+  .playlist .pl-label { grid-column: 2; grid-row: 1; }
+  .playlist .pl-title { grid-column: 2; grid-row: 2; white-space: normal; }
+  .playlist .pl-meta { display: none; }
+  .playlist .pl-thumb { grid-row: 1 / 3; }
+  .playlist li > .btn { grid-column: 3; grid-row: 1 / 3; }
   .grid.wide { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
   .grid.poster { grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); }
   .add .btn { padding: 8px 14px; }

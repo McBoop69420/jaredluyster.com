@@ -385,6 +385,6 @@ export function catalogView(catalog: Show[]) {
     title: show.title,
     channel: show.channel,
     channelUrl: show.channelUrl,
-    episodes: show.episodes.map((e) => ({ id: e.id, label: e.label, title: e.title })),
+    episodes: show.episodes.map((e) => ({ id: e.id, label: e.label, title: e.title, duration: e.duration })),
   }));
 }
