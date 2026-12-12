@@ -211,7 +211,7 @@ export const SHOWS: Show[] = [
       },
       {
         "id": "EylSOBOuqNY",
-        "label": "Champion of Champions, Ep 2",
+        "label": "Champion of Champions 1, Ep 2",
         "title": "",
         "duration": 2689
       },
@@ -522,6 +522,12 @@ export const SHOWS: Show[] = [
         "duration": 2719
       },
       {
+        "id": "vqo4AwoKK0c",
+        "label": "New Year Treat 2021",
+        "title": "",
+        "duration": 2674
+      },
+      {
         "id": "vNTxnYm81n8",
         "label": "S11E1",
         "title": "It's not your fault.",
@@ -640,6 +646,12 @@ export const SHOWS: Show[] = [
         "label": "S12E10",
         "title": "Caring Uncle Minpict.",
         "duration": 2760
+      },
+      {
+        "id": "f26ROu92wzU",
+        "label": "New Year Treat 2022",
+        "title": "",
+        "duration": 2766
       },
       {
         "id": "Tv_q0RMaV6Y",
@@ -762,6 +774,12 @@ export const SHOWS: Show[] = [
         "duration": 2767
       },
       {
+        "id": "mAXW8kGvUZ4",
+        "label": "New Year Treat 2023",
+        "title": "",
+        "duration": 2744
+      },
+      {
         "id": "LbRuC41l2-M",
         "label": "S15E1",
         "title": "The Curse Of Politeness",
@@ -822,6 +840,12 @@ export const SHOWS: Show[] = [
         "duration": 2734
       },
       {
+        "id": "AyCmlsXodSo",
+        "label": "Champion of Champions 3",
+        "title": "Spider in my pocket.",
+        "duration": 2798
+      },
+      {
         "id": "r1PoSdFWvQg",
         "label": "S16E1",
         "title": "The Natural Friends",
@@ -880,6 +904,12 @@ export const SHOWS: Show[] = [
         "label": "S16E10",
         "title": "Always forks and marbles.",
         "duration": 2797
+      },
+      {
+        "id": "9REf3-Z_RYE",
+        "label": "New Year Treat 2024",
+        "title": "",
+        "duration": 2791
       },
       {
         "id": "DP-3-YCpSeM",
@@ -1002,6 +1032,12 @@ export const SHOWS: Show[] = [
         "duration": 2754
       },
       {
+        "id": "Gulpqqa61dw",
+        "label": "New Year Treat 2025",
+        "title": "",
+        "duration": 2756
+      },
+      {
         "id": "NE3uOVVjB98",
         "label": "S19E1",
         "title": "Sometimes spit.",
@@ -1120,6 +1156,24 @@ export const SHOWS: Show[] = [
         "label": "S20E10",
         "title": "Supping from the fountain.",
         "duration": 2785
+      },
+      {
+        "id": "9Rx_uGQ2PSQ",
+        "label": "Champion of Champions 4",
+        "title": "Put that on my gravestone.",
+        "duration": 2787
+      },
+      {
+        "id": "l_8bpOp5Py8",
+        "label": "New Year Treat 2026, Ep 1",
+        "title": "",
+        "duration": 2779
+      },
+      {
+        "id": "3dibidP-aU8",
+        "label": "New Year Treat 2026, Ep 2",
+        "title": "",
+        "duration": 2745
       },
       {
         "id": "oRfHA2d3DhM",

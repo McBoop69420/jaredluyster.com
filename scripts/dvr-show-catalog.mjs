@@ -12,6 +12,9 @@ import { fileURLToPath } from "node:url";
 // Each show: its playlists, read in order; a video already seen in an earlier playlist is skipped.
 // The first playlist sets the order; later ones only add what it lacks (newer series), so put the
 // complete "all episodes" playlist first and the per-series ones after it.
+// `extras` are episodes in no playlist this script can read in full (a playlist page lists only
+// its first 100 videos), each placed after the episode labelled `after`. `labels` fixes episodes
+// whose YouTube title doesn't say enough.
 const SHOWS = [
   {
     key: "taskmaster",
@@ -34,6 +37,22 @@ const SHOWS = [
         "PLFVQxZZUqPnA", // Season 22
       ],
     ],
+    // Champion of Champions N pits the winners of the five series before it, so each goes right
+    // after the last of those series: watching it there gives nothing away. Each New Year Treat
+    // aired on New Year's Day, so it goes after the series that had just finished. Placed in this
+    // order, so one can follow another listed above it.
+    extras: [
+      { id: "AyCmlsXodSo", after: "S15E10", duration: 2798, title: "Champion of Champions 3 - 'Spider in my pocket.' | Full Episode | Taskmaster" },
+      { id: "9Rx_uGQ2PSQ", after: "S20E10", duration: 2787, title: "Champion of Champions 4 - 'Put that on my gravestone.' | Full Episode" },
+      { id: "vqo4AwoKK0c", after: "Champion of Champions 2", duration: 2674, title: "Taskmaster's New Year Treat 2021 | Full Episode | Taskmaster" },
+      { id: "f26ROu92wzU", after: "S12E10", duration: 2766, title: "Taskmaster's New Year Treat 2022 | Full Episode | Taskmaster" },
+      { id: "mAXW8kGvUZ4", after: "S14E10", duration: 2744, title: "Taskmaster's New Year Treat 2023 | Full Episode | Taskmaster" },
+      { id: "9REf3-Z_RYE", after: "S16E10", duration: 2791, title: "Taskmaster's New Year Treat 2024 | Full Episode | Taskmaster" },
+      { id: "Gulpqqa61dw", after: "S18E10", duration: 2756, title: "Taskmaster's New Year Treat 2025 | Full Episode | Taskmaster" },
+      { id: "l_8bpOp5Py8", after: "Champion of Champions 4", duration: 2779, title: "Taskmaster's New Year Treat 2026 - Episode 1 | Full Episode" },
+      { id: "3dibidP-aU8", after: "New Year Treat 2026, Ep 1", duration: 2745, title: "Taskmaster's New Year Treat 2026 - Episode 2 | Full Episode" },
+    ],
+    labels: { EylSOBOuqNY: "Champion of Champions 1, Ep 2" },
     // Only full episodes: the playlists also hold the odd trailer or clip.
     keep: (title) => /full episode|^(taskmaster )?(series|season) \d+,? episode \d+|champion of champions|new year/i.test(title),
   },
@@ -47,12 +66,15 @@ export function describe(raw) {
   const title = raw.replace(/\s+/g, " ").trim();
   const se = title.match(/(?:series|season)\s*(\d+),?\s*episode\s*(\d+)/i);
   const coc = !se && title.match(/champion of champions\s*(\d+)?(?:\s*-\s*episode\s*(\d+))?/i);
+  const nyt = !se && !coc && title.match(/new year'?s? treat\s*(\d{4})?(?:\s*-\s*episode\s*(\d+))?/i);
+  const special = coc || nyt;
   const label = se ? `S${+se[1]}E${+se[2]}`
-    : coc ? `Champion of Champions${coc[1] ? " " + coc[1] : ""}${coc[2] ? ", Ep " + coc[2] : ""}`
-    : /new year/i.test(title) ? "New Year Treat" : "";
+    : special ? `${coc ? "Champion of Champions" : "New Year Treat"}${special[1] ? " " + special[1] : ""}${special[2] ? ", Ep " + special[2] : ""}`
+    : "";
   // The episode's own name: the first part after the label, between the | separators, that isn't
   // "Full Episode" or the show's name, with its quotes taken off.
-  const rest = se || coc ? title.slice((se || coc).index + (se || coc)[0].length) : title;
+  const found = se || special;
+  const rest = found ? title.slice(found.index + found[0].length) : title;
   const name = rest.split("|")
     .map((part) => part.trim().replace(/^[-–:]\s*/, "").replace(/^['"‘’“”]+|['"‘’“”]+$/g, "").trim())
     .find((part) => part && !/^(full episodes?|taskmaster)$/i.test(part)) ?? "";
@@ -109,6 +131,15 @@ async function build(show) {
     }
     console.log(`${show.key}: playlist ${id}: ${videos.length} videos, ${added} new episodes`);
   }
+  for (const x of show.extras ?? []) {
+    if (seen.has(x.id)) continue;
+    const at = episodes.findIndex((e) => e.label === x.after);
+    if (at < 0) throw new Error(`${show.key}: no episode ${x.after} to put ${x.id} after`);
+    const { label, name } = describe(x.title);
+    episodes.splice(at + 1, 0, { id: x.id, label, title: name, duration: x.duration });
+    seen.add(x.id);
+  }
+  for (const e of episodes) if (show.labels?.[e.id]) e.label = show.labels[e.id];
   return { key: show.key, title: show.title, channel: show.channel, channelUrl: show.channelUrl, episodes };
 }
 

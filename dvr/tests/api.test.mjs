@@ -381,10 +381,14 @@ test("show catalog: titles read right, ids unique", () => {
   assert.deepEqual(describe("Season 9, Episode 6 | Full Episode | \"Bready Bready Bready' | Taskmaster"), { label: "S9E6", name: "Bready Bready Bready" });
   assert.deepEqual(describe("Series 15, Episode 1 - The Curse Of Politeness"), { label: "S15E1", name: "The Curse Of Politeness" });
   assert.deepEqual(describe("Champion of Champions 2 - The Alpine Darling | Full Episode | Taskmaster"), { label: "Champion of Champions 2", name: "The Alpine Darling" });
+  assert.deepEqual(describe("Taskmaster's New Year Treat 2024 | Full Episode | Taskmaster"), { label: "New Year Treat 2024", name: "" });
+  assert.deepEqual(describe("Taskmaster's New Year Treat 2026 - Episode 2 | Full Episode"), { label: "New Year Treat 2026, Ep 2", name: "" });
   for (const show of SHOWS) {
     const ids = show.episodes.map((e) => e.id);
     assert.equal(new Set(ids).size, ids.length, `${show.key}: an episode twice`);
     assert.ok(ids.every((id) => /^[A-Za-z0-9_-]{11}$/.test(id)));
     assert.ok(show.episodes.every((e) => e.label), `${show.key}: an episode without a label`);
+    const labels = show.episodes.map((e) => e.label);
+    assert.equal(new Set(labels).size, labels.length, `${show.key}: two episodes with one label`);
   }
 });
