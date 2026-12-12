@@ -1,12 +1,14 @@
 // DVR: one place to keep up with what to watch. YouTube videos you paste play here in YouTube's
 // own player (with your place saved); shows on YouTube you follow put their next episode in the
-// queue; Plex movies and shows come from a snapshot the server syncs, and open in Plex. Nothing is recorded. Talks to /dvr/api/* (functions/dvr/api/[[path]].ts).
+// queue; Plex movies and shows come from a snapshot the server syncs. A friend's shared server's
+// movies and shows play here, streamed from that server; the rest open in Plex. Nothing is
+// recorded. Talks to /dvr/api/* (functions/dvr/api/[[path]].ts).
 (function () {
   "use strict";
 
   var API = "/dvr/api/";
   var SAVE_EVERY_MS = 15000;
-  var state = { queue: { items: [], shows: [] }, plex: null, playlist: null, shows: [] };
+  var state = { queue: { items: [], shows: [] }, plex: null, playlist: null, shows: [], plexPlay: [] };
   var filters = loadFilters(); // per Plex library: "unwatched" | "all"
   var expanded = {}; // Plex libraries and show playlists showing everything, not just the first page
   var PAGE = 60;
@@ -71,6 +73,7 @@
       state.plex = data.plex || null;
       state.playlist = data.playlist || null;
       state.shows = Array.isArray(data.shows) ? data.shows : [];
+      state.plexPlay = Array.isArray(data.plexPlay) ? data.plexPlay : [];
       statusEl.textContent = "";
       render();
     }).catch(function (err) {
@@ -352,7 +355,9 @@
   }
 
   function plexCard(item, wideOnDeck, server) {
-    var url = plexUrl(item.key, server || item.server);
+    var srv = server || item.server;
+    var url = plexUrl(item.key, srv);
+    var here = playsHere(srv);
     var dur = item.duration || 0;
     var pct = dur && item.offset ? Math.min(100, (item.offset / dur) * 100) : 0;
     var heading = item.kind === "episode" ? item.show || item.title : item.title;
@@ -369,7 +374,9 @@
     var src = plexThumb(wideOnDeck && item.art ? { thumb: item.art } : item);
     var done = item.kind === "show" ? item.episodes > 0 && !item.unwatched : item.watched;
     return h("div", { class: "card" + (done ? " seen" : "") },
-      h("a", { class: "thumb", href: url, target: "_blank", rel: "noopener", "aria-label": "Open " + heading + " in Plex" },
+      h(here ? "button" : "a", here
+        ? { type: "button", class: "thumb", "aria-label": "Play " + heading, onclick: function () { playPlex(item, srv); } }
+        : { class: "thumb", href: url, target: "_blank", rel: "noopener", "aria-label": "Open " + heading + " in Plex" },
         poster(src, heading),
         h("span", { class: "play" }),
         wideOnDeck ? h("span", { class: "tag dark", text: "Plex" }) : null,
@@ -419,8 +426,17 @@
       wrap.appendChild(sec);
     });
     wrap.appendChild(h("p", { class: "meta", style: "margin-top:24px" },
-      "Plex synced " + ago(plex.syncedAt) + ". Plex items open in Plex; outside your home network that needs Plex remote access."));
+      "Plex synced " + ago(plex.syncedAt) + ". " + playNote()));
     return wrap;
+  }
+
+  // Which servers play here, in words, for the note under the Plex shelves.
+  function playNote() {
+    var names = (state.plex.servers || []).filter(function (s) { return playsHere(s.machineId); }).map(function (s) { return s.name; });
+    var rest = "outside your home network that needs Plex remote access.";
+    if (!names.length) return "Plex items open in Plex; " + rest;
+    return names.join(" and ") + " plays here, streamed from " + (names.length > 1 ? "those servers" : "that server") +
+      " when it's online. The rest of Plex opens in Plex; " + rest;
   }
 
   // A Plex library that shares a name with the queue (a "YouTube" folder) says it's the Plex one,
@@ -551,8 +567,10 @@
 
   function play(item) {
     cancelCountdown();
+    stopPlex();
     if (playing && playing.id !== item.id) savePosition(false);
     playing = item;
+    showScreen("yt");
     captionsOffUntil = null;
     var start = item.position > 5 && (!item.duration || item.position < item.duration - 15) ? Math.floor(item.position) : 0;
     $("player").hidden = false;
@@ -630,10 +648,18 @@
     cancelCountdown();
     var next = autoplay ? nextEpisode() : null;
     if (!next) return;
-    countdown = { item: next, left: AUTOPLAY_SECS, timer: null };
+    var show = showByKey(next.show);
+    var ep = show ? (show.episodes || []).filter(function (e) { return e.id === next.id; })[0] : null;
+    runCountdown(ep ? epName(ep) : next.title, function () { play(next); });
+  }
+
+  // Counts down, then calls go. Plex episodes use it too.
+  function runCountdown(label, go) {
+    cancelCountdown();
+    countdown = { label: label, go: go, left: AUTOPLAY_SECS, timer: null };
     countdown.timer = setInterval(function () {
       countdown.left -= 1;
-      if (countdown.left <= 0) { var it = countdown.item; cancelCountdown(); play(it); }
+      if (countdown.left <= 0) { var fn = countdown.go; cancelCountdown(); fn(); }
       else updateCountdown();
     }, 1000);
     updateCountdown();
@@ -642,10 +668,7 @@
   function updateCountdown() {
     $("playerUpNext").hidden = !countdown;
     if (!countdown) return;
-    var it = countdown.item;
-    var show = showByKey(it.show);
-    var ep = show ? (show.episodes || []).filter(function (e) { return e.id === it.id; })[0] : null;
-    $("playerUpNextText").textContent = "Up next in " + countdown.left + "s: " + (ep ? epName(ep) : it.title);
+    $("playerUpNextText").textContent = "Up next in " + countdown.left + "s: " + countdown.label;
   }
 
   function cancelCountdown() {
@@ -664,8 +687,307 @@
     $("playerAuto").setAttribute("aria-pressed", String(on));
     $("playerAuto").textContent = "Autoplay " + (on ? "on" : "off");
     if (!on) cancelCountdown();
+    else if (plexNow && plexNow.ended) plexCountdown();
     else if (playing && playing.watched && player && player.getPlayerState && player.getPlayerState() === window.YT.PlayerState.ENDED) startCountdown();
   }
+
+  // ---------- Plex player ----------
+  // A shared server's movies and shows play here. The DVR hands over that server's addresses and
+  // this account's token for it; the page streams from the server through Plex's own transcoder
+  // (HLS: hls.js, or the browser's own HLS in Safari) and reports how far you got, so Plex's
+  // resume point, On Deck and watched marks stay right on that server.
+  var PLEX_REPORT_MS = 10000;
+  var plexServers = {}; // machine id -> Promise of { srv }: the address that answered, cached for the visit
+  var plexNow = null; // { srv, meta, card, leaves, session, hls, timer, ended, offset }
+  var hlsReady = null;
+  var video = $("plexVideo");
+
+  function playsHere(machineId) { return !!machineId && state.plexPlay.indexOf(machineId) >= 0; }
+
+  function plexClientId() {
+    try {
+      var id = localStorage.getItem("dvr-plex-client");
+      if (!id) { id = "dvr-" + randomId(); localStorage.setItem("dvr-plex-client", id); }
+      return id;
+    } catch (e) { return "dvr-web"; }
+  }
+  function randomId() {
+    var a = new Uint8Array(12);
+    crypto.getRandomValues(a);
+    return Array.prototype.map.call(a, function (b) { return (b < 16 ? "0" : "") + b.toString(16); }).join("");
+  }
+  function browserName() {
+    var ua = navigator.userAgent;
+    if (/Edg\//.test(ua)) return "Microsoft Edge";
+    if (/Firefox\//.test(ua)) return "Firefox";
+    if (/Safari\//.test(ua) && !/Chrom(e|ium)\//.test(ua)) return "Safari";
+    return "Chrome";
+  }
+  function loadQuality() {
+    var q;
+    try { q = localStorage.getItem("dvr-plex-quality"); } catch (e) { q = null; }
+    return /^(20000|8000|4000|2000)$/.test(q || "") ? q : "8000";
+  }
+
+  // Query string Plex wants on every call: who's asking, and the token.
+  function plexParams(srv, extra) {
+    var p = new URLSearchParams(extra || {});
+    p.set("X-Plex-Product", "DVR");
+    p.set("X-Plex-Version", "1.0");
+    p.set("X-Plex-Client-Identifier", plexClientId());
+    p.set("X-Plex-Platform", browserName());
+    p.set("X-Plex-Device-Name", "DVR");
+    p.set("X-Plex-Token", srv.token);
+    return p.toString();
+  }
+
+  function plexGet(srv, path, extra) {
+    return fetch(srv.base + path + "?" + plexParams(srv, extra), { headers: { Accept: "application/json" } }).then(function (res) {
+      if (!res.ok) throw new Error("plex-" + res.status);
+      return res.json();
+    }).then(function (data) { return data.MediaContainer || {}; });
+  }
+
+  // Ask the DVR for the server's details, then find an address that answers from here.
+  function plexConnect(machineId) {
+    if (plexServers[machineId]) return plexServers[machineId];
+    var p = api("play/" + encodeURIComponent(machineId)).then(function (info) {
+      var uris = info.uris || [];
+      var tryAt = function (i) {
+        if (i >= uris.length) throw new Error("unreachable");
+        var srv = { machineId: machineId, name: info.name || "the Plex server", token: info.token, base: uris[i] };
+        var ctl = new AbortController();
+        var t = setTimeout(function () { ctl.abort(); }, 6000);
+        return fetch(srv.base + "/identity?" + plexParams(srv), { headers: { Accept: "application/json" }, signal: ctl.signal })
+          .then(function (res) { clearTimeout(t); if (!res.ok) throw new Error("plex-" + res.status); return srv; })
+          .catch(function () { clearTimeout(t); return tryAt(i + 1); });
+      };
+      return tryAt(0);
+    });
+    plexServers[machineId] = p;
+    p.catch(function () { delete plexServers[machineId]; });
+    return p;
+  }
+
+  function serverName(machineId) {
+    var s = ((state.plex && state.plex.servers) || []).filter(function (x) { return x.machineId === machineId; })[0];
+    return s ? s.name : "That Plex server";
+  }
+
+  // A movie or episode card plays it; a show card plays the episode that's up: the one you're
+  // partway through, else the first one you haven't watched, else the first.
+  function playPlex(card, machineId) {
+    flash("Connecting to " + serverName(machineId) + "…");
+    plexConnect(machineId).then(function (srv) {
+      if (card.kind === "show") {
+        return plexGet(srv, "/library/metadata/" + encodeURIComponent(card.key) + "/allLeaves").then(function (mc) {
+          var leaves = mc.Metadata || [];
+          var up = leaves.filter(function (m) { return m.viewOffset && !m.viewCount; })[0] ||
+            leaves.filter(function (m) { return !m.viewCount; })[0] || leaves[0];
+          if (!up) throw new Error("empty");
+          startPlex(srv, up, card, leaves);
+        });
+      }
+      return plexGet(srv, "/library/metadata/" + encodeURIComponent(card.key)).then(function (mc) {
+        var meta = (mc.Metadata || [])[0];
+        if (!meta) throw new Error("missing");
+        // An episode from On Deck brings its show's episodes along, for "Play next".
+        if (meta.type === "episode" && meta.grandparentRatingKey) {
+          return plexGet(srv, "/library/metadata/" + encodeURIComponent(meta.grandparentRatingKey) + "/allLeaves")
+            .then(function (s) { return s.Metadata || []; }, function () { return []; })
+            .then(function (leaves) { startPlex(srv, meta, card, leaves); });
+        }
+        startPlex(srv, meta, card, null);
+      });
+    }).then(function () { flash(""); }).catch(function (err) {
+      var who = serverName(machineId);
+      flash(err && err.message === "unreachable"
+        ? who + " isn't reachable right now. It may be off, or its remote access may be down."
+        : err && err.status ? "Couldn't get the server's details. Reload and try again."
+        : "Couldn't start that on " + who + ".", true);
+    });
+  }
+
+  function loadHls() {
+    if (hlsReady) return hlsReady;
+    hlsReady = new Promise(function (resolve, reject) {
+      if (window.Hls) return resolve(window.Hls);
+      var s = document.createElement("script");
+      s.src = "vendor/hls.light.min.js?v=1.7.5";
+      s.onload = function () { resolve(window.Hls); };
+      s.onerror = function () { hlsReady = null; reject(new Error("hls")); };
+      document.head.appendChild(s);
+    });
+    return hlsReady;
+  }
+
+  // Starts meta (a Plex movie or episode) at its resume point, or at `at` seconds.
+  function startPlex(srv, meta, card, leaves, at) {
+    cancelCountdown();
+    if (playing) { savePosition(false); if (player && player.stopVideo) player.stopVideo(); clearInterval(saveTimer); playing = null; }
+    var stopped = stopPlex();
+    var dur = (meta.duration || 0) / 1000;
+    // Resume where Plex says you stopped, unless that's the very start or the closing minute
+    // (credits). A quality change passes `at` and carries on from there.
+    var offset = 0;
+    if (at != null) offset = dur ? Math.min(at, Math.max(0, dur - 2)) : at;
+    else if (!meta.viewCount && meta.viewOffset > 5000) offset = meta.viewOffset / 1000;
+    if (at == null && dur && offset > dur - Math.min(60, dur / 10)) offset = 0;
+    var session = randomId();
+    plexNow = { srv: srv, meta: meta, card: card, leaves: leaves, session: session, hls: null, timer: null, ended: false, offset: offset };
+    var src = srv.base + "/video/:/transcode/universal/start.m3u8?" + plexParams(srv, {
+      path: "/library/metadata/" + meta.ratingKey, mediaIndex: "0", partIndex: "0", protocol: "hls",
+      fastSeek: "1", directPlay: "0", directStream: "1", directStreamAudio: "1",
+      videoQuality: "100", maxVideoBitrate: $("playerQuality").value, videoResolution: "1920x1080",
+      // Always from the top: the player seeks to the resume point, and Plex's transcoder starts again
+      // there (its own `offset` start fails on some files).
+      subtitleSize: "100", audioBoost: "100", location: "wan", offset: "0",
+      session: session, "X-Plex-Session-Identifier": session,
+    });
+    showScreen("plex");
+    $("player").hidden = false;
+    updatePlexBar();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    var now = plexNow;
+    var native = video.canPlayType("application/vnd.apple.mpegurl");
+    Promise.all([native ? null : loadHls(), stopped]).then(function (got) {
+      var Hls = got[0];
+      if (plexNow !== now) return;
+      if (Hls && Hls.isSupported()) {
+        now.hls = new Hls({ startPosition: offset });
+        now.hls.on(Hls.Events.ERROR, function (ev, data) {
+          if (!data.fatal || plexNow !== now) return;
+          if (data.type === Hls.ErrorTypes.MEDIA_ERROR) { now.hls.recoverMediaError(); return; }
+          flash(srv.name + " stopped sending video. Try a lower quality, or Open in Plex.", true);
+        });
+        now.hls.loadSource(src);
+        now.hls.attachMedia(video);
+      } else if (native) {
+        video.src = src;
+        video.addEventListener("loadedmetadata", function seek() {
+          video.removeEventListener("loadedmetadata", seek);
+          if (offset && video.currentTime < 1) video.currentTime = offset;
+        });
+      } else {
+        throw new Error("no-hls");
+      }
+      var p = video.play();
+      if (p && p.catch) p.catch(function () { /* autoplay blocked: the controls are there */ });
+      now.timer = setInterval(function () { if (!video.paused) plexReport("playing"); }, PLEX_REPORT_MS);
+    }).catch(function () {
+      flash("This browser can't play the Plex stream here. Use Open in Plex.", true);
+    });
+  }
+
+  function plexTime() { return plexNow ? Math.max(0, video.currentTime || 0) : 0; }
+
+  // Tells the server where you are: Plex keeps the resume point, and marks it watched near the end.
+  function plexReport(st, keepalive) {
+    var n = plexNow;
+    if (!n || !n.meta) return;
+    st = st || (video.paused ? "paused" : "playing");
+    var durMs = n.meta.duration || Math.round((video.duration || 0) * 1000);
+    var t = Math.round((n.ended ? (durMs / 1000) : plexTime()) * 1000);
+    var url = n.srv.base + "/:/timeline?" + plexParams(n.srv, {
+      ratingKey: n.meta.ratingKey, key: "/library/metadata/" + n.meta.ratingKey, state: st,
+      time: String(t), duration: String(durMs), hasMDE: "1", identifier: "com.plexapp.plugins.library",
+      "X-Plex-Session-Identifier": n.session,
+    });
+    return fetch(url, { keepalive: !!keepalive, headers: { Accept: "application/json" } }).catch(function () { /* the next report tries again */ });
+  }
+
+  // Stops the stream and lets the server end its transcode. Resolves once the server has heard
+  // (or after two seconds): a new stream of the same item must wait for that, or the late "stopped"
+  // ends the new one too.
+  function stopPlex() {
+    var n = plexNow;
+    if (!n) return Promise.resolve();
+    var told = plexReport("stopped");
+    clearInterval(n.timer);
+    if (n.hls) n.hls.destroy();
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    var ended = fetch(n.srv.base + "/video/:/transcode/universal/stop?" + plexParams(n.srv, { session: n.session })).catch(function () { /* it times out on its own */ });
+    plexNow = null;
+    return Promise.race([Promise.all([told, ended]), new Promise(function (r) { setTimeout(r, 2000); })]);
+  }
+
+  function showScreen(which) {
+    video.hidden = which !== "plex";
+    $("ytPlayer").hidden = which !== "yt";
+  }
+
+  function plexWatched() { return !!(plexNow && plexNow.meta.viewCount); }
+
+  function plexNextEpisode() {
+    var n = plexNow;
+    if (!n || !n.leaves || n.meta.type !== "episode") return null;
+    var i = n.leaves.map(function (m) { return String(m.ratingKey); }).indexOf(String(n.meta.ratingKey));
+    return i >= 0 ? n.leaves[i + 1] || null : null;
+  }
+
+  function plexEpName(m) {
+    var se = (m.parentIndex != null ? "S" + m.parentIndex : "") + (m.index != null ? "E" + m.index : "");
+    return se + (m.title ? (se ? " · " : "") + m.title : "");
+  }
+
+  function updatePlexBar() {
+    var n = plexNow;
+    if (!n) return;
+    var m = n.meta;
+    var isEp = m.type === "episode";
+    $("playerTitle").textContent = isEp ? m.grandparentTitle || m.title : m.title;
+    $("playerMeta").textContent = [isEp ? plexEpName(m) : m.year ? String(m.year) : "", n.srv.name, plexWatched() ? "watched" : ""].filter(Boolean).join(" · ");
+    $("playerOpen").textContent = "Open in Plex";
+    $("playerOpen").href = plexUrl(m.ratingKey, n.srv.machineId);
+    $("playerWatched").textContent = plexWatched() ? "Watched ✓" : "Mark watched";
+    $("playerNext").hidden = !plexNextEpisode();
+    $("playerNext").textContent = "Next episode";
+    $("playerQualityWrap").hidden = false;
+  }
+
+  // Keeps the shelves in step until the next sync brings Plex's own count.
+  function plexMarkCard(n, nowWatched) {
+    var c = n.card;
+    if (!c) return;
+    if (c.kind === "show") c.unwatched = Math.max(0, Math.min(c.episodes || 0, (c.unwatched || 0) + (nowWatched ? -1 : 1)));
+    else if (String(c.key) === String(n.meta.ratingKey)) { c.watched = nowWatched; if (nowWatched) c.offset = 0; }
+  }
+
+  function plexToggleWatched() {
+    var n = plexNow;
+    if (!n) return;
+    var to = !plexWatched();
+    if (to && !video.paused) video.pause();
+    var url = n.srv.base + (to ? "/:/scrobble?" : "/:/unscrobble?") + plexParams(n.srv, { key: String(n.meta.ratingKey), identifier: "com.plexapp.plugins.library" });
+    fetch(url).then(function (res) { if (!res.ok) throw new Error("plex-" + res.status); })
+      .then(function () {
+        n.meta.viewCount = to ? 1 : 0;
+        plexMarkCard(n, to);
+        render();
+        updatePlexBar();
+      }).catch(function () { flash("Couldn't reach " + n.srv.name + " to save that.", true); });
+  }
+
+  function plexCountdown() {
+    var next = autoplay ? plexNextEpisode() : null;
+    if (!next || !plexNow) return;
+    var n = plexNow;
+    runCountdown(plexEpName(next), function () { startPlex(n.srv, next, n.card, n.leaves); });
+  }
+
+  video.addEventListener("pause", function () { if (plexNow && !plexNow.ended) plexReport("paused"); });
+  video.addEventListener("playing", function () { if (plexNow) { plexNow.ended = false; plexReport("playing"); } });
+  video.addEventListener("ended", function () {
+    var n = plexNow;
+    if (!n) return;
+    n.ended = true;
+    plexReport("stopped");
+    if (!n.meta.viewCount) { n.meta.viewCount = 1; plexMarkCard(n, true); render(); }
+    updatePlexBar();
+    plexCountdown();
+  });
 
   // After a show's episode, its next one; otherwise the top of the queue.
   function nextUp() {
@@ -687,16 +1009,21 @@
   }
 
   function updatePlayerBar() {
+    if (plexNow) return updatePlexBar();
     if (!playing) return;
+    $("playerQualityWrap").hidden = true;
     $("playerTitle").textContent = playing.title;
     $("playerMeta").textContent = (playing.channel || "YouTube") + (playing.watched ? " · watched" : "");
+    $("playerOpen").textContent = "Open on YouTube";
     $("playerOpen").href = "https://www.youtube.com/watch?v=" + encodeURIComponent(playing.id);
     $("playerWatched").textContent = playing.watched ? "Watched ✓" : "Mark watched";
     $("playerNext").hidden = !playing.watched || !nextUp();
+    $("playerNext").textContent = "Play next";
   }
 
   function closePlayer(save) {
     cancelCountdown();
+    stopPlex();
     if (save !== false) savePosition(false);
     clearInterval(saveTimer);
     if (player && player.stopVideo) player.stopVideo();
@@ -706,22 +1033,31 @@
   }
 
   $("playerWatched").addEventListener("click", function () {
+    if (plexNow) return plexToggleWatched();
     if (!playing) return;
     if (player && player.pauseVideo && !playing.watched) player.pauseVideo();
     setWatched(playing, !playing.watched);
   });
-  $("playerNext").addEventListener("click", function () { var n = nextUp(); if (n) play(n); });
+  $("playerNext").addEventListener("click", function () {
+    if (plexNow) { var e = plexNextEpisode(); if (e) startPlex(plexNow.srv, e, plexNow.card, plexNow.leaves); return; }
+    var n = nextUp(); if (n) play(n);
+  });
+  $("playerQuality").value = loadQuality();
+  $("playerQuality").addEventListener("change", function () {
+    try { localStorage.setItem("dvr-plex-quality", this.value); } catch (e) { /* not saved */ }
+    if (plexNow) startPlex(plexNow.srv, plexNow.meta, plexNow.card, plexNow.leaves, plexTime());
+  });
   $("playerClose").addEventListener("click", function () { closePlayer(true); });
   $("playerCancel").addEventListener("click", cancelCountdown);
   $("playerAuto").addEventListener("click", function () { setAutoplay(!autoplay); });
   setAutoplay(autoplay);
-  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") savePosition(true); });
-  window.addEventListener("pagehide", function () { savePosition(true); });
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") { savePosition(true); plexReport(null, true); } });
+  window.addEventListener("pagehide", function () { savePosition(true); if (plexNow) plexReport("stopped", true); });
 
   // Pick up changes from other devices when you come back to the tab (if nothing is playing).
   var lastLoad = Date.now();
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible" && !playing && Date.now() - lastLoad > 60000) {
+    if (document.visibilityState === "visible" && !playing && !plexNow && Date.now() - lastLoad > 60000) {
       lastLoad = Date.now();
       load();
     }

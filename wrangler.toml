@@ -62,8 +62,9 @@ binding = "FHCONDOS"
 bucket_name = "jaredluyster-fhcondos"
 
 # dvr.jaredluyster.com's PRIVATE store (functions/dvr/api/[[path]].ts): the YouTube watch queue
-# (queue.json), the Plex snapshot (plex.json) and Plex posters (plex-thumbs/), the last two written
-# by scripts/dvr-plex-sync.ps1 on JARED-SERVER. Nothing is recorded or downloaded.
+# (queue.json), the Plex snapshot (plex.json), Plex posters (plex-thumbs/) and shared servers'
+# play details (plex-play.json: their addresses and this account's share tokens), the last three
+# written by scripts/dvr-plex-sync.ps1 on JARED-SERVER. Nothing is recorded or downloaded.
 # The bucket was created before this block was pushed (a missing bound bucket fails the whole
 # site's deploy). The endpoint answers 503 "not-configured" (fails closed) without the
 # DVR_OWNER_EMAILS secret (set in the dashboard).

@@ -8,7 +8,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { onRequest } from "../../functions/dvr/api/[[path]].ts";
-import { addVideo, applyPatch, emptyQueue, followShow, importPlaylist, syncShows, unfollowShow, isThumbName, MAX_ITEMS, normalizePlaylist, normalizeQueue, parsePatch, parseYouTubeId, removeVideo } from "../../functions/dvr/_lib/dvr.ts";
+import { addVideo, applyPatch, emptyQueue, followShow, importPlaylist, syncShows, unfollowShow, isThumbName, MAX_ITEMS, normalizePlaylist, normalizePlexPlay, normalizeQueue, parsePatch, parseYouTubeId, removeVideo } from "../../functions/dvr/_lib/dvr.ts";
 import { SHOWS } from "../../functions/dvr/_lib/shows.ts";
 import { describe, describeEp } from "../../scripts/dvr-show-catalog.mjs";
 
@@ -214,6 +214,39 @@ test("serves the Plex snapshot and its posters", async () => {
   assert.equal(thumb.headers.get("Content-Type"), "image/jpeg");
   assert.equal((await call(e, "thumb/43-1.jpg")).status, 404);
   assert.equal((await call(e, "thumb/..%2Fqueue.json")).status, 404);
+});
+
+test("hands out a shared Plex server's play details, and nothing else", async () => {
+  const bucket = fakeR2();
+  const mm = "723907fad36c43199aa5f3944061be00aaaaaaaa";
+  const uri = "https://203-0-113-9.723907fad36c43199aa5f3944061be00.plex.direct:32400";
+  await bucket.put("plex-play.json", JSON.stringify({
+    servers: [
+      { machineId: mm, name: "Mighty Mouse", token: "share-Token_123", uris: [uri, "https://evil.example.com", "http://203.0.113.9:32400"] },
+      { machineId: "bad id", name: "x", token: "share-Token_123", uris: [uri] },
+      { machineId: "b".repeat(40), name: "no token", token: "", uris: [uri] },
+      { machineId: "c".repeat(40), name: "no usable address", token: "share-Token_123", uris: ["https://example.com"] },
+    ],
+  }));
+  const e = env({}, bucket);
+  const state = await (await call(e, "state")).json();
+  assert.deepEqual(state.plexPlay, [mm], "state lists playable servers by id only");
+  assert.ok(!JSON.stringify(state).includes("share-Token_123"), "no token in state");
+
+  const res = await call(e, `play/${mm}`);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("Cache-Control"), "private, no-store");
+  assert.deepEqual(await res.json(), { machineId: mm, name: "Mighty Mouse", token: "share-Token_123", uris: [uri] });
+  assert.equal((await call(e, `play/${"c".repeat(40)}`)).status, 404);
+  assert.equal((await call(e, "play/..%2Fplex-play.json")).status, 404);
+  assert.equal((await call(e, `play/${mm}`, { method: "DELETE" })).status, 405);
+  assert.equal((await call(env(), "state").then((r) => r.json())).plexPlay.length, 0, "no file, nothing playable");
+
+  // Production host without an Access token gets nothing.
+  assert.equal((await call(e, `play/${mm}`, { host: PROD })).status, 401);
+
+  assert.deepEqual(normalizePlexPlay({ servers: [{ machineId: "d".repeat(40), token: "tok12345", uris: ["http://127.0.0.1:32400"] }] })[0].uris, ["http://127.0.0.1:32400"], "local dev address");
+  assert.deepEqual(normalizePlexPlay(null), []);
 });
 
 test("playlist import: new videos in, newest first, removed ones stay out", () => {

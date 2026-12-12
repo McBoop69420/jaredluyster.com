@@ -59,7 +59,8 @@ One more runs from the main checkout and never commits:
 
 - **DVR Plex Sync** (every 15 minutes): `scripts/dvr-plex-sync.ps1` reads the local Plex server, and any
   server a friend shares with this Plex account, and uploads a library snapshot and posters to the
-  private `jaredluyster-dvr` bucket for dvr.
+  private `jaredluyster-dvr` bucket for dvr, plus what the page needs to stream a shared server's
+  movies and shows itself (`plex-play.json`).
   The same task then runs `scripts/dvr-youtube-sync.ps1`, which sends the videos in a private YouTube
   playlist named "DVR" (YouTube lets no app read Watch Later) to the queue. One-time setup: a Google
   Cloud OAuth client (Desktop app) in `%USERPROFILE%\dvr-sync\google-client.json`, then

@@ -1,7 +1,8 @@
 // Serves /dvr/api/* for dvr.jaredluyster.com: one place to keep up with what to watch. A private
 // queue of YouTube videos (pasted links) and a read-only snapshot of the Plex server on
-// JARED-SERVER, both in the DVR R2 bucket. Nothing is recorded: YouTube plays from YouTube and
-// Plex items open in Plex. Pages calls this by the absolute /dvr/api/ path even on the subdomain,
+// JARED-SERVER and the servers friends share with it, all in the DVR R2 bucket. Nothing is
+// recorded: YouTube plays from YouTube, a shared server's movies and shows stream from that server
+// into the page, and the rest of Plex opens in Plex. Pages calls this by the absolute /dvr/api/ path even on the subdomain,
 // because Pages only runs a Function for the path as requested, never one a middleware rewrite
 // produces.
 //
@@ -13,7 +14,8 @@
 //      answers 503 (fails closed).
 //
 //   GET    state          the queue, the latest Plex snapshot (or null), the YouTube playlist's
-//                         sync status (or null), the show catalog, and who is signed in. New
+//                         sync status (or null), the show catalog, the Plex servers that play
+//                         here (machine ids only), and who is signed in. New
 //                         videos in the playlist snapshot, and followed shows' next episodes, are
 //                         taken into the queue here.
 //   POST   queue          add a video: {"url": "<any YouTube link>"}; a repeat moves it to the top
@@ -23,6 +25,8 @@
 //   POST   shows/<key>    follow a show from an episode, or jump to one: {"episode": "<video id>"}
 //   DELETE shows/<key>    stop following it
 //   GET    thumb/<name>   a Plex poster the sync job uploaded (plex-thumbs/<name>)
+//   GET    play/<machine> a shared Plex server's addresses and this account's access token for
+//                         it, so the page can stream from it (plex-play.json, from the sync job)
 
 import { authenticate, type AccessEnv } from "../../redzone/_lib/access.ts";
 import {
@@ -32,9 +36,11 @@ import {
   emptyQueue,
   followShow,
   importPlaylist,
+  isMachineId,
   isThumbName,
   isVideoId,
   normalizePlaylist,
+  normalizePlexPlay,
   normalizeQueue,
   parsePatch,
   parseYouTubeId,
@@ -65,6 +71,7 @@ const DEV_HOSTS = new Set(["localhost", "127.0.0.1", "dvr.localhost"]);
 const QUEUE_KEY = "queue.json";
 const PLEX_KEY = "plex.json";
 const PLAYLIST_KEY = "youtube-playlist.json"; // written by scripts/dvr-youtube-sync.ps1
+const PLAY_KEY = "plex-play.json"; // written by scripts/dvr-plex-sync.ps1
 const MAX_BODY = 4096;
 
 export const onRequest = async (context: Context): Promise<Response> => {
@@ -92,7 +99,7 @@ export const onRequest = async (context: Context): Promise<Response> => {
 
   if (seg.length === 1 && seg[0] === "state") {
     if (method !== "GET") return json({ error: "method-not-allowed" }, 405, { Allow: "GET" });
-    const [read, plex, playlist] = await Promise.all([readQueue(bucket), readPlex(bucket), readPlaylist(bucket)]);
+    const [read, plex, playlist, play] = await Promise.all([readQueue(bucket), readPlex(bucket), readPlaylist(bucket), readPlay(bucket)]);
     let queue = read.queue;
     const catchUp = (q: Queue): Queue | null => {
       const now = new Date();
@@ -104,7 +111,8 @@ export const onRequest = async (context: Context): Promise<Response> => {
       queue = (await mutate(bucket, catchUp)) ?? queue;
     }
     const youtube = playlist ? { title: playlist.title, syncedAt: playlist.syncedAt, count: playlist.items.length } : null;
-    return json({ queue, plex, playlist: youtube, shows: catalogView(SHOWS), email });
+    const plexPlay = play.map((s) => s.machineId);
+    return json({ queue, plex, playlist: youtube, shows: catalogView(SHOWS), plexPlay, email });
   }
 
   if (seg.length === 1 && seg[0] === "queue") {
@@ -193,6 +201,13 @@ export const onRequest = async (context: Context): Promise<Response> => {
     });
   }
 
+  if (seg.length === 2 && seg[0] === "play" && isMachineId(seg[1])) {
+    if (method !== "GET") return json({ error: "method-not-allowed" }, 405, { Allow: "GET" });
+    const server = (await readPlay(bucket)).find((s) => s.machineId === seg[1]);
+    if (!server) return json({ error: "not-found" }, 404);
+    return json(server);
+  }
+
   return json({ error: "not-found" }, 404);
 };
 
@@ -207,6 +222,11 @@ async function readPlex(bucket: R2Bucket): Promise<unknown> {
   if (!obj) return null;
   const plex = safeParse(await obj.text());
   return plex && typeof plex === "object" ? plex : null;
+}
+
+async function readPlay(bucket: R2Bucket) {
+  const obj = await bucket.get(PLAY_KEY);
+  return obj ? normalizePlexPlay(safeParse(await obj.text())) : [];
 }
 
 async function readPlaylist(bucket: R2Bucket): Promise<Playlist | null> {

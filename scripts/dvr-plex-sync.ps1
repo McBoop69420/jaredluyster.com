@@ -4,17 +4,23 @@
 # this only reads Plex (locally, and shared servers the way the Plex app would) and writes to the
 # private jaredluyster-dvr R2 bucket, which only the DVR's Access-gated API reads.
 #
+# So the DVR page can play a shared server's movies and shows itself, this also writes
+# plex-play.json there: each shared server's addresses and the access token plex.tv gives this
+# account for that share (it opens that one friend's server as you, nothing else). The page gets
+# one server's entry from the owner-only API when you press play and streams from that server.
+# This server's own token never leaves this machine.
+#
 # Run by Scheduled Task "DVR Plex Sync" every 15 minutes, as the logged-on user, through
 # dvr-plex-sync-hidden.vbs (no console window). Needs, from the user's own environment:
 #   - the Plex token Plex Media Server keeps in HKCU (read at run time, never copied anywhere).
-#     Shared servers' own access tokens come from plex.tv each run and are never stored;
+#     Shared servers' own access tokens come from plex.tv each run; only plex-play.json keeps them;
 #   - a Cloudflare API token with R2 write access: the file named by DVR_R2_TOKEN_FILE if set,
 #     otherwise CLOUDFLARE_API_TOKEN. CLOUDFLARE_ACCOUNT_ID is used if set, else looked up.
 # State and log: %USERPROFILE%\dvr-sync\ (the log, which posters are already uploaded, and the last
 # good copy of each shared server, kept when that server is off so its shelves don't vanish).
 #
-# -OutDir <folder> writes plex.json and plex-thumbs\ to that folder instead of uploading (no
-# Cloudflare token needed). Used to seed local dev.
+# -OutDir <folder> writes plex.json, plex-play.json and plex-thumbs\ to that folder instead of
+# uploading (no Cloudflare token needed). Used to seed local dev.
 # -MaxNewPosters <n> caps new poster uploads per run (0 = no cap), so a big shared library fills in
 # over a few runs instead of one long one; -MaxSharedPosters <n> caps the part asked of friends'
 # servers. Posters not uploaded yet show as a title tile.
@@ -163,10 +169,12 @@ try {
     # Servers friends share with this account, found through plex.tv the way the Plex app finds them.
     $notes = @()
     $shared = @()
+    $play = $null # what plex-play.json gets; stays null (file left alone) when plex.tv can't be asked
     try {
         $tvHeaders = @{ "X-Plex-Token" = $token; "Accept" = "application/json"; "X-Plex-Client-Identifier" = "jaredluyster-dvr-sync"; "X-Plex-Product" = "DVR sync" }
         $resources = Invoke-RestMethod -Uri "https://clients.plex.tv/api/v2/resources?includeHttps=1&includeRelay=1" -Headers $tvHeaders -TimeoutSec 30
         $shared = @($resources | Where-Object { $_ -and $_.provides -match "server" -and -not $_.owned -and $_.accessToken -and $_.clientIdentifier })
+        $play = New-Object System.Collections.ArrayList
     } catch {
         $notes += "plex.tv lookup failed, kept shared servers' last sync: " + $_.Exception.Message
         # Fall back to every cached shared server.
@@ -184,6 +192,12 @@ try {
         $got = $null
         # Its public address first, then Plex's relay. Its LAN address is on the friend's network.
         $conns = @($r.connections | Where-Object { $_ -and $_.uri -and ($r.publicAddressMatches -or -not $_.local) } | Sort-Object @{ e = { [bool]$_.relay } })
+        # The page tries the same addresses, from wherever you watch, even when this run can't reach
+        # the server: it may be up by then.
+        if ($null -ne $play -and $src.token) {
+            $uris = @($conns | ForEach-Object { [string]$_.uri } | Where-Object { $_ -like "https://*.plex.direct*" } | Select-Object -Unique)
+            if ($uris.Count) { [void]$play.Add([ordered]@{ machineId = $machineId; name = $src.name; token = $src.token; uris = $uris }) }
+        }
         foreach ($c in $conns) {
             try {
                 $src.base = [string]$c.uri
@@ -280,6 +294,10 @@ try {
 
     $json = $snapshot | ConvertTo-Json -Depth 8 -Compress
     Put-R2 "plex.json" ([Text.Encoding]::UTF8.GetBytes($json)) "application/json"
+    if ($null -ne $play) {
+        $playJson = [ordered]@{ version = 1; syncedAt = $snapshot.syncedAt; servers = @($play) } | ConvertTo-Json -Depth 5 -Compress
+        Put-R2 "plex-play.json" ([Text.Encoding]::UTF8.GetBytes($playJson)) "application/json"
+    }
 
     foreach ($n in $notes) { Write-Log $n }
     $count = 0; foreach ($lib in $libraries) { $count += @($lib.items).Count }

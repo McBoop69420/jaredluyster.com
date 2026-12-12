@@ -1,9 +1,10 @@
 // The DVR's data: a private watch queue of YouTube videos (`queue.json` in the DVR bucket), a
-// read-only snapshot of Plex (`plex.json`, written by scripts/dvr-plex-sync.ps1 on JARED-SERVER),
+// read-only snapshot of Plex (`plex.json`, written by scripts/dvr-plex-sync.ps1 on JARED-SERVER,
+// which also writes `plex-play.json` so shared servers can stream on the page),
 // and the videos in the owner's private YouTube playlist called "DVR" (`youtube-playlist.json`,
 // written by scripts/dvr-youtube-sync.ps1), which flow into the queue. Shows on YouTube (the catalog
 // in shows.ts) feed the queue one episode at a time. Nothing is recorded or downloaded; YouTube
-// plays from YouTube, Plex from Plex.
+// plays from YouTube, Plex from Plex (a shared server streams into the page; the rest opens in Plex).
 //
 // Pure functions only (no R2, no Request) so the rules can be unit-tested directly. This file
 // exports helpers only (no onRequest*), so Pages doesn't turn it into a route.
@@ -249,6 +250,40 @@ export function videoInfoFromOEmbed(body: unknown): VideoInfo {
 const THUMB_NAME = /^(?:[0-9a-z]{8}-)?[0-9]{1,10}-[0-9]{1,12}(-w)?\.jpg$/;
 export function isThumbName(v: unknown): v is string {
   return typeof v === "string" && THUMB_NAME.test(v);
+}
+
+// ---------- playing a shared Plex server here ----------
+// `plex-play.json`, written by the sync job: for each server a friend shares, its addresses and
+// the access token plex.tv gives this account for it (that share only, never the account's own
+// token). The page asks for one server's entry when you press play and streams from that server
+// directly, through Plex's own transcoder. Its machine id is what the snapshot's libraries carry.
+
+export type PlexPlayServer = { machineId: string; name: string; token: string; uris: string[] };
+
+const MACHINE_ID = /^[0-9a-z]{8,64}$/;
+const PLEX_TOKEN = /^[A-Za-z0-9_-]{8,200}$/;
+// A server's own plex.direct name (public address or Plex's relay), or this machine's Plex in local dev.
+const PLEX_URI = /^(?:https:\/\/[0-9a-z-]{1,80}\.[0-9a-f]{32}\.plex\.direct(?::\d{1,5})?|http:\/\/127\.0\.0\.1:32400)$/;
+const MAX_PLAY_SERVERS = 20;
+const MAX_URIS = 8;
+
+export function isMachineId(v: unknown): v is string {
+  return typeof v === "string" && MACHINE_ID.test(v);
+}
+
+export function normalizePlexPlay(raw: unknown): PlexPlayServer[] {
+  const list = raw && typeof raw === "object" ? (raw as { servers?: unknown }).servers : null;
+  if (!Array.isArray(list)) return [];
+  const out: PlexPlayServer[] = [];
+  for (const s of list.slice(0, MAX_PLAY_SERVERS)) {
+    if (!s || typeof s !== "object") continue;
+    const o = s as Record<string, unknown>;
+    if (!isMachineId(o.machineId) || typeof o.token !== "string" || !PLEX_TOKEN.test(o.token)) continue;
+    const uris = Array.isArray(o.uris) ? o.uris.filter((u): u is string => typeof u === "string" && PLEX_URI.test(u)).slice(0, MAX_URIS) : [];
+    if (!uris.length || out.some((x) => x.machineId === o.machineId)) continue;
+    out.push({ machineId: o.machineId, name: str(o.name, MAX.channel), token: o.token, uris });
+  }
+  return out;
 }
 
 // ---------- the YouTube "DVR" playlist ----------
