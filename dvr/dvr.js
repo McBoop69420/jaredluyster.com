@@ -13,6 +13,9 @@
   var player = null; // YT.Player
   var playing = null; // the queue item now in the player
   var saveTimer = null;
+  var AUTOPLAY_SECS = 10;
+  var autoplay = loadAutoplay(); // play a show's next episode when one ends
+  var countdown = null; // { item, left, timer } while the next episode counts down
   var ytReady = null; // Promise for the IFrame API
 
   var $ = function (id) { return document.getElementById(id); };
@@ -545,6 +548,7 @@
   }
 
   function play(item) {
+    cancelCountdown();
     if (playing && playing.id !== item.id) savePosition(false);
     playing = item;
     var start = item.position > 5 && (!item.duration || item.position < item.duration - 15) ? Math.floor(item.position) : 0;
@@ -586,9 +590,61 @@
     } else if (ev.data === YT.PlayerState.PAUSED) {
       savePosition(false);
     } else if (ev.data === YT.PlayerState.ENDED) {
-      if (playing && !playing.watched) setWatched(playing, true);
+      var ended = playing;
+      // Marking a show's episode watched queues its next one, so autoplay waits for that.
+      var marked = ended && !ended.watched ? setWatched(ended, true) : Promise.resolve();
       $("playerNext").hidden = !nextUp();
+      marked.then(function () { if (playing && ended && playing.id === ended.id) startCountdown(); });
     }
+  }
+
+  // ---------- autoplay ----------
+  // When a show's episode ends, its next episode plays after a short countdown you can cancel.
+  // Only shows autoplay: the rest of the queue waits for "Play next".
+  function nextEpisode() {
+    if (!playing || !playing.show) return null;
+    return unwatched().filter(function (i) { return i.show === playing.show && i.embeddable && i.id !== playing.id; })[0] || null;
+  }
+
+  function startCountdown() {
+    cancelCountdown();
+    var next = autoplay ? nextEpisode() : null;
+    if (!next) return;
+    countdown = { item: next, left: AUTOPLAY_SECS, timer: null };
+    countdown.timer = setInterval(function () {
+      countdown.left -= 1;
+      if (countdown.left <= 0) { var it = countdown.item; cancelCountdown(); play(it); }
+      else updateCountdown();
+    }, 1000);
+    updateCountdown();
+  }
+
+  function updateCountdown() {
+    $("playerUpNext").hidden = !countdown;
+    if (!countdown) return;
+    var it = countdown.item;
+    var show = showByKey(it.show);
+    var ep = show ? (show.episodes || []).filter(function (e) { return e.id === it.id; })[0] : null;
+    $("playerUpNextText").textContent = "Up next in " + countdown.left + "s: " + (ep ? epName(ep) : it.title);
+  }
+
+  function cancelCountdown() {
+    if (countdown) clearInterval(countdown.timer);
+    countdown = null;
+    updateCountdown();
+  }
+
+  function loadAutoplay() {
+    try { return localStorage.getItem("dvr-autoplay") !== "off"; } catch (e) { return true; }
+  }
+
+  function setAutoplay(on) {
+    autoplay = on;
+    try { localStorage.setItem("dvr-autoplay", on ? "on" : "off"); } catch (e) { /* not saved */ }
+    $("playerAuto").setAttribute("aria-pressed", String(on));
+    $("playerAuto").textContent = "Autoplay " + (on ? "on" : "off");
+    if (!on) cancelCountdown();
+    else if (playing && playing.watched && player && player.getPlayerState && player.getPlayerState() === window.YT.PlayerState.ENDED) startCountdown();
   }
 
   // After a show's episode, its next one; otherwise the top of the queue.
@@ -620,6 +676,7 @@
   }
 
   function closePlayer(save) {
+    cancelCountdown();
     if (save !== false) savePosition(false);
     clearInterval(saveTimer);
     if (player && player.stopVideo) player.stopVideo();
@@ -635,6 +692,9 @@
   });
   $("playerNext").addEventListener("click", function () { var n = nextUp(); if (n) play(n); });
   $("playerClose").addEventListener("click", function () { closePlayer(true); });
+  $("playerCancel").addEventListener("click", cancelCountdown);
+  $("playerAuto").addEventListener("click", function () { setAutoplay(!autoplay); });
+  setAutoplay(autoplay);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") savePosition(true); });
   window.addEventListener("pagehide", function () { savePosition(true); });
 

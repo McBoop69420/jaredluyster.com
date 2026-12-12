@@ -59,6 +59,7 @@ main { padding: 20px 16px 64px; }
 .player-info { min-width: 0; flex: 1 1 320px; }
 .player-info h2 { margin: 0; font: 700 1.1rem var(--font-display); }
 .player-info .meta { margin: 2px 0 0; }
+.up-next { margin: 6px 0 0; font-size: .9rem; font-weight: 600; color: var(--accent-text); }
 
 /* Sections */
 section.block { margin-top: 32px; scroll-margin-top: 72px; }
