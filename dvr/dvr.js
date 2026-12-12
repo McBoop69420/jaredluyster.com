@@ -668,7 +668,8 @@
   function updateCountdown() {
     $("playerUpNext").hidden = !countdown;
     if (!countdown) return;
-    $("playerUpNextText").textContent = "Up next in " + countdown.left + "s: " + countdown.label;
+    $("playerUpNextSecs").textContent = countdown.left + "s";
+    $("playerUpNextText").textContent = countdown.label;
   }
 
   function cancelCountdown() {
@@ -1049,6 +1050,7 @@
   });
   $("playerClose").addEventListener("click", function () { closePlayer(true); });
   $("playerCancel").addEventListener("click", cancelCountdown);
+  $("playerUpNextPlay").addEventListener("click", function () { if (countdown) { var fn = countdown.go; cancelCountdown(); fn(); } });
   $("playerAuto").addEventListener("click", function () { setAutoplay(!autoplay); });
   setAutoplay(autoplay);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") { savePosition(true); plexReport(null, true); } });

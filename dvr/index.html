@@ -9,7 +9,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23131113'/%3E%3Crect x='4' y='8' width='24' height='16' fill='none' stroke='%23f2971d' stroke-width='3'/%3E%3Cpath d='M13 12v8l7-4z' fill='%23f2971d'/%3E%3C/svg%3E" />
 <script src="theme.js?v=1"></script>
 <link rel="stylesheet" href="/shared-theme.css" />
-<link rel="stylesheet" href="dvr.css?v=10" />
+<link rel="stylesheet" href="dvr.css?v=11" />
 </head>
 <body>
 <div class="paper">
@@ -33,12 +33,22 @@
   </form>
 
   <section class="player" id="player" hidden aria-label="Now playing">
-    <div class="screen"><div id="ytPlayer"></div><video id="plexVideo" controls playsinline preload="none" hidden></video></div>
+    <div class="screen"><div id="ytPlayer"></div><video id="plexVideo" controls playsinline preload="none" hidden></video>
+      <div class="up-next" id="playerUpNext" hidden>
+        <div class="up-next-card" role="status">
+          <p class="up-next-kicker">Up next in <span id="playerUpNextSecs"></span></p>
+          <p class="up-next-title" id="playerUpNextText"></p>
+          <div class="actions">
+            <button type="button" class="btn primary" id="playerUpNextPlay">Play now</button>
+            <button type="button" class="btn" id="playerCancel">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </div>
     <div class="player-bar">
       <div class="player-info">
         <h2 id="playerTitle"></h2>
         <p class="meta" id="playerMeta"></p>
-        <p class="up-next" id="playerUpNext" role="status" hidden><span id="playerUpNextText"></span> <button type="button" class="btn small" id="playerCancel">Cancel</button></p>
       </div>
       <div class="actions">
         <button type="button" class="btn primary" id="playerWatched">Mark watched</button>
@@ -63,6 +73,6 @@
 </main>
 </div>
 
-<script src="dvr.js?v=11"></script>
+<script src="dvr.js?v=12"></script>
 </body>
 </html>
