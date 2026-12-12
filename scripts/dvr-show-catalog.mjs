@@ -13,8 +13,10 @@ import { fileURLToPath } from "node:url";
 // The first playlist sets the order; later ones only add what it lacks (newer series), so put the
 // complete "all episodes" playlist first and the per-series ones after it.
 // `extras` are episodes in no playlist this script can read in full (a playlist page lists only
-// its first 100 videos), each placed after the episode labelled `after`. `labels` fixes episodes
-// whose YouTube title doesn't say enough.
+// its first 100 videos) or that the show's playlist puts out of order, each placed after the
+// episode labelled `after` (or before the one labelled `before`). An extra can give its own `label`
+// and `name` when its title doesn't read like the show's others. `labels` fixes episodes whose
+// YouTube title doesn't say enough.
 const SHOWS = [
   {
     key: "taskmaster",
@@ -62,9 +64,12 @@ const SHOWS = [
     channel: "LoadingReadyRun",
     channelUrl: "https://www.youtube.com/@loadingreadyrun",
     playlists: ["PLV_qemO0oath2Wpt7-8jQMT2yChOf9mjs"], // Road Quest
-    // The twelve episodes only: the playlist also holds the pilot, a Q&A, backer shoutouts and
-    // ten days of dashcam footage.
+    // The twelve episodes, with the pilot (last in the playlist) first. The playlist also holds a
+    // Q&A, backer shoutouts and ten days of dashcam footage, which are left out.
     keep: (title) => /\|\|\s*road quest ep\s*\d+\s*$/i.test(title),
+    extras: [
+      { id: "ZxTnogTT99k", before: "Ep 1", duration: 1819, label: "Pilot", name: "Announcement", title: "ROAD QUEST — Announcement/Pilot" },
+    ],
     describe: describeEp,
   },
 ];
@@ -152,10 +157,13 @@ async function build(show) {
   }
   for (const x of show.extras ?? []) {
     if (seen.has(x.id)) continue;
-    const at = episodes.findIndex((e) => e.label === x.after);
-    if (at < 0) throw new Error(`${show.key}: no episode ${x.after} to put ${x.id} after`);
-    const { label, name } = (show.describe ?? describe)(x.title);
-    episodes.splice(at + 1, 0, { id: x.id, label, title: name, duration: x.duration });
+    const next = x.before ?? x.after;
+    const at = episodes.findIndex((e) => e.label === next);
+    if (at < 0) throw new Error(`${show.key}: no episode ${next} to put ${x.id} ${x.before ? "before" : "after"}`);
+    const parsed = (show.describe ?? describe)(x.title);
+    const label = x.label ?? parsed.label;
+    const name = x.name ?? parsed.name;
+    episodes.splice(x.before ? at : at + 1, 0, { id: x.id, label, title: name, duration: x.duration });
     seen.add(x.id);
   }
   for (const e of episodes) if (show.labels?.[e.id]) e.label = show.labels[e.id];

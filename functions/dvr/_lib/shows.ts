@@ -1304,6 +1304,12 @@ export const SHOWS: Show[] = [
     "channelUrl": "https://www.youtube.com/@loadingreadyrun",
     "episodes": [
       {
+        "id": "ZxTnogTT99k",
+        "label": "Pilot",
+        "title": "Announcement",
+        "duration": 1819
+      },
+      {
         "id": "tFVMs4Ru_jI",
         "label": "Ep 1",
         "title": "Getting Off the Island",

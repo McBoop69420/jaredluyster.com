@@ -385,7 +385,9 @@ test("show catalog: titles read right, ids unique", () => {
   assert.deepEqual(describe("Taskmaster's New Year Treat 2026 - Episode 2 | Full Episode"), { label: "New Year Treat 2026, Ep 2", name: "" });
   assert.deepEqual(describeEp("Getting Off the Island || Road Quest Ep1"), { label: "Ep 1", name: "Getting Off the Island" });
   assert.deepEqual(describeEp("The Worst Highway in BC || Road Quest Ep7"), { label: "Ep 7", name: "The Worst Highway in BC" });
-  assert.equal(SHOWS.find((s) => s.key === "road-quest").episodes.length, 12);
+  const rq = SHOWS.find((s) => s.key === "road-quest").episodes;
+  assert.equal(rq.length, 13);
+  assert.deepEqual(rq.slice(0, 2).map((e) => e.label), ["Pilot", "Ep 1"], "the pilot comes first");
   for (const show of SHOWS) {
     const ids = show.episodes.map((e) => e.id);
     assert.equal(new Set(ids).size, ids.length, `${show.key}: an episode twice`);
