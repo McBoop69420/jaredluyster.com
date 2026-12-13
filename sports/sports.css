@@ -20,7 +20,7 @@ body{
   padding:18px 12px 50px;
 }
 .paper{
-  max-width:1160px;margin:0 auto;background:var(--paper) var(--grain);
+  margin:0 11px 0 0;background:var(--paper) var(--grain);
   padding:20px 28px 38px;box-shadow:11px 11px 0 var(--accent);border:var(--border-w) solid var(--ink);
 }
 .toprule{height:4px;background:var(--accent);margin-bottom:8px}
@@ -299,7 +299,7 @@ table.stand td.col-rank{text-align:center;color:var(--muted)}
   table.stand th,table.stand td{padding:4px 5px}
 }
 @media(max-width:620px){
-  body{padding:0}.paper{padding:16px 14px;box-shadow:none;border:0;border-bottom:var(--border-w) solid var(--ink)}
+  body{padding:0}.paper{margin:0;padding:16px 14px;box-shadow:none;border:0;border-bottom:var(--border-w) solid var(--ink)}
   .strip{display:block}.strip span{display:block;margin:3px 0}
   /* No 2-up override here: forcing two columns at this width produced ~295px
      cards, under the 360px the team names need. The base auto-fill drops to
