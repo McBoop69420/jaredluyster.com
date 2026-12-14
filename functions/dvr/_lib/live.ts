@@ -84,9 +84,22 @@ export function parseFeed(xml: string, show: FeedShow): PlaylistItem[] {
   return items;
 }
 
+// The latest episode each feed show had out before December 14, 2026, not yet watched, so it joins
+// the queue too. Like the rest, it goes in once: removed stays removed. Oldest first.
+export const CATCH_UP: PlaylistItem[] = ([
+  ["William Osman", "yw67_k6oDQY", "i tried increasing my pain tolerance"],
+  ["Zaslow Show 2.0", "cAyy9o9YkxE", "12/9 FULL SHOW - Alone at the Panthers | Jeremy Taché on the HEAT"],
+  ["Safety Third", "gIu_j0QZbbI", "Nobody Will Explain This Fish's Name - Safety Third 187"],
+  ["Pablo Torre Finds Out", "qAcfQc9IUyM", "How the Fight Game Went Corporate, with Luke Thomas | PTFO"],
+  ["William Osman 2", "6Eg8BGssmXY", "1 year of rain in 2 days"],
+] as const).map(([channel, id, title]) => ({
+  id, title, channel, channelUrl: FEED_SHOWS.find((s) => s.channel === channel)!.channelUrl,
+  embeddable: true, addedAt: "", duration: 0,
+}));
+
 // The snapshot in the shape importPlaylist takes in, oldest first so the newest lands on top.
 export function livePlaylist(snapshot: LiveSnapshot): Playlist {
-  return { syncedAt: snapshot.checkedAt, title: CHANNEL, items: snapshot.items.slice().reverse() };
+  return { syncedAt: snapshot.checkedAt, title: CHANNEL, items: [...CATCH_UP, ...snapshot.items.slice().reverse()] };
 }
 
 // Asks YouTube again when the last answer is old. A failed or unreadable answer keeps the last one.

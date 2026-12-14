@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { onRequest } from "../../functions/dvr/api/[[path]].ts";
 import { addVideo, applyPatch, emptyQueue, followShow, importPlaylist, syncShows, unfollowShow, isThumbName, MAX_ITEMS, normalizePlaylist, normalizePlexPlay, normalizeQueue, parsePatch, parseYouTubeId, removeVideo } from "../../functions/dvr/_lib/dvr.ts";
 import { SHOWS } from "../../functions/dvr/_lib/shows.ts";
-import { parseStreams, parseFeed, FEED_SHOWS, PABLO, ZASLOW } from "../../functions/dvr/_lib/live.ts";
+import { CATCH_UP, parseStreams, parseFeed, FEED_SHOWS, PABLO, ZASLOW } from "../../functions/dvr/_lib/live.ts";
 import { describe, describeEp } from "../../scripts/dvr-show-catalog.mjs";
 
 function fakeR2() {
@@ -50,7 +50,14 @@ function call(env, path, { method = "GET", body, host = DEV } = {}) {
   return onRequest({ request, env, params: { path: path.split("/") } });
 }
 
-const env = (extra = {}, bucket = fakeR2()) => ({
+// A store where the one-time catch-up videos were already taken in, so tests see only their own.
+function caughtUpR2() {
+  const bucket = fakeR2();
+  bucket.store.set("queue.json", { text: JSON.stringify({ version: 1, items: [], imported: CATCH_UP.map((c) => c.id) }), etag: "seed" });
+  return bucket;
+}
+
+const env = (extra = {}, bucket = caughtUpR2()) => ({
   DVR: bucket,
   DVR_OWNER_EMAILS: "me@example.com",
   DVR_DEV_EMAIL: "me@example.com",
@@ -283,7 +290,7 @@ test("playlist import: new videos in, newest first, removed ones stay out", () =
 });
 
 test("state takes new playlist videos into the queue once", async () => {
-  const bucket = fakeR2();
+  const bucket = caughtUpR2();
   await bucket.put("youtube-playlist.json", JSON.stringify({ syncedAt: "2026-12-10T11:00:00Z", title: "DVR", items: [{ id: "ddddddddddd", title: "From the playlist" }] }));
   const e = env({}, bucket);
   let body = await (await call(e, "state")).json();
@@ -509,4 +516,15 @@ test("takes every upload but Shorts from the Osman channels and Safety Third", (
     const show = FEED_SHOWS.find((s) => s.channel === name);
     assert.deepEqual(parseFeed(feed, show).map((i) => [i.id, i.channel]), [["osmnvideo01", name]]);
   }
+});
+
+test("the latest episode from each other channel joins the queue once", async () => {
+  globalThis.fetch = async () => { throw new Error("offline"); };
+  const e = env({}, fakeR2());
+  const first = await (await call(e, "state")).json();
+  assert.deepEqual(first.queue.items.map((i) => i.id), CATCH_UP.map((c) => c.id).reverse());
+  assert.equal(new Set(CATCH_UP.map((c) => c.channel)).size, FEED_SHOWS.length);
+  await call(e, `queue/${CATCH_UP[0].id}`, { method: "DELETE" });
+  const again = await (await call(e, "state")).json();
+  assert.equal(again.queue.items.length, CATCH_UP.length - 1);
 });
