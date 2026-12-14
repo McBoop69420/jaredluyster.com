@@ -438,18 +438,20 @@ const stream = (id, title, badge) =>
 const onAir = '"text":"LIVE","badgeStyle":"THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE"';
 const done = '"text":"3:07:45"';
 const streamsPage = [
-  stream("upcomingaaa", "LIVE at 9am ET | 12/15/26 | The Dan Le Batard Show", '"text":"Upcoming"'),
-  stream("onairaaaaaa", 'The "Big" One | DLS FULL SHOW', onAir),
+  stream("upcomingaaa", "LIVE at 9am ET | 12/17/26 | The Dan Le Batard Show", '"text":"Upcoming"'),
+  stream("onairaaaaaa", 'The "Big" One | DLS FULL SHOW | 12/17/26', onAir),
   stream("otherstream", "Some other stream", done),
-  stream("finished001", "LIVE at 9am ET | 12/11/26 | The Dan Le Batard Show", done),
-  stream("finished002", "LIVE at 9am ET | 12/10/26 | The Dan Le Batard Show", done),
-  stream("finished003", "LIVE at 9am ET | 12/9/26 | The Dan Le Batard Show", done),
+  stream("watchalong1", "UFC 334 LIVE Watchalong | The Dan Le Batard Show", done),
+  stream("olderfouryr", "LIVE at 9am ET | 11/2/2026 | The Dan Le Batard Show", done),
+  stream("finished001", "LIVE at 9am ET | 12/16/26 | The Dan Le Batard Show", done),
+  stream("finished002", "LIVE at 9am ET | 12/15/26 | The Dan Le Batard Show", done),
+  stream("finished003", "LIVE at 9am ET | 12/11/26 | The Dan Le Batard Show", done),
 ].join(",");
 
-test("reads the live show and the latest finished ones from the Streams tab", () => {
+test("reads the live show and finished ones since 12/14/26 from the Streams tab", () => {
   const items = parseStreams(streamsPage);
   assert.deepEqual(items.map((i) => i.id), ["onairaaaaaa", "finished001", "finished002"]);
-  assert.equal(items[0].title, 'The "Big" One | DLS FULL SHOW');
+  assert.equal(items[0].title, 'The "Big" One | DLS FULL SHOW | 12/17/26');
   assert.deepEqual(parseStreams("<html>consent wall</html>"), []);
 });
 

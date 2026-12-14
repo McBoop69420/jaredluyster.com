@@ -1,6 +1,6 @@
 // Live shows the DVR adds by itself: the Dan Le Batard Show's full streams, read from the channel's
-// public Streams tab (no key, no sign-in). The one on air and the latest finished ones join the
-// queue; scheduled ones wait until they start. New videos only (the queue's `imported` ids), so one
+// public Streams tab (no key, no sign-in). Shows from December 14, 2026 on join the queue, on air
+// or finished; scheduled ones wait until they start. New videos only (the queue's `imported` ids), so one
 // you remove stays removed.
 //
 // Helpers only (no onRequest*), so Pages doesn't turn it into a route.
@@ -10,11 +10,17 @@ import { isVideoId, type Playlist, type PlaylistItem } from "./dvr.ts";
 const CHANNEL_URL = "https://www.youtube.com/@LeBatardShow";
 const CHANNEL = "Dan Le Batard Show";
 const FULL_SHOW = /dan le batard show|\bDLS\b/i;
-const KEEP = 3; // how far back a check reaches, if you haven't opened the DVR in a while
+const SINCE = Date.UTC(2026, 11, 14); // earlier shows aren't wanted
 export const LIVE_CHECK_MS = 5 * 60 * 1000;
 
 // `checkedAt` is when YouTube was last asked, so page loads in between don't ask again.
 export type LiveSnapshot = { checkedAt: string; items: PlaylistItem[] };
+
+// The air date in a title ("... | 12/14/26 | ...") as UTC milliseconds, or null without one.
+function airDate(title: string): number | null {
+  const m = title.match(/\b(\d{1,2})\/(\d{1,2})\/(?:20)?(\d{2})\b/);
+  return m ? Date.UTC(2000 + Number(m[3]), Number(m[1]) - 1, Number(m[2])) : null;
+}
 
 // The Streams tab, newest first. Picked apart as text: parsing the page's whole data block costs
 // more CPU than a request here can count on.
@@ -27,9 +33,10 @@ export function parseStreams(html: string): PlaylistItem[] {
     const started = chunk.includes("THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE") || /"text":"\d+(?::\d\d){1,2}"/.test(chunk);
     if (!isVideoId(id) || !raw || !started) continue;
     const title = JSON.parse(raw) as string;
-    if (!FULL_SHOW.test(title)) continue;
+    // Every daily show is dated; a watchalong or other extra isn't.
+    const aired = airDate(title);
+    if (!FULL_SHOW.test(title) || aired === null || aired < SINCE) continue;
     items.push({ id, title, channel: CHANNEL, channelUrl: CHANNEL_URL, embeddable: true, addedAt: "", duration: 0 });
-    if (items.length >= KEEP) break;
   }
   return items;
 }

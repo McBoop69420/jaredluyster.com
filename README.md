@@ -68,7 +68,8 @@ One more runs from the main checkout and never commits:
 
 The DVR also adds the Dan Le Batard Show's live streams to the queue by itself
 (`functions/dvr/_lib/live.ts`): when the page loads, it checks the channel's Streams tab (at most
-every 5 minutes) and takes in the one on air and the latest finished ones, up to 3.
+every 5 minutes) and takes in the one on air and any finished
+since December 14, 2026.
 
 Shows on YouTube that the DVR follows one episode at a time (Taskmaster and Road Quest) come from a
 catalog in the repo, `functions/dvr/_lib/shows.ts`. When a new series is posted, add its playlist
