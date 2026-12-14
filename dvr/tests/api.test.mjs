@@ -508,11 +508,11 @@ test("reads Pablo Torre Finds Out full episodes, not Shorts or other uploads", (
   assert.deepEqual(parseFeed(feed, PABLO).map((i) => i.id), ["ptfofull001"]);
 });
 
-test("takes every upload but Shorts from the Osman channels and Safety Third", () => {
+test("takes every upload but Shorts from the Osman channels, Safety Third and Football America", () => {
   const at = "2026-12-17T19:00:00+00:00";
   const short = entry("osmnshort01", "A Short", at).replace("<title>", '<link href="https://www.youtube.com/shorts/osmnshort01"/><title>');
   const feed = "<feed>" + entry("osmnvideo01", "1 year of rain in 2 days", at) + short + "</feed>";
-  for (const name of ["William Osman", "William Osman 2", "Safety Third"]) {
+  for (const name of ["William Osman", "William Osman 2", "Safety Third", "Football America!"]) {
     const show = FEED_SHOWS.find((s) => s.channel === name);
     assert.deepEqual(parseFeed(feed, show).map((i) => [i.id, i.channel]), [["osmnvideo01", name]]);
   }
@@ -523,7 +523,7 @@ test("the latest episode from each other channel joins the queue once", async ()
   const e = env({}, fakeR2());
   const first = await (await call(e, "state")).json();
   assert.deepEqual(first.queue.items.map((i) => i.id), CATCH_UP.map((c) => c.id).reverse());
-  assert.equal(new Set(CATCH_UP.map((c) => c.channel)).size, FEED_SHOWS.length);
+  assert.equal(new Set(CATCH_UP.map((c) => c.channel)).size, 5);
   await call(e, `queue/${CATCH_UP[0].id}`, { method: "DELETE" });
   const again = await (await call(e, "state")).json();
   assert.equal(again.queue.items.length, CATCH_UP.length - 1);

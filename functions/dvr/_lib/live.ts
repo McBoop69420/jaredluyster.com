@@ -1,8 +1,8 @@
 // Shows the DVR adds by itself (no key, no sign-in): the Dan Le Batard Show's full streams, read
 // from the channel's public Streams tab, on air or finished (scheduled ones wait until they start),
 // and the full episodes of Zaslow Show 2.0 and Pablo Torre Finds Out, uploads read from each show's
-// own channel's public feed, plus every upload but Shorts from William Osman, William Osman 2 and
-// Safety Third. Shows from December 14, 2026 on join the queue. New videos only (the queue's
+// own channel's public feed, plus every upload but Shorts from William Osman, William Osman 2,
+// Safety Third and Football America. Shows from December 14, 2026 on join the queue. New videos only (the queue's
 // `imported` ids), so one you remove stays removed.
 //
 // Helpers only (no onRequest*), so Pages doesn't turn it into a route.
@@ -38,6 +38,7 @@ export const FEED_SHOWS: FeedShow[] = [
   everyVideo("William Osman", "williamosman", "UCfMJ2MchTSW2kWaT0kK94Yw"),
   everyVideo("William Osman 2", "williamosman2", "UCbguawtJlHjxXzdAskubQVg"),
   everyVideo("Safety Third", "SafetyThird", "UC7QE72cxiBkiwnvGoFfqYOg"),
+  everyVideo("Football America!", "FootballAmericaShow", "UCYF4LxzX4nkbTe1Shx0C_0g"),
 ];
 const XML_ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&apos;": "'" };
 export const LIVE_CHECK_MS = 5 * 60 * 1000;
