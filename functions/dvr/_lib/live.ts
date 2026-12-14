@@ -84,12 +84,14 @@ export function parseFeed(xml: string, show: FeedShow): PlaylistItem[] {
   return items;
 }
 
-// The latest episode each feed show had out before December 14, 2026, not yet watched, so it joins
-// the queue too. Like the rest, it goes in once: removed stays removed. Oldest first.
+// The latest episode each feed show had out before December 14, 2026 (two of Pablo Torre's), not yet
+// watched, so they join the queue too. Like the rest, each goes in once: removed stays removed.
+// Oldest first.
 export const CATCH_UP: PlaylistItem[] = ([
   ["William Osman", "yw67_k6oDQY", "i tried increasing my pain tolerance"],
   ["Zaslow Show 2.0", "cAyy9o9YkxE", "12/9 FULL SHOW - Alone at the Panthers | Jeremy Taché on the HEAT"],
   ["Safety Third", "gIu_j0QZbbI", "Nobody Will Explain This Fish's Name - Safety Third 187"],
+  ["Pablo Torre Finds Out", "29XK6dJYqQ4", "Dissecting LIV Golf's Bankruptcy + Tiger & Phil's Future, with Alan Shipnuck | PTFO"],
   ["Pablo Torre Finds Out", "qAcfQc9IUyM", "How the Fight Game Went Corporate, with Luke Thomas | PTFO"],
   ["William Osman 2", "6Eg8BGssmXY", "1 year of rain in 2 days"],
 ] as const).map(([channel, id, title]) => ({
