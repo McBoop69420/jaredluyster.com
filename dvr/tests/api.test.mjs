@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { onRequest } from "../../functions/dvr/api/[[path]].ts";
 import { addVideo, applyPatch, emptyQueue, followShow, importPlaylist, syncShows, unfollowShow, isThumbName, MAX_ITEMS, normalizePlaylist, normalizePlexPlay, normalizeQueue, parsePatch, parseYouTubeId, removeVideo } from "../../functions/dvr/_lib/dvr.ts";
 import { SHOWS } from "../../functions/dvr/_lib/shows.ts";
-import { parseStreams } from "../../functions/dvr/_lib/live.ts";
+import { parseStreams, parseZaslowFeed } from "../../functions/dvr/_lib/live.ts";
 import { describe, describeEp } from "../../scripts/dvr-show-catalog.mjs";
 
 function fakeR2() {
@@ -464,7 +464,7 @@ test("loading the DVR adds live shows, newest first, and a removed one stays rem
   await call(e, "queue/onairaaaaaa", { method: "DELETE" });
   const again = await (await call(e, "state")).json();
   assert.deepEqual(again.queue.items.map((i) => i.id), ["finished001", "finished002"]);
-  assert.equal(asked, 1); // the second load is within the 5 minutes
+  assert.equal(asked, 2); // one ask per source; the second load is within the 5 minutes
 });
 
 test("a failed live check leaves the DVR working", async () => {
@@ -472,4 +472,19 @@ test("a failed live check leaves the DVR working", async () => {
   const res = await call(env(), "state");
   assert.equal(res.status, 200);
   assert.deepEqual((await res.json()).queue.items, []);
+});
+
+const entry = (id, title, published) => `<entry><yt:videoId>${id}</yt:videoId><title>${title}</title><published>${published}</published></entry>`;
+
+test("reads Zaslow Show 2.0 full episodes from 12/14/26 on, not clips", () => {
+  const feed = "<feed><title>ZASLOW SHOW 2.0</title>" + [
+    entry("zasfull0001", "12/15 FULL SHOW - Heat &amp; Canes", "2026-12-15T19:00:00+00:00"),
+    entry("zasclip0001", "Amber Wilson calls out Mike Ryan", "2026-12-15T18:00:00+00:00"),
+    entry("zaspart0002", "12/14 PART TWO - More", "2026-12-15T00:30:00+00:00"),
+    entry("zaspart0001", "12/14 PART ONE - Some", "2026-12-14T19:00:00+00:00"),
+    entry("zasold00001", "12/9 FULL SHOW - Old", "2026-12-09T19:00:00+00:00"),
+  ].join("") + "</feed>";
+  const items = parseZaslowFeed(feed);
+  assert.deepEqual(items.map((i) => i.id), ["zasfull0001", "zaspart0002", "zaspart0001"]);
+  assert.equal(items[0].title, "12/15 FULL SHOW - Heat & Canes");
 });

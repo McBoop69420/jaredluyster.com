@@ -1,7 +1,8 @@
-// Live shows the DVR adds by itself: the Dan Le Batard Show's full streams, read from the channel's
-// public Streams tab (no key, no sign-in). Shows from December 14, 2026 on join the queue, on air
-// or finished; scheduled ones wait until they start. New videos only (the queue's `imported` ids), so one
-// you remove stays removed.
+// Shows the DVR adds by itself (no key, no sign-in): the Dan Le Batard Show's full streams, read
+// from the channel's public Streams tab, on air or finished (scheduled ones wait until they start),
+// and Zaslow Show 2.0's full episodes, uploads read from its own channel's public feed. Shows from
+// December 14, 2026 on join the queue. New videos only (the queue's `imported` ids), so one you
+// remove stays removed.
 //
 // Helpers only (no onRequest*), so Pages doesn't turn it into a route.
 
@@ -11,6 +12,11 @@ const CHANNEL_URL = "https://www.youtube.com/@LeBatardShow";
 const CHANNEL = "Dan Le Batard Show";
 const FULL_SHOW = /dan le batard show|\bDLS\b/i;
 const SINCE = Date.UTC(2026, 11, 14); // earlier shows aren't wanted
+const ZASLOW_URL = "https://www.youtube.com/@zaslowshow";
+const ZASLOW_FEED = "https://www.youtube.com/feeds/videos.xml?channel_id=UCxzOYmDGN8vxrdxFQqIBVRA";
+// A whole episode, or half of a split one: "12/9 FULL SHOW - ...", "12/7 PART TWO - ...".
+const ZASLOW_EPISODE = /^\d{1,2}\/\d{1,2}\s+(?:FULL SHOW|PART (?:ONE|TWO|THREE))\b/i;
+const XML_ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&apos;": "'" };
 export const LIVE_CHECK_MS = 5 * 60 * 1000;
 
 // `checkedAt` is when YouTube was last asked, so page loads in between don't ask again.
@@ -41,6 +47,20 @@ export function parseStreams(html: string): PlaylistItem[] {
   return items;
 }
 
+// Zaslow Show 2.0's feed, newest first. Its titles carry no year, so the upload time dates them.
+export function parseZaslowFeed(xml: string): PlaylistItem[] {
+  const items: PlaylistItem[] = [];
+  for (const entry of xml.split("<entry>").slice(1)) {
+    const id = entry.match(/<yt:videoId>([^<]+)<\/yt:videoId>/)?.[1];
+    const title = entry.match(/<title>([^<]*)<\/title>/)?.[1]?.replace(/&(?:amp|lt|gt|quot|apos|#39);/g, (e) => XML_ENTITIES[e]).trim();
+    const published = Date.parse(entry.match(/<published>([^<]+)<\/published>/)?.[1] ?? "");
+    // Midnight on the first day, Eastern time.
+    if (!isVideoId(id) || !title || !ZASLOW_EPISODE.test(title) || !(published >= SINCE + 5 * 3600 * 1000)) continue;
+    items.push({ id, title, channel: "Zaslow Show 2.0", channelUrl: ZASLOW_URL, embeddable: true, addedAt: "", duration: 0 });
+  }
+  return items;
+}
+
 // The snapshot in the shape importPlaylist takes in, oldest first so the newest lands on top.
 export function livePlaylist(snapshot: LiveSnapshot): Playlist {
   return { syncedAt: snapshot.checkedAt, title: CHANNEL, items: snapshot.items.slice().reverse() };
@@ -57,18 +77,27 @@ export async function readLive(bucket: R2Bucket, now: Date): Promise<LiveSnapsho
     // unreadable: check again
   }
   if (now.getTime() - (Date.parse(last.checkedAt) || 0) < LIVE_CHECK_MS) return last;
-  let items: PlaylistItem[] = [];
-  try {
-    const res = await fetch(`${CHANNEL_URL}/streams`, {
-      headers: { "User-Agent": "Mozilla/5.0", "Accept-Language": "en-US,en;q=0.9" },
-      signal: AbortSignal.timeout(5000),
-    });
-    if (res.ok) items = parseStreams(await res.text());
-    if (!items.length) console.warn(`dvr live check: no streams read (HTTP ${res.status})`);
-  } catch (e) {
-    console.warn(`dvr live check failed: ${(e as Error).message}`);
-  }
+  const found = await Promise.all([
+    check(`${CHANNEL_URL}/streams`, parseStreams),
+    check(ZASLOW_FEED, parseZaslowFeed),
+  ]);
+  const items = found.flat();
   const next = { checkedAt: now.toISOString(), items: items.length ? items : last.items };
   await bucket.put("youtube-live.json", JSON.stringify(next), { httpMetadata: { contentType: "application/json" } });
   return next;
+}
+
+// One source's shows, or none if it can't be read.
+async function check(url: string, parse: (body: string) => PlaylistItem[]): Promise<PlaylistItem[]> {
+  try {
+    const res = await fetch(url, {
+      headers: { "User-Agent": "Mozilla/5.0", "Accept-Language": "en-US,en;q=0.9" },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (res.ok) return parse(await res.text());
+    console.warn(`dvr show check: HTTP ${res.status} from ${url}`);
+  } catch (e) {
+    console.warn(`dvr show check failed: ${(e as Error).message}`);
+  }
+  return [];
 }

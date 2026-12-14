@@ -70,6 +70,8 @@ The DVR also adds the Dan Le Batard Show's live streams to the queue by itself
 (`functions/dvr/_lib/live.ts`): when the page loads, and every 2 minutes while it stays open, it checks the channel's Streams tab (at most
 every 5 minutes) and takes in the one on air and any finished
 since December 14, 2026.
+It does the same with Zaslow Show 2.0's full episodes ("FULL SHOW" or "PART ONE"/"TWO" uploads
+on that show's own channel, read from its public feed).
 
 Shows on YouTube that the DVR follows one episode at a time (Taskmaster and Road Quest) come from a
 catalog in the repo, `functions/dvr/_lib/shows.ts`. When a new series is posted, add its playlist
