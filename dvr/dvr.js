@@ -1114,5 +1114,17 @@
     }
   });
 
+  // An open page also looks for new videos (a show going live) without a reload. It redraws only
+  // when there is one, and leaves things alone while something is playing.
+  setInterval(function () {
+    if (document.visibilityState !== "visible" || playing || plexNow) return;
+    api("state").then(function (data) {
+      if (playing || plexNow || !data.queue) return;
+      if (data.queue.items.every(function (i) { return queueItem(i.id); })) return;
+      state.queue = data.queue;
+      render();
+    }).catch(function () { /* the next check tries again */ });
+  }, 2 * 60 * 1000);
+
   load();
 })();
