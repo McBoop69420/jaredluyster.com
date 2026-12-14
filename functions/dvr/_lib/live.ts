@@ -1,8 +1,9 @@
 // Shows the DVR adds by itself (no key, no sign-in): the Dan Le Batard Show's full streams, read
 // from the channel's public Streams tab, on air or finished (scheduled ones wait until they start),
 // and the full episodes of Zaslow Show 2.0 and Pablo Torre Finds Out, uploads read from each show's
-// own channel's public feed. Shows from December 14, 2026 on join the queue. New videos only (the
-// queue's `imported` ids), so one you remove stays removed.
+// own channel's public feed, plus every upload but Shorts from William Osman, William Osman 2 and
+// Safety Third. Shows from December 14, 2026 on join the queue. New videos only (the queue's
+// `imported` ids), so one you remove stays removed.
 //
 // Helpers only (no onRequest*), so Pages doesn't turn it into a route.
 
@@ -12,7 +13,8 @@ const CHANNEL_URL = "https://www.youtube.com/@LeBatardShow";
 const CHANNEL = "Dan Le Batard Show";
 const FULL_SHOW = /dan le batard show|\bDLS\b/i;
 const SINCE = Date.UTC(2026, 11, 14); // earlier shows aren't wanted
-// Shows read from their channel's feed. `episode` picks the full episodes out of the uploads by title.
+// Shows read from their channel's feed. `episode` picks the full episodes out of the uploads by title;
+// Shorts are never taken.
 type FeedShow = { channel: string; channelUrl: string; channelId: string; episode: RegExp };
 export const ZASLOW: FeedShow = {
   channel: "Zaslow Show 2.0",
@@ -27,6 +29,16 @@ export const PABLO: FeedShow = {
   channelId: "UCx3FZj77zMjFP4K_ig6dvnA",
   episode: /\|\s*PTFO$/,
 };
+// These post nothing but full videos (and Shorts).
+const everyVideo = (channel: string, handle: string, channelId: string): FeedShow =>
+  ({ channel, channelUrl: `https://www.youtube.com/@${handle}`, channelId, episode: /./ });
+export const FEED_SHOWS: FeedShow[] = [
+  ZASLOW,
+  PABLO,
+  everyVideo("William Osman", "williamosman", "UCfMJ2MchTSW2kWaT0kK94Yw"),
+  everyVideo("William Osman 2", "williamosman2", "UCbguawtJlHjxXzdAskubQVg"),
+  everyVideo("Safety Third", "SafetyThird", "UC7QE72cxiBkiwnvGoFfqYOg"),
+];
 const XML_ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&apos;": "'" };
 export const LIVE_CHECK_MS = 5 * 60 * 1000;
 
@@ -58,7 +70,7 @@ export function parseStreams(html: string): PlaylistItem[] {
   return items;
 }
 
-// A show's feed, newest first. These titles carry no year, so the upload time dates them.
+// A show's feed, newest first. The upload time dates each one (these titles carry no year).
 export function parseFeed(xml: string, show: FeedShow): PlaylistItem[] {
   const items: PlaylistItem[] = [];
   for (const entry of xml.split("<entry>").slice(1)) {
@@ -90,7 +102,7 @@ export async function readLive(bucket: R2Bucket, now: Date): Promise<LiveSnapsho
   if (now.getTime() - (Date.parse(last.checkedAt) || 0) < LIVE_CHECK_MS) return last;
   const found = await Promise.all([
     check(`${CHANNEL_URL}/streams`, parseStreams),
-    ...[ZASLOW, PABLO].map((show) =>
+    ...FEED_SHOWS.map((show) =>
       check(`https://www.youtube.com/feeds/videos.xml?channel_id=${show.channelId}`, (xml) => parseFeed(xml, show))),
   ]);
   const items = found.flat();

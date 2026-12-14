@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { onRequest } from "../../functions/dvr/api/[[path]].ts";
 import { addVideo, applyPatch, emptyQueue, followShow, importPlaylist, syncShows, unfollowShow, isThumbName, MAX_ITEMS, normalizePlaylist, normalizePlexPlay, normalizeQueue, parsePatch, parseYouTubeId, removeVideo } from "../../functions/dvr/_lib/dvr.ts";
 import { SHOWS } from "../../functions/dvr/_lib/shows.ts";
-import { parseStreams, parseFeed, PABLO, ZASLOW } from "../../functions/dvr/_lib/live.ts";
+import { parseStreams, parseFeed, FEED_SHOWS, PABLO, ZASLOW } from "../../functions/dvr/_lib/live.ts";
 import { describe, describeEp } from "../../scripts/dvr-show-catalog.mjs";
 
 function fakeR2() {
@@ -464,7 +464,7 @@ test("loading the DVR adds live shows, newest first, and a removed one stays rem
   await call(e, "queue/onairaaaaaa", { method: "DELETE" });
   const again = await (await call(e, "state")).json();
   assert.deepEqual(again.queue.items.map((i) => i.id), ["finished001", "finished002"]);
-  assert.equal(asked, 3); // one ask per source; the second load is within the 5 minutes
+  assert.equal(asked, 1 + FEED_SHOWS.length); // one ask per source; the second load is within the 5 minutes
 });
 
 test("a failed live check leaves the DVR working", async () => {
@@ -499,4 +499,14 @@ test("reads Pablo Torre Finds Out full episodes, not Shorts or other uploads", (
     entry("ptfoold0001", "An older one | PTFO", "2026-12-11T10:00:00+00:00"),
   ].join("") + "</feed>";
   assert.deepEqual(parseFeed(feed, PABLO).map((i) => i.id), ["ptfofull001"]);
+});
+
+test("takes every upload but Shorts from the Osman channels and Safety Third", () => {
+  const at = "2026-12-17T19:00:00+00:00";
+  const short = entry("osmnshort01", "A Short", at).replace("<title>", '<link href="https://www.youtube.com/shorts/osmnshort01"/><title>');
+  const feed = "<feed>" + entry("osmnvideo01", "1 year of rain in 2 days", at) + short + "</feed>";
+  for (const name of ["William Osman", "William Osman 2", "Safety Third"]) {
+    const show = FEED_SHOWS.find((s) => s.channel === name);
+    assert.deepEqual(parseFeed(feed, show).map((i) => [i.id, i.channel]), [["osmnvideo01", name]]);
+  }
 });
