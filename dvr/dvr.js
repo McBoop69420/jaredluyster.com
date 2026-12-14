@@ -627,6 +627,7 @@
       }
     } else if (ev.data === YT.PlayerState.PAUSED) {
       savePosition(false);
+      onPause();
     } else if (ev.data === YT.PlayerState.ENDED) {
       var ended = playing;
       // Marking a show's episode watched queues its next one, so autoplay waits for that.
@@ -845,6 +846,8 @@
       subtitleSize: "100", audioBoost: "100", location: "wan", offset: "0",
       session: session, "X-Plex-Session-Identifier": session,
     });
+    // Sound that carries on like a music app's (Safari 16.4 and later).
+    if (navigator.audioSession) navigator.audioSession.type = "playback";
     showScreen("plex");
     $("player").hidden = false;
     updatePlexBar();
@@ -911,6 +914,7 @@
     video.load();
     var ended = fetch(n.srv.base + "/video/:/transcode/universal/stop?" + plexParams(n.srv, { session: n.session })).catch(function () { /* it times out on its own */ });
     plexNow = null;
+    if (navigator.mediaSession) navigator.mediaSession.metadata = null;
     return Promise.race([Promise.all([told, ended]), new Promise(function (r) { setTimeout(r, 2000); })]);
   }
 
@@ -946,6 +950,10 @@
     $("playerNext").hidden = !plexNextEpisode();
     $("playerNext").textContent = "Next episode";
     $("playerQualityWrap").hidden = false;
+    // Names what's playing on the lock screen and in the notification shade.
+    if (navigator.mediaSession && window.MediaMetadata) {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: $("playerTitle").textContent, artist: $("playerMeta").textContent });
+    }
   }
 
   // Keeps the shelves in step until the next sync brings Plex's own count.
@@ -988,6 +996,47 @@
     if (!n.meta.viewCount) { n.meta.viewCount = 1; plexMarkCard(n, true); render(); }
     updatePlexBar();
     plexCountdown();
+  });
+
+  // Phones pause a video when you switch tabs or apps. Start it again, once, so it carries on in
+  // the background; a pause after that is yours (lock screen, headphones), and so is one in
+  // picture-in-picture.
+  var HANDOFF_MS = 1500; // how close to leaving the page a pause has to be to count as the phone's
+  var leftAt = 0;
+  var pausedAt = 0;
+
+  function inPip() { return document.pictureInPictureElement === video || video.webkitPresentationMode === "picture-in-picture"; }
+
+  // YouTube's player lives in its own frame, so all the page can do is ask it to play.
+  function isPaused() {
+    if (plexNow) return video.paused;
+    return !!(playing && player && player.getPlayerState && player.getPlayerState() === window.YT.PlayerState.PAUSED);
+  }
+
+  function carryOn() {
+    if (plexNow) {
+      if (video.ended || inPip()) return;
+      leftAt = 0;
+      var p = video.play();
+      if (p && p.catch) p.catch(function () { /* this browser won't: the lock screen's play button still can */ });
+    } else if (playing && player && player.playVideo) {
+      leftAt = 0;
+      player.playVideo();
+    }
+  }
+
+  function onPause() {
+    pausedAt = Date.now();
+    if (document.visibilityState === "hidden" && leftAt && pausedAt - leftAt < HANDOFF_MS) carryOn();
+  }
+
+  video.addEventListener("pause", function () { if (plexNow) onPause(); });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState !== "hidden") { leftAt = 0; return; }
+    leftAt = Date.now();
+    // Some phones pause just before the page hears it's hidden.
+    if (isPaused() && leftAt - pausedAt < 250) carryOn();
+    else if (isPaused()) leftAt = 0;
   });
 
   // After a show's episode, its next one; otherwise the top of the queue.
