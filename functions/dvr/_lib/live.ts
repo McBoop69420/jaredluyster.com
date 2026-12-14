@@ -1,8 +1,8 @@
 // Shows the DVR adds by itself (no key, no sign-in): the Dan Le Batard Show's full streams, read
 // from the channel's public Streams tab, on air or finished (scheduled ones wait until they start),
-// and Zaslow Show 2.0's full episodes, uploads read from its own channel's public feed. Shows from
-// December 14, 2026 on join the queue. New videos only (the queue's `imported` ids), so one you
-// remove stays removed.
+// and the full episodes of Zaslow Show 2.0 and Pablo Torre Finds Out, uploads read from each show's
+// own channel's public feed. Shows from December 14, 2026 on join the queue. New videos only (the
+// queue's `imported` ids), so one you remove stays removed.
 //
 // Helpers only (no onRequest*), so Pages doesn't turn it into a route.
 
@@ -12,10 +12,21 @@ const CHANNEL_URL = "https://www.youtube.com/@LeBatardShow";
 const CHANNEL = "Dan Le Batard Show";
 const FULL_SHOW = /dan le batard show|\bDLS\b/i;
 const SINCE = Date.UTC(2026, 11, 14); // earlier shows aren't wanted
-const ZASLOW_URL = "https://www.youtube.com/@zaslowshow";
-const ZASLOW_FEED = "https://www.youtube.com/feeds/videos.xml?channel_id=UCxzOYmDGN8vxrdxFQqIBVRA";
-// A whole episode, or half of a split one: "12/9 FULL SHOW - ...", "12/7 PART TWO - ...".
-const ZASLOW_EPISODE = /^\d{1,2}\/\d{1,2}\s+(?:FULL SHOW|PART (?:ONE|TWO|THREE))\b/i;
+// Shows read from their channel's feed. `episode` picks the full episodes out of the uploads by title.
+type FeedShow = { channel: string; channelUrl: string; channelId: string; episode: RegExp };
+export const ZASLOW: FeedShow = {
+  channel: "Zaslow Show 2.0",
+  channelUrl: "https://www.youtube.com/@zaslowshow",
+  channelId: "UCxzOYmDGN8vxrdxFQqIBVRA",
+  // A whole episode, or half of a split one: "12/9 FULL SHOW - ...", "12/7 PART TWO - ...".
+  episode: /^\d{1,2}\/\d{1,2}\s+(?:FULL SHOW|PART (?:ONE|TWO|THREE))\b/i,
+};
+export const PABLO: FeedShow = {
+  channel: "Pablo Torre Finds Out",
+  channelUrl: "https://www.youtube.com/@PabloTorreFindsOut",
+  channelId: "UCx3FZj77zMjFP4K_ig6dvnA",
+  episode: /\|\s*PTFO$/,
+};
 const XML_ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&apos;": "'" };
 export const LIVE_CHECK_MS = 5 * 60 * 1000;
 
@@ -47,16 +58,16 @@ export function parseStreams(html: string): PlaylistItem[] {
   return items;
 }
 
-// Zaslow Show 2.0's feed, newest first. Its titles carry no year, so the upload time dates them.
-export function parseZaslowFeed(xml: string): PlaylistItem[] {
+// A show's feed, newest first. These titles carry no year, so the upload time dates them.
+export function parseFeed(xml: string, show: FeedShow): PlaylistItem[] {
   const items: PlaylistItem[] = [];
   for (const entry of xml.split("<entry>").slice(1)) {
     const id = entry.match(/<yt:videoId>([^<]+)<\/yt:videoId>/)?.[1];
     const title = entry.match(/<title>([^<]*)<\/title>/)?.[1]?.replace(/&(?:amp|lt|gt|quot|apos|#39);/g, (e) => XML_ENTITIES[e]).trim();
     const published = Date.parse(entry.match(/<published>([^<]+)<\/published>/)?.[1] ?? "");
-    // Midnight on the first day, Eastern time.
-    if (!isVideoId(id) || !title || !ZASLOW_EPISODE.test(title) || !(published >= SINCE + 5 * 3600 * 1000)) continue;
-    items.push({ id, title, channel: "Zaslow Show 2.0", channelUrl: ZASLOW_URL, embeddable: true, addedAt: "", duration: 0 });
+    // Since midnight on the first day, Eastern time. Shorts are clips, whatever they're titled.
+    if (entry.includes("youtube.com/shorts/") || !isVideoId(id) || !title || !show.episode.test(title) || !(published >= SINCE + 5 * 3600 * 1000)) continue;
+    items.push({ id, title, channel: show.channel, channelUrl: show.channelUrl, embeddable: true, addedAt: "", duration: 0 });
   }
   return items;
 }
@@ -79,7 +90,8 @@ export async function readLive(bucket: R2Bucket, now: Date): Promise<LiveSnapsho
   if (now.getTime() - (Date.parse(last.checkedAt) || 0) < LIVE_CHECK_MS) return last;
   const found = await Promise.all([
     check(`${CHANNEL_URL}/streams`, parseStreams),
-    check(ZASLOW_FEED, parseZaslowFeed),
+    ...[ZASLOW, PABLO].map((show) =>
+      check(`https://www.youtube.com/feeds/videos.xml?channel_id=${show.channelId}`, (xml) => parseFeed(xml, show))),
   ]);
   const items = found.flat();
   const next = { checkedAt: now.toISOString(), items: items.length ? items : last.items };

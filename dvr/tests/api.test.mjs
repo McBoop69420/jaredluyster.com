@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { onRequest } from "../../functions/dvr/api/[[path]].ts";
 import { addVideo, applyPatch, emptyQueue, followShow, importPlaylist, syncShows, unfollowShow, isThumbName, MAX_ITEMS, normalizePlaylist, normalizePlexPlay, normalizeQueue, parsePatch, parseYouTubeId, removeVideo } from "../../functions/dvr/_lib/dvr.ts";
 import { SHOWS } from "../../functions/dvr/_lib/shows.ts";
-import { parseStreams, parseZaslowFeed } from "../../functions/dvr/_lib/live.ts";
+import { parseStreams, parseFeed, PABLO, ZASLOW } from "../../functions/dvr/_lib/live.ts";
 import { describe, describeEp } from "../../scripts/dvr-show-catalog.mjs";
 
 function fakeR2() {
@@ -464,7 +464,7 @@ test("loading the DVR adds live shows, newest first, and a removed one stays rem
   await call(e, "queue/onairaaaaaa", { method: "DELETE" });
   const again = await (await call(e, "state")).json();
   assert.deepEqual(again.queue.items.map((i) => i.id), ["finished001", "finished002"]);
-  assert.equal(asked, 2); // one ask per source; the second load is within the 5 minutes
+  assert.equal(asked, 3); // one ask per source; the second load is within the 5 minutes
 });
 
 test("a failed live check leaves the DVR working", async () => {
@@ -484,7 +484,19 @@ test("reads Zaslow Show 2.0 full episodes from 12/14/26 on, not clips", () => {
     entry("zaspart0001", "12/14 PART ONE - Some", "2026-12-14T19:00:00+00:00"),
     entry("zasold00001", "12/9 FULL SHOW - Old", "2026-12-09T19:00:00+00:00"),
   ].join("") + "</feed>";
-  const items = parseZaslowFeed(feed);
+  const items = parseFeed(feed, ZASLOW);
   assert.deepEqual(items.map((i) => i.id), ["zasfull0001", "zaspart0002", "zaspart0001"]);
   assert.equal(items[0].title, "12/15 FULL SHOW - Heat & Canes");
+});
+
+test("reads Pablo Torre Finds Out full episodes, not Shorts or other uploads", () => {
+  const at = "2026-12-15T10:00:00+00:00";
+  const short = entry("ptfoshort01", "A clip | PTFO", at).replace("<title>", '<link href="https://www.youtube.com/shorts/ptfoshort01"/><title>');
+  const feed = "<feed>" + [
+    entry("ptfofull001", "Dissecting LIV Golf, with Alan Shipnuck | PTFO", at),
+    short,
+    entry("ptfoother01", "A trailer", at),
+    entry("ptfoold0001", "An older one | PTFO", "2026-12-11T10:00:00+00:00"),
+  ].join("") + "</feed>";
+  assert.deepEqual(parseFeed(feed, PABLO).map((i) => i.id), ["ptfofull001"]);
 });

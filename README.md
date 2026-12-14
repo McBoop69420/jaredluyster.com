@@ -71,7 +71,8 @@ The DVR also adds the Dan Le Batard Show's live streams to the queue by itself
 every 5 minutes) and takes in the one on air and any finished
 since December 14, 2026.
 It does the same with Zaslow Show 2.0's full episodes ("FULL SHOW" or "PART ONE"/"TWO" uploads
-on that show's own channel, read from its public feed).
+on that show's own channel, read from its public feed), and with Pablo Torre Finds Out's ("| PTFO"
+uploads, not Shorts).
 
 Shows on YouTube that the DVR follows one episode at a time (Taskmaster and Road Quest) come from a
 catalog in the repo, `functions/dvr/_lib/shows.ts`. When a new series is posted, add its playlist
