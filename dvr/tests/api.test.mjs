@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { onRequest } from "../../functions/dvr/api/[[path]].ts";
 import { addVideo, applyPatch, emptyQueue, followShow, importPlaylist, syncShows, unfollowShow, isThumbName, MAX_ITEMS, normalizePlaylist, normalizePlexPlay, normalizeQueue, parsePatch, parseYouTubeId, removeVideo } from "../../functions/dvr/_lib/dvr.ts";
 import { SHOWS } from "../../functions/dvr/_lib/shows.ts";
+import { parseStreams } from "../../functions/dvr/_lib/live.ts";
 import { describe, describeEp } from "../../scripts/dvr-show-catalog.mjs";
 
 function fakeR2() {
@@ -429,4 +430,44 @@ test("show catalog: titles read right, ids unique", () => {
     const labels = show.episodes.map((e) => e.label);
     assert.equal(new Set(labels).size, labels.length, `${show.key}: two episodes with one label`);
   }
+});
+
+// One Streams tab entry, in the order YouTube writes its parts.
+const stream = (id, title, badge) =>
+  `{"lockupViewModel":{"contentImage":{${badge}},"metadata":{"lockupMetadataViewModel":{"title":{"content":${JSON.stringify(title)}}}},"contentId":"${id}"}}`;
+const onAir = '"text":"LIVE","badgeStyle":"THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE"';
+const done = '"text":"3:07:45"';
+const streamsPage = [
+  stream("upcomingaaa", "LIVE at 9am ET | 12/15/26 | The Dan Le Batard Show", '"text":"Upcoming"'),
+  stream("onairaaaaaa", 'The "Big" One | DLS FULL SHOW', onAir),
+  stream("otherstream", "Some other stream", done),
+  stream("finished001", "LIVE at 9am ET | 12/11/26 | The Dan Le Batard Show", done),
+  stream("finished002", "LIVE at 9am ET | 12/10/26 | The Dan Le Batard Show", done),
+  stream("finished003", "LIVE at 9am ET | 12/9/26 | The Dan Le Batard Show", done),
+].join(",");
+
+test("reads the live show and the latest finished ones from the Streams tab", () => {
+  const items = parseStreams(streamsPage);
+  assert.deepEqual(items.map((i) => i.id), ["onairaaaaaa", "finished001", "finished002"]);
+  assert.equal(items[0].title, 'The "Big" One | DLS FULL SHOW');
+  assert.deepEqual(parseStreams("<html>consent wall</html>"), []);
+});
+
+test("loading the DVR adds live shows, newest first, and a removed one stays removed", async () => {
+  let asked = 0;
+  globalThis.fetch = async () => { asked++; return new Response(streamsPage); };
+  const e = env();
+  const first = await (await call(e, "state")).json();
+  assert.deepEqual(first.queue.items.map((i) => i.id), ["onairaaaaaa", "finished001", "finished002"]);
+  await call(e, "queue/onairaaaaaa", { method: "DELETE" });
+  const again = await (await call(e, "state")).json();
+  assert.deepEqual(again.queue.items.map((i) => i.id), ["finished001", "finished002"]);
+  assert.equal(asked, 1); // the second load is within the 5 minutes
+});
+
+test("a failed live check leaves the DVR working", async () => {
+  globalThis.fetch = async () => { throw new Error("offline"); };
+  const res = await call(env(), "state");
+  assert.equal(res.status, 200);
+  assert.deepEqual((await res.json()).queue.items, []);
 });

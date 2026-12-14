@@ -16,8 +16,8 @@
 //   GET    state          the queue, the latest Plex snapshot (or null), the YouTube playlist's
 //                         sync status (or null), the show catalog, the Plex servers that play
 //                         here (machine ids only), and who is signed in. New
-//                         videos in the playlist snapshot, and followed shows' next episodes, are
-//                         taken into the queue here.
+//                         videos in the playlist snapshot, new Dan Le Batard live shows (live.ts),
+//                         and followed shows' next episodes are taken into the queue here.
 //   POST   queue          add a video: {"url": "<any YouTube link>"}; a repeat moves it to the top
 //   PATCH  queue/<id>     {"watched": bool} and/or {"position": s, "duration": s}; watching a
 //                         show's episode queues its next one
@@ -52,6 +52,7 @@ import {
   type Queue,
   type VideoInfo,
 } from "../_lib/dvr.ts";
+import { livePlaylist, readLive } from "../_lib/live.ts";
 import { SHOWS } from "../_lib/shows.ts";
 
 interface Env {
@@ -99,15 +100,18 @@ export const onRequest = async (context: Context): Promise<Response> => {
 
   if (seg.length === 1 && seg[0] === "state") {
     if (method !== "GET") return json({ error: "method-not-allowed" }, 405, { Allow: "GET" });
-    const [read, plex, playlist, play] = await Promise.all([readQueue(bucket), readPlex(bucket), readPlaylist(bucket), readPlay(bucket)]);
+    const [read, plex, playlist, play, live] = await Promise.all([readQueue(bucket), readPlex(bucket), readPlaylist(bucket), readPlay(bucket), readLive(bucket, new Date())]);
     let queue = read.queue;
     const catchUp = (q: Queue): Queue | null => {
       const now = new Date();
-      const imported = playlist ? importPlaylist(q, playlist, now)?.queue ?? null : null;
+      let imported: Queue | null = null;
+      for (const source of [playlist, livePlaylist(live)]) {
+        if (source) imported = importPlaylist(imported ?? q, source, now)?.queue ?? imported;
+      }
       return syncShows(imported ?? q, SHOWS, now) ?? imported;
     };
     if (catchUp(queue)) {
-      // New playlist videos or a show's next episode: take them in (a clash leaves it for next load).
+      // New playlist videos, live shows or a show's next episode: take them in (a clash leaves it for next load).
       queue = (await mutate(bucket, catchUp)) ?? queue;
     }
     const youtube = playlist ? { title: playlist.title, syncedAt: playlist.syncedAt, count: playlist.items.length } : null;
