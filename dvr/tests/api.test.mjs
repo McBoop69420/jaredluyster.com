@@ -491,9 +491,17 @@ test("reads Zaslow Show 2.0 full episodes from 12/14/26 on, not clips", () => {
     entry("zaspart0001", "12/14 PART ONE - Some", "2026-12-14T19:00:00+00:00"),
     entry("zasold00001", "12/9 FULL SHOW - Old", "2026-12-09T19:00:00+00:00"),
   ].join("") + "</feed>";
-  const items = parseFeed(feed, ZASLOW);
+  const items = parseFeed(feed, ZASLOW, new Date("2026-12-16T12:00:00Z"));
   assert.deepEqual(items.map((i) => i.id), ["zasfull0001", "zaspart0002", "zaspart0001"]);
   assert.equal(items[0].title, "12/15 FULL SHOW - Heat & Canes");
+});
+
+test("holds a Zaslow episode until 5:30 PM Eastern on the day it's uploaded", () => {
+  const feed = "<feed>" + entry("zasfull0001", "12/15 FULL SHOW - Heat", "2026-12-15T19:00:00+00:00") + "</feed>";
+  const at = (time) => parseFeed(feed, ZASLOW, new Date(time)).length;
+  assert.equal(at("2026-12-15T22:29:00Z"), 0); // 5:29 PM
+  assert.equal(at("2026-12-15T22:30:00Z"), 1);
+  assert.equal(at("2026-12-16T13:00:00Z"), 1); // the next morning
 });
 
 test("reads Pablo Torre Finds Out full episodes, not Shorts or other uploads", () => {

@@ -14,14 +14,16 @@ const CHANNEL = "Dan Le Batard Show";
 const FULL_SHOW = /dan le batard show|\bDLS\b/i;
 const SINCE = Date.UTC(2026, 11, 14); // earlier shows aren't wanted
 // Shows read from their channel's feed. `episode` picks the full episodes out of the uploads by title;
-// Shorts are never taken.
-type FeedShow = { channel: string; channelUrl: string; channelId: string; episode: RegExp };
+// Shorts are never taken. `notBefore` ("HH:MM", Eastern) keeps an episode out until then on the day
+// it's uploaded.
+type FeedShow = { channel: string; channelUrl: string; channelId: string; episode: RegExp; notBefore?: string };
 export const ZASLOW: FeedShow = {
   channel: "Zaslow Show 2.0",
   channelUrl: "https://www.youtube.com/@zaslowshow",
   channelId: "UCxzOYmDGN8vxrdxFQqIBVRA",
   // A whole episode, or half of a split one: "12/9 FULL SHOW - ...", "12/7 PART TWO - ...".
   episode: /^\d{1,2}\/\d{1,2}\s+(?:FULL SHOW|PART (?:ONE|TWO|THREE))\b/i,
+  notBefore: "17:30",
 };
 export const PABLO: FeedShow = {
   channel: "Pablo Torre Finds Out",
@@ -71,8 +73,11 @@ export function parseStreams(html: string): PlaylistItem[] {
   return items;
 }
 
+// Eastern wall-clock time as "YYYY-MM-DD HH:MM", so two of them compare as text.
+const eastern = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York", dateStyle: "short", timeStyle: "short" });
+
 // A show's feed, newest first. The upload time dates each one (these titles carry no year).
-export function parseFeed(xml: string, show: FeedShow): PlaylistItem[] {
+export function parseFeed(xml: string, show: FeedShow, now = new Date()): PlaylistItem[] {
   const items: PlaylistItem[] = [];
   for (const entry of xml.split("<entry>").slice(1)) {
     const id = entry.match(/<yt:videoId>([^<]+)<\/yt:videoId>/)?.[1];
@@ -80,6 +85,7 @@ export function parseFeed(xml: string, show: FeedShow): PlaylistItem[] {
     const published = Date.parse(entry.match(/<published>([^<]+)<\/published>/)?.[1] ?? "");
     // Since midnight on the first day, Eastern time. Shorts are clips, whatever they're titled.
     if (entry.includes("youtube.com/shorts/") || !isVideoId(id) || !title || !show.episode.test(title) || !(published >= SINCE + 5 * 3600 * 1000)) continue;
+    if (show.notBefore && eastern.format(now) < `${eastern.format(published).slice(0, 10)} ${show.notBefore}`) continue;
     items.push({ id, title, channel: show.channel, channelUrl: show.channelUrl, embeddable: true, addedAt: "", duration: 0 });
   }
   return items;
@@ -119,7 +125,7 @@ export async function readLive(bucket: R2Bucket, now: Date): Promise<LiveSnapsho
   const found = await Promise.all([
     check(`${CHANNEL_URL}/streams`, parseStreams),
     ...FEED_SHOWS.map((show) =>
-      check(`https://www.youtube.com/feeds/videos.xml?channel_id=${show.channelId}`, (xml) => parseFeed(xml, show))),
+      check(`https://www.youtube.com/feeds/videos.xml?channel_id=${show.channelId}`, (xml) => parseFeed(xml, show, now))),
   ]);
   const items = found.flat();
   const next = { checkedAt: now.toISOString(), items: items.length ? items : last.items };
