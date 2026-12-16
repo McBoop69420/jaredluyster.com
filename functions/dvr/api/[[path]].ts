@@ -71,7 +71,7 @@ const HOST = "dvr.jaredluyster.com";
 const DEV_HOSTS = new Set(["localhost", "127.0.0.1", "dvr.localhost"]);
 const QUEUE_KEY = "queue.json";
 const PLEX_KEY = "plex.json";
-const PLAYLIST_KEY = "youtube-playlist.json"; // written by scripts/dvr-youtube-sync.ps1
+const PLAYLIST_KEY = "youtube-playlist.json"; // written by scripts/dvr-youtube-sync.mjs
 const PLAY_KEY = "plex-play.json"; // written by scripts/dvr-plex-sync.ps1
 const MAX_BODY = 4096;
 

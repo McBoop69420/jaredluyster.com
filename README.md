@@ -61,10 +61,11 @@ One more runs from the main checkout and never commits:
   server a friend shares with this Plex account, and uploads a library snapshot and posters to the
   private `jaredluyster-dvr` bucket for dvr, plus what the page needs to stream a shared server's
   movies and shows itself (`plex-play.json`).
-  The same task then runs `scripts/dvr-youtube-sync.ps1`, which sends the videos in a private YouTube
-  playlist named "DVR" (YouTube lets no app read Watch Later) to the queue. One-time setup: a Google
-  Cloud OAuth client (Desktop app) in `%USERPROFILE%\dvr-sync\google-client.json`, then
-  `scripts/dvr-youtube-auth.ps1` for a read-only sign-in.
+
+The videos in a private YouTube playlist named "DVR" (YouTube lets no app read Watch Later) are sent to
+the queue by hand from the Mac: double-click `scripts/dvr-sync.command` (needs Node). One-time setup: a
+Google Cloud OAuth client (Desktop app) in `~/dvr-sync/google-client.json`; the first run opens the
+read-only sign-in and asks for a Cloudflare R2 write token.
 
 The DVR also adds the Dan Le Batard Show's live streams to the queue by itself
 (`functions/dvr/_lib/live.ts`): when the page loads, and every 2 minutes while it stays open, it checks the channel's Streams tab (at most

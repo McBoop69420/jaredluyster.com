@@ -2,7 +2,7 @@
 // read-only snapshot of Plex (`plex.json`, written by scripts/dvr-plex-sync.ps1 on JARED-SERVER,
 // which also writes `plex-play.json` so shared servers can stream on the page),
 // and the videos in the owner's private YouTube playlist called "DVR" (`youtube-playlist.json`,
-// written by scripts/dvr-youtube-sync.ps1), which flow into the queue. Shows on YouTube (the catalog
+// written by scripts/dvr-youtube-sync.mjs), which flow into the queue. Shows on YouTube (the catalog
 // in shows.ts) feed the queue one episode at a time. Nothing is recorded or downloaded; YouTube
 // plays from YouTube, Plex from Plex (a shared server streams into the page; the rest opens in Plex).
 //
