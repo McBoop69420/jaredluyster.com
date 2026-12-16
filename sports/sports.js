@@ -852,10 +852,19 @@
     const status = (ev.status || comp.status || {});
     const state = (status.type || {}).state || "pre"; // pre | in | post
     const dt = ev.date ? new Date(ev.date) : null;
-    const startTime = dt ? dt.toLocaleString("en-US", {
-      timeZone: "America/New_York", hour: "numeric", minute: "2-digit",
-      weekday: "short", timeZoneName: "short"
-    }) : "Time TBA";
+    // ESPN's scoreboard reaches well past this week (bowls, the offseason's
+    // next opener) and keeps old finals around. A weekday alone only means
+    // something within a week, so anything further out carries its date.
+    const etDay = d => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+    const far = !!dt && Math.abs(Date.parse(etDay(dt)) - Date.parse(etDay(new Date()))) >= 7 * 86400000;
+    const shortDate = far ? dt.toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" }) : "";
+    // Unannounced kickoffs come with a placeholder time (often midnight ET).
+    const timeTBD = ev.timeValid === false || comp.timeValid === false;
+    const startTime = !dt ? "Time TBA" : dt.toLocaleString("en-US", Object.assign(
+      { timeZone: "America/New_York", weekday: "short" },
+      far ? { month: "short", day: "numeric" } : {},
+      timeTBD ? {} : { hour: "numeric", minute: "2-digit", timeZoneName: "short" }
+    )) + (timeTBD ? " · TBD" : "");
 
     // Soccer standings run on points (3 per win, 1 per draw), not win-loss
     // record, and ESPN's own competitor record doesn't include the total —
@@ -938,7 +947,9 @@
       dateET: dt ? dt.toLocaleDateString("en-CA", { timeZone: "America/New_York" }) : null, // YYYY-MM-DD
       kickoffMs: dt ? dt.getTime() : null,
       startTime,
-      statusText: formatGameStatus(status, state, startTime, leagueKey),
+      timeTBD,
+      statusText: formatGameStatus(status, state, startTime, leagueKey) +
+        (state === "post" && far ? " · " + shortDate : ""),
       baseballSituation: parseBaseballSituation(comp, state, leagueKey),
       footballSituation,
       playTeams,
@@ -987,7 +998,7 @@
     // Live football says where the ball is instead of repeating the score.
     if (g.state === "in" && g.footballSituation) return g.footballSituation.strip || g.footballSituation.text;
     if (g.state === "pre") {
-      const mins = g.kickoffMs ? Math.round((g.kickoffMs - Date.now()) / 60000) : null;
+      const mins = g.kickoffMs && !g.timeTBD ? Math.round((g.kickoffMs - Date.now()) / 60000) : null;
       if (mins == null || mins < 0 || mins >= 24 * 60) return g.broadcast ? "On " + g.broadcast : "";
       if (mins < 60) return "Starts in " + mins + " min";
       return "Starts in " + Math.floor(mins / 60) + " hr" + (mins % 60 ? " " + (mins % 60) + " min" : "");
