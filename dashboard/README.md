@@ -38,3 +38,6 @@ radar tiles for a day), so a screen refreshing constantly costs the upstreams on
   `http://dashboard.localhost:8788/`.
 - A fullscreen button shows in the bottom-right corner when the mouse moves (or press F); see `js/fullscreen.js`.
 - Tests: `node --test tests/dashboard-api.test.mjs`.
+- The site caches CSS and JS for a day (`_headers`), so `index.html` stamps its own scripts and
+  stylesheets with `?v=...`. Change that stamp whenever you edit one of them, or visitors keep
+  the old copy until the cache expires.
