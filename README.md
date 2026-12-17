@@ -34,6 +34,7 @@ Tunnel; `radio/` here is only the player page), `bcs.jaredluyster.com` (`bcs-web
 | comic. | `comic/` | `functions/comic/api` → R2 (public reader, private planner) |
 | fhcondos. | `fhcondos/` | `functions/fhcondos/api` → R2 |
 | dvr. | `dvr/` | `functions/dvr/api` → R2 (YouTube queue, Plex snapshot) |
+| dashboard. | `dashboard/` | `functions/dashboard/api` → Open-Meteo, NWS, RainViewer, ESPN, NPR (public, keyless, no storage) |
 | redzone. | `redzone/` | `functions/redzone/api` (bet store not configured; answers 503) |
 | qr., rebuild., wintergreen., radio. | same names | none |
 

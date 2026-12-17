@@ -1,0 +1,39 @@
+# dashboard.jaredluyster.com
+
+A wall dashboard on one screen: clock, current conditions, hourly and 5-day forecast, local
+radar, sports scores and headlines. The layout shifts with the time of day (`?layout=morning`,
+`midday` or `evening` holds one).
+
+Based on **Weatherscan Local XL** by Mist Weather Media (Joe Molinelli, COLSTER, PicelBoi,
+JensonWx, SSPWXR, zachNet), released under the GPL in [LICENSE](LICENSE). The classic slideshow,
+the cycling 4-box layout, the audio, the setup wizard's art and the Electron/kiosk wrappers were
+dropped; what is left is the "board" view.
+
+## How it fits the site
+
+It is a normal tool subdomain: `functions/_middleware.ts` serves this folder at
+`dashboard.jaredluyster.com/`, and the page reads its data from `/dashboard/api/*`
+(`functions/dashboard/api/[[path]].ts`) by that absolute path, as the other tools do.
+
+| Route | Source |
+|---|---|
+| `/dashboard/api/twc/...` | Open-Meteo (weather, forecast, UV), NWS (alerts), RainViewer (radar frames and tiles). `functions/dashboard/_lib/twc.mjs` answers in the response shapes the page was written for (the Weather Company API it was built on no longer issues keys). |
+| `/dashboard/api/sports` | ESPN scoreboards (`_lib/espn-news.mjs`) |
+| `/dashboard/api/news` | NPR feeds plus a Google News search for the home city (`_lib/espn-news.mjs`) |
+
+Everything is public, read-only and keyless: there is no Access gate, no secret and no R2 bucket.
+Responses are cached at Cloudflare's edge per URL (weather 5-10 min, sports 1 min, news 5 min,
+radar tiles for a day), so a screen refreshing constantly costs the upstreams one request per TTL.
+
+## Things to know
+
+- The home city (Lexington, KY) is set in `js/config.js` / `js/location.js`. The radar basemap is
+  pre-cut to that window (`images/maps/local-*.png`, 540x360); a different city needs new cuts,
+  see the note above `DASHBOARD_RADAR_ART_LAYERS` in `js/dashboard-weather.js`.
+- `data/us-cities.json` (GeoNames cities over 5,000 people) names places and finds nearby towns
+  without a geocoder; Nominatim is only a fallback for points far from any listed city.
+- Team logos come from ESPN's CDN and the moon phase from icalendar37.net, both loaded by the
+  visitor's browser.
+- Local preview: `npx wrangler pages dev .` from the repo root, then open
+  `http://dashboard.localhost:8788/`.
+- Tests: `node --test tests/dashboard-api.test.mjs`.

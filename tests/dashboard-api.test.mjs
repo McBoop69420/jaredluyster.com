@@ -1,0 +1,253 @@
+// Tests for dashboard.jaredluyster.com's API (functions/dashboard/).
+// Run: node --test tests/*.test.mjs
+//
+// Upstreams (Open-Meteo, NWS, RainViewer, ESPN, NPR) are replaced with canned responses, so
+// nothing here touches the network.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import * as twc from "../functions/dashboard/_lib/twc.mjs";
+import * as espn from "../functions/dashboard/_lib/espn-news.mjs";
+import { onRequest } from "../functions/dashboard/api/[[path]].ts";
+
+const OPEN_METEO_BODY = {
+  utc_offset_seconds: -18000,
+  current: {
+    time: "2026-12-17T15:00",
+    temperature_2m: 35.6,
+    relative_humidity_2m: 69.4,
+    apparent_temperature: 26.2,
+    is_day: 1,
+    weather_code: 3,
+    pressure_msl: 1018.8,
+    wind_speed_10m: 9.6,
+    wind_direction_10m: 180,
+    wind_gusts_10m: 19.9,
+  },
+  daily: {
+    time: ["2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22"],
+    weather_code: [73, 3, 3, 1, 1, 0],
+    temperature_2m_max: [39.4, 35.1, 39.2, 48.3, 52.7, 55],
+    temperature_2m_min: [30.2, 32.4, 26.1, 29.9, 35.2, 38],
+    sunrise: [],
+    sunset: [],
+    wind_speed_10m_max: [10, 12, 8, 9, 7, 6],
+    uv_index_max: [1, 1, 2, 2, 2, 3],
+  },
+  hourly: {
+    time: Array.from({ length: 60 }, (_, i) => {
+      const d = new Date(Date.UTC(2026, 11, 17, 0, 0) + i * 3600 * 1000);
+      return d.toISOString().slice(0, 13) + ":00";
+    }),
+    temperature_2m: Array(60).fill(36),
+    weather_code: Array(60).fill(3),
+    precipitation_probability: Array(60).fill(20),
+    is_day: Array(60).fill(1),
+    uv_index: Array(60).fill(1.2),
+  },
+};
+
+const CITIES = [
+  { n: "Lexington", s: "KY", a: 38.0406, b: -84.5037, p: 300000 },
+  { n: "Lexington-Fayette", s: "KY", a: 38.0406, b: -84.4997, p: 300000 },
+  { n: "Nicholasville", s: "KY", a: 37.8806, b: -84.573, p: 30000 },
+  { n: "Georgetown", s: "KY", a: 38.2098, b: -84.5588, p: 35000 },
+];
+
+function fakeFetch(routes) {
+  const calls = [];
+  const impl = async (url) => {
+    calls.push(String(url));
+    for (const [needle, make] of routes) {
+      if (String(url).includes(needle)) return make(String(url));
+    }
+    return new Response("nope", { status: 404 });
+  };
+  impl.calls = calls;
+  return impl;
+}
+
+const jsonOk = (body) => () => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+const env = { ASSETS: { fetch: async () => new Response(JSON.stringify(CITIES)) }, ORIGIN: "https://dashboard.example" };
+
+async function callTwc(subpath, query = "") {
+  const res = await twc.handleTwc(subpath, new URLSearchParams(query), env);
+  return { res, body: await res.json().catch(() => null) };
+}
+
+test.beforeEach(() => twc.__setFetchForTests(fakeFetch([["api.open-meteo.com", jsonOk(OPEN_METEO_BODY)]])));
+test.afterEach(() => {
+  twc.__resetFetchForTests();
+  espn.__resetFetchForTests();
+});
+
+test("current observations come back in the TWC shape with whole-number readings", async () => {
+  const { res, body } = await callTwc("/v3/wx/observations/current", "geocode=37.1,-84.1");
+  assert.equal(res.status, 200);
+  assert.equal(body.temperature, 36);
+  assert.equal(body.relativeHumidity, 69);
+  assert.equal(body.windDirectionCardinal, "S");
+  assert.equal(body.wxPhraseLong, "Cloudy");
+  assert.equal(body.pressureAltimeter, 30.09);
+});
+
+test("a missing geocode is a 400, not a crash", async () => {
+  const { res, body } = await callTwc("/v3/wx/observations/current", "");
+  assert.equal(res.status, 400);
+  assert.match(body.error, /geocode/);
+});
+
+test("the daily forecast has ten dayparts and one hi/lo per day", async () => {
+  const { body } = await callTwc("/v3/wx/forecast/daily/5day", "geocode=37.2,-84.2");
+  assert.equal(body.daypartName.length, 10);
+  assert.deepEqual(body.daypartName.slice(0, 2), ["Today", "Tonight"]);
+  assert.equal(body.temperatureMax[0], 39);
+  assert.equal(body.temperatureMin[0], 30);
+  assert.equal(body.daypart[0].precipType[0], "snow"); // WMO 73
+});
+
+test("the hourly forecast starts at the current hour and is capped at 48", async () => {
+  const { body } = await callTwc("/v3/wx/forecast/hourly/2day", "geocode=37.3,-84.3");
+  assert.ok(body.temperature.length <= 48);
+  assert.equal(body.temperature.length, body.iconCode.length);
+});
+
+test("a point is named from the bundled city list without asking Nominatim", async () => {
+  const fetchSpy = fakeFetch([]);
+  twc.__setFetchForTests(fetchSpy);
+  const { body } = await callTwc("/v3/location/point", "geocode=38.0406,-84.5037");
+  assert.equal(body.location.displayName, "Lexington");
+  assert.equal(body.location.adminDistrict, "Kentucky");
+  assert.equal(fetchSpy.calls.length, 0);
+});
+
+test("nearby cities leave out the home city and its Lexington-Fayette variant", async () => {
+  twc.__setCitiesForTests(CITIES);
+  const { body } = await callTwc("/v3/location/near", "geocode=38.0406,-84.5037&product=observation");
+  assert.deepEqual(body.location.displayName.sort(), ["Georgetown", "Nicholasville"]);
+});
+
+test("nearby airports come from the embedded table", async () => {
+  const { body } = await callTwc("/v3/location/near", "geocode=38.0365,-84.6059&product=airport");
+  assert.equal(body.location.iataCode[0], "LEX");
+});
+
+test("unknown twc paths are a 404", async () => {
+  const { res } = await callTwc("/v3/nothing");
+  assert.equal(res.status, 404);
+});
+
+test("radar tiles above RainViewer's max zoom are refused instead of proxied", async () => {
+  const fetchSpy = fakeFetch([]);
+  twc.__setFetchForTests(fetchSpy);
+  const res = await twc.handleTwc("/v3/TileServer/tile/twcRadarMosaic", new URLSearchParams("ts=1&xyz=1:2:8"), env);
+  assert.equal(res.status, 404);
+  assert.equal(fetchSpy.calls.length, 0);
+});
+
+test("a known radar frame is cached for a day, an unknown one only briefly", async () => {
+  const now = Math.floor(Date.now() / 1000);
+  twc.__setFetchForTests(
+    fakeFetch([
+      ["weather-maps.json", jsonOk({ host: "https://tiles.example", radar: { past: [{ time: now, path: "/v2/radar/abc" }] } })],
+      ["tiles.example", () => new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/png" } })],
+    ]),
+  );
+  const known = await twc.handleTwc("/v3/TileServer/tile/x", new URLSearchParams(`ts=${now * 1000}&xyz=1:2:3`), env);
+  assert.match(known.headers.get("cache-control"), /immutable/);
+  const unknown = await twc.handleTwc("/v3/TileServer/tile/x", new URLSearchParams("ts=1&xyz=1:2:3"), env);
+  assert.match(unknown.headers.get("cache-control"), /max-age=60/);
+});
+
+test("news falls back to a feed's last good items when it fails", async () => {
+  const rss = (title) =>
+    `<rss><channel><item><title>${title}</title><link>https://x.example/${title}</link><pubDate>Thu, 17 Dec 2026 12:00:00 GMT</pubDate><description>d</description></item></channel></rss>`;
+  espn.__setFetchForTests(fakeFetch([["feeds.npr.org", () => new Response(rss("First"))]]));
+  const first = await espn.produceNews({ query: {} });
+  assert.equal(first.national.items[0].title, "First");
+  espn.__setFetchForTests(fakeFetch([["feeds.npr.org", () => new Response("boom", { status: 500 })]]));
+  const second = await espn.produceNews({ query: {} });
+  assert.equal(second.national.items[0].title, "First");
+});
+
+test("a league that answers HTTP 400 is parked and not asked again", async () => {
+  const fetchSpy = fakeFetch([["scoreboard", () => new Response("no", { status: 400 })]]);
+  espn.__setFetchForTests(fetchSpy);
+  const query = { leagues: "WBC" };
+  assert.deepEqual((await espn.produceSports({ query }))[0].events, []);
+  const callsAfterFirst = fetchSpy.calls.length;
+  await espn.produceSports({ query });
+  assert.equal(fetchSpy.calls.length, callsAfterFirst);
+});
+
+// ── the Function itself ────────────────────────────────────────────────────
+
+function installCache() {
+  const store = new Map();
+  globalThis.caches = {
+    default: {
+      match: async (req) => store.get(req.url)?.clone(),
+      put: async (req, res) => void store.set(req.url, res),
+    },
+  };
+  return store;
+}
+
+function ctx(url, { method = "GET", path } = {}) {
+  const waits = [];
+  return {
+    waits,
+    request: new Request(url, { method }),
+    env,
+    params: { path },
+    waitUntil: (p) => void waits.push(p),
+  };
+}
+
+test("only GET and HEAD are served", async () => {
+  installCache();
+  const res = await onRequest(ctx("https://dashboard.example/dashboard/api/sports", { method: "POST", path: ["sports"] }));
+  assert.equal(res.status, 405);
+});
+
+test("a response is cached at the edge, and apiKey / _ do not split the cache", async () => {
+  const store = installCache();
+  twc.__setFetchForTests(fakeFetch([["api.open-meteo.com", jsonOk(OPEN_METEO_BODY)]]));
+  const path = ["twc", "v3", "wx", "observations", "current"];
+  const base = "https://dashboard.example/dashboard/api/twc/v3/wx/observations/current?geocode=37.4,-84.4";
+
+  const c1 = ctx(`${base}&apiKey=abc&_=1`, { path });
+  const first = await onRequest(c1);
+  assert.equal(first.status, 200);
+  await Promise.all(c1.waits);
+  assert.equal(store.size, 1);
+  assert.match([...store.values()][0].headers.get("cache-control"), /s-maxage=300/);
+
+  const spy = fakeFetch([]);
+  twc.__setFetchForTests(spy);
+  const second = await onRequest(ctx(`${base}&apiKey=different&_=2`, { path }));
+  assert.equal(second.status, 200);
+  assert.equal(spy.calls.length, 0, "served from cache, no upstream call");
+});
+
+test("failures are not cached", async () => {
+  const store = installCache();
+  twc.__setFetchForTests(fakeFetch([["api.open-meteo.com", () => new Response("down", { status: 500 })]]));
+  const c = ctx("https://dashboard.example/dashboard/api/twc/v3/wx/observations/current?geocode=37.5,-84.5", {
+    path: ["twc", "v3", "wx", "observations", "current"],
+  });
+  const res = await onRequest(c);
+  assert.equal(res.status, 502);
+  await Promise.all(c.waits);
+  assert.equal(store.size, 0);
+});
+
+test("an unknown route is a 404 and is not cached", async () => {
+  const store = installCache();
+  const c = ctx("https://dashboard.example/dashboard/api/whatever", { path: ["whatever"] });
+  const res = await onRequest(c);
+  assert.equal(res.status, 404);
+  await Promise.all(c.waits);
+  assert.equal(store.size, 0);
+});

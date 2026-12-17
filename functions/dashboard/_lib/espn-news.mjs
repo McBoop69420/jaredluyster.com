@@ -1,0 +1,1086 @@
+// ESPN scoreboards and RSS headlines for the dashboard board, ported from the Express app it
+// came from (Weatherscan Local XL). Everything here is plain fetch + parsing so it runs in a
+// Pages Function: no filesystem, no Node-only modules. State kept in module scope (rate-limit
+// cooldowns, last-good RSS items, MLB details) lasts as long as the isolate does, which is a
+// best-effort optimisation only; the HTTP caching lives in index.ts.
+
+const DEFAULT_FETCH_TIMEOUT_MS = 15 * 1000;
+const DEFAULT_FETCH_HEADERS = { 'User-Agent': 'Mozilla/5.0' };
+
+// Indirection point for tests: swap in a fake fetch, then reset.
+let fetchImpl = (...args) => globalThis.fetch(...args);
+export function __setFetchForTests(mock) { fetchImpl = mock; }
+export function __resetFetchForTests() { fetchImpl = (...args) => globalThis.fetch(...args); }
+
+// Upstream feeds occasionally hang instead of failing; the abort timer spans the body read too.
+async function fetchUpstreamBody(url, options, consume) {
+  const { timeoutMs = DEFAULT_FETCH_TIMEOUT_MS, headers, ...fetchOptions } = options || {};
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetchImpl(url, {
+      ...fetchOptions,
+      headers: { ...DEFAULT_FETCH_HEADERS, ...headers },
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      const httpError = new Error(`Request to ${url} failed with HTTP ${response.status}`);
+      httpError.status = response.status;
+      throw httpError;
+    }
+    return await consume(response);
+  } catch (error) {
+    if (error && error.name === 'AbortError') {
+      throw new Error(`Request to ${url} timed out after ${timeoutMs}ms`);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function fetchJson(url, options = {}) {
+  return fetchUpstreamBody(url, options, (response) => response.json());
+}
+
+function fetchText(url, options = {}) {
+  return fetchUpstreamBody(url, options, (response) => response.text());
+}
+
+const MLB_FINAL_DETAILS_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const MLB_FINAL_DETAILS_CACHE_MAX_ENTRIES = 500;
+const mlbFinalDetailsCache = new Map();
+
+// Single definition of "not expired", shared by reads and writes so the two
+// can't drift apart.
+function isMlbCacheEntryFresh(entry, now = Date.now()) {
+  return !!entry && (now - entry.fetchedAt) < MLB_FINAL_DETAILS_CACHE_TTL_MS;
+}
+
+// Returns the cached details for a key, or null when absent or expired (also
+// evicting the expired entry on the way out).
+function getMlbFinalDetailsCacheEntry(cacheKey) {
+  const entry = mlbFinalDetailsCache.get(cacheKey);
+  if (!entry) {
+    return null;
+  }
+
+  if (!isMlbCacheEntryFresh(entry)) {
+    mlbFinalDetailsCache.delete(cacheKey);
+    return null;
+  }
+
+  return entry.details;
+}
+
+// The server runs for days at a time in kiosk setups, so the cache needs
+// eviction: drop expired entries on every write and cap total size
+// (Map iteration order is insertion order, so the first key is the oldest).
+function setMlbFinalDetailsCacheEntry(cacheKey, details) {
+  const now = Date.now();
+
+  // Delete first so a re-write moves the key to the newest insertion position;
+  // otherwise a freshly refreshed entry would keep its stale spot and be the
+  // next cap-eviction victim, and re-writing at capacity would needlessly
+  // evict an unrelated entry.
+  mlbFinalDetailsCache.delete(cacheKey);
+
+  for (const [key, entry] of mlbFinalDetailsCache) {
+    if (!isMlbCacheEntryFresh(entry, now)) {
+      mlbFinalDetailsCache.delete(key);
+    }
+  }
+
+  while (mlbFinalDetailsCache.size >= MLB_FINAL_DETAILS_CACHE_MAX_ENTRIES) {
+    mlbFinalDetailsCache.delete(mlbFinalDetailsCache.keys().next().value);
+  }
+
+  mlbFinalDetailsCache.set(cacheKey, { details, fetchedAt: now });
+}
+function parseLocalNewsSourceHints(rawSourceHints) {
+  if (!rawSourceHints) {
+    return { preferredDomains: [], preferredSourceLabels: [], preferredKeywords: [] };
+  }
+
+  try {
+    const parsed = JSON.parse(rawSourceHints);
+    return {
+      preferredDomains: Array.isArray(parsed?.preferredDomains) ? parsed.preferredDomains : [],
+      preferredSourceLabels: Array.isArray(parsed?.preferredSourceLabels) ? parsed.preferredSourceLabels : [],
+      preferredKeywords: Array.isArray(parsed?.preferredKeywords) ? parsed.preferredKeywords : []
+    };
+  } catch (_) {
+    return { preferredDomains: [], preferredSourceLabels: [], preferredKeywords: [] };
+  }
+}
+function getEasternReferenceDate(offsetDays = 0) {
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/New_York',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  });
+  const easternParts = formatter.formatToParts(new Date()).reduce((parts, part) => {
+    if (part.type !== 'literal') {
+      parts[part.type] = part.value;
+    }
+    return parts;
+  }, {});
+  const easternDate = new Date(Date.UTC(
+    Number(easternParts.year),
+    Number(easternParts.month) - 1,
+    Number(easternParts.day),
+    12,
+    0,
+    0
+  ));
+
+  easternDate.setUTCDate(easternDate.getUTCDate() + offsetDays);
+
+  return easternDate;
+}
+
+function formatScoreboardDate(date = new Date()) {
+  return `${date.getUTCFullYear()}${String(date.getUTCMonth() + 1).padStart(2, '0')}${String(date.getUTCDate()).padStart(2, '0')}`;
+}
+
+function getEasternScoreboardDate(offsetDays = 0) {
+  return formatScoreboardDate(getEasternReferenceDate(offsetDays));
+}
+
+function buildScoreboardUrl(baseUrl, scoreboardDate) {
+  return String(baseUrl || '').replace(/dates=\d{8}(?:-\d{8})?/i, `dates=${scoreboardDate}`);
+}
+
+async function fetchLeagueScoreboardData(league, scoreboardDate, options = {}) {
+  const applyDisplayFilters = options.applyDisplayFilters !== false;
+  const referenceDate = options.referenceDate || new Date();
+  const data = await fetchJson(buildScoreboardUrl(league.url, scoreboardDate));
+  const logo = data.leagues && data.leagues[0] && data.leagues[0].logos && data.leagues[0].logos[0] ? data.leagues[0].logos[0].href : null;
+  let events = Array.isArray(data?.events) ? data.events : [];
+  const total = events.length;
+  const logPrefix = applyDisplayFilters ? league.name : `${league.name} (${scoreboardDate})`;
+
+  const hasMarchMadnessSlateBeforeFilter = ['NCAAB', 'NCAAW'].includes(league.name)
+    && events.some((event) => isMarchMadnessEvent(league.name, event));
+
+  if (league.top25Only && league.rankingsUrl && applyDisplayFilters) {
+    let top25Ids = new Set();
+    try {
+      const rankData = await fetchJson(league.rankingsUrl);
+      const poll = rankData.rankings && rankData.rankings[0];
+      if (poll && poll.ranks) {
+        poll.ranks.slice(0, 25).forEach((rank) => {
+          if (rank.team && rank.team.id) {
+            top25Ids.add(String(rank.team.id));
+          }
+        });
+      }
+    } catch (error) {
+      console.log(`${logPrefix}: rankings fetch failed, including all games`);
+    }
+
+    if (hasMarchMadnessSlateBeforeFilter) {
+      console.log(`${logPrefix}: ${total} total, full tournament slate included`);
+    } else if (top25Ids.size > 0) {
+      events = events.filter((event) => {
+        const competition = event.competitions && event.competitions[0];
+        if (!competition) return false;
+        return competition.competitors.some((competitor) => competitor.team && top25Ids.has(String(competitor.team.id)))
+          || isMarchMadnessEvent(league.name, event);
+      });
+    }
+
+    if (!hasMarchMadnessSlateBeforeFilter) {
+      console.log(`${logPrefix}: ${total} total, ${events.length} with top-25 team or March Madness berth`);
+    }
+  } else {
+    console.log(`${logPrefix}: ${total} event(s)`);
+  }
+
+  const hasMarchMadnessSlate = ['NCAAB', 'NCAAW'].includes(league.name)
+    && events.some((event) => isMarchMadnessEvent(league.name, event));
+  if (applyDisplayFilters && hasMarchMadnessSlate) {
+    const supplementalEvents = await fetchSupplementalMarchMadnessEvents(league, scoreboardDate, events);
+    if (supplementalEvents.length > 0) {
+      events = [...events, ...supplementalEvents];
+      console.log(`${logPrefix}: added ${supplementalEvents.length} supplemental March Madness event(s)`);
+    }
+  }
+
+  if (league.name === 'MLB') {
+    await enrichMlbEvents(events, referenceDate);
+  }
+
+  return {
+    logo,
+    seasonType: data.leagues && data.leagues[0] && data.leagues[0].season ? data.leagues[0].season.type || null : null,
+    events
+  };
+}
+async function fetchSupplementalMarchMadnessEvents(league, today, existingEvents = []) {
+  const start = getEasternScoreboardDate(-7);
+  const end = getEasternScoreboardDate(7);
+  const seenEventIds = new Set(
+    (Array.isArray(existingEvents) ? existingEvents : [])
+      .map((event) => String(event?.id || ''))
+      .filter(Boolean)
+  );
+
+  try {
+    const rangeUrl = league.url.replace(`dates=${today}`, `dates=${start}-${end}`);
+    const data = await fetchJson(rangeUrl);
+    return (Array.isArray(data?.events) ? data.events : []).filter((event) => {
+      const eventId = String(event?.id || '');
+      if (eventId && seenEventIds.has(eventId)) {
+        return false;
+      }
+
+      return isMarchMadnessEvent(league.name, event);
+    });
+  } catch (error) {
+    console.log(`${league.name}: supplemental March Madness fetch failed - ${error.message}`);
+    return [];
+  }
+}
+function getCompetitionText(event) {
+  const competition = event?.competitions?.[0];
+  const notes = Array.isArray(competition?.notes) ? competition.notes : [];
+  return [
+    event?.name,
+    ...notes.map((note) => note?.headline || note?.text || '')
+  ].filter(Boolean).join(' ');
+}
+
+function isMarchMadnessEvent(leagueName, event) {
+  if (!['NCAAB', 'NCAAW'].includes(leagueName)) {
+    return false;
+  }
+
+  const competitionText = getCompetitionText(event);
+  return /ncaa (men'?s|women'?s)? basketball championship|march madness|first four|final four|elite(?:\s|-)8|sweet(?:\s|-)16|round of 64|round of 32|national semifinal|national championship|regional semifinal|regional final|\b(?:1st|2nd) round\b/i.test(competitionText);
+}
+
+function getEasternDateParts(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(date);
+
+  return parts.reduce((map, part) => {
+    if (part.type !== 'literal') {
+      map[part.type] = part.value;
+    }
+    return map;
+  }, {});
+}
+
+function getMlbStatsScheduleDate(date = new Date()) {
+  const { month, day, year } = getEasternDateParts(date);
+  return `${month}/${day}/${year}`;
+}
+
+function getMlbStatsOfficialDate(date = new Date()) {
+  const { year, month, day } = getEasternDateParts(date);
+  return `${year}-${month}-${day}`;
+}
+
+function getMlbTvUrl(gamePk) {
+  const normalizedGamePk = String(gamePk || '').trim();
+  if (!/^\d+$/.test(normalizedGamePk)) {
+    return '';
+  }
+
+  return `https://www.mlb.com/tv/g${normalizedGamePk}`;
+}
+
+function getEspnGameTeams(event) {
+  const competitors = Array.isArray(event?.competitions?.[0]?.competitors)
+    ? event.competitions[0].competitors
+    : [];
+  const home = competitors.find((competitor) => String(competitor?.homeAway || '').toLowerCase() === 'home');
+  const away = competitors.find((competitor) => String(competitor?.homeAway || '').toLowerCase() === 'away');
+
+  return {
+    homeAbbreviation: home?.team?.abbreviation || '',
+    awayAbbreviation: away?.team?.abbreviation || '',
+    homeName: home?.team?.displayName || [home?.team?.location, home?.team?.name].filter(Boolean).join(' '),
+    awayName: away?.team?.displayName || [away?.team?.location, away?.team?.name].filter(Boolean).join(' ')
+  };
+}
+
+function normalizeMlbTeamName(name = '') {
+  return String(name || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\./g, '')
+    .replace(/\s+/g, ' ');
+}
+
+function findMatchingMlbScheduleGame(event, scheduleGames = []) {
+  if (!event || !Array.isArray(scheduleGames) || scheduleGames.length === 0) {
+    return null;
+  }
+
+  const { homeName, awayName } = getEspnGameTeams(event);
+  const normalizedHomeName = normalizeMlbTeamName(homeName);
+  const normalizedAwayName = normalizeMlbTeamName(awayName);
+  if (!normalizedHomeName || !normalizedAwayName) {
+    return null;
+  }
+
+  const candidates = scheduleGames.filter((game) => (
+    normalizeMlbTeamName(game?.teams?.home?.team?.name) === normalizedHomeName
+    && normalizeMlbTeamName(game?.teams?.away?.team?.name) === normalizedAwayName
+  ));
+
+  if (candidates.length === 0) {
+    return null;
+  }
+
+  if (candidates.length === 1) {
+    return candidates[0];
+  }
+
+  const eventTime = new Date(event?.date || event?.competitions?.[0]?.date || 0).getTime();
+  if (!Number.isFinite(eventTime)) {
+    return candidates[0];
+  }
+
+  return candidates
+    .slice()
+    .sort((gameA, gameB) => {
+      const gameATime = new Date(gameA?.gameDate || 0).getTime();
+      const gameBTime = new Date(gameB?.gameDate || 0).getTime();
+      return Math.abs(gameATime - eventTime) - Math.abs(gameBTime - eventTime);
+    })[0];
+}
+
+function extractMlbFinalDetailsFromLiveFeed(feed, teamContext = null, gamePk = null) {
+  const decisions = feed?.liveData?.decisions || {};
+  const homeAbbreviation = teamContext?.homeAbbreviation || '';
+  const awayAbbreviation = teamContext?.awayAbbreviation || '';
+  const allPlays = Array.isArray(feed?.liveData?.plays?.allPlays) ? feed.liveData.plays.allPlays : [];
+  const homeRunsByHitter = new Map();
+  const rbisByHitter = new Map();
+
+  function accumulateBatterStat(statMap, play, count = 1) {
+    const batter = play?.matchup?.batter;
+    const batterName = batter?.fullName || batter?.name || '';
+    if (!batterName) {
+      return;
+    }
+
+    const parsedCount = Number(count);
+    if (!Number.isFinite(parsedCount) || parsedCount <= 0) {
+      return;
+    }
+
+    const teamAbbreviation = play?.about?.isTopInning ? awayAbbreviation : homeAbbreviation;
+    const batterId = batter?.id ? String(batter.id) : batterName;
+    const key = `${teamAbbreviation || 'TEAM'}::${batterId}`;
+    const existing = statMap.get(key);
+
+    if (existing) {
+      existing.count += parsedCount;
+      return;
+    }
+
+    statMap.set(key, {
+      athleteId: batter?.id ? String(batter.id) : '',
+      name: batterName,
+      teamAbbreviation,
+      count: parsedCount
+    });
+  }
+
+  allPlays.forEach((play) => {
+    if (String(play?.result?.eventType || '').toLowerCase() === 'home_run') {
+      accumulateBatterStat(homeRunsByHitter, play, 1);
+    }
+
+    const rbiCount = Number(play?.result?.rbi);
+    if (Number.isFinite(rbiCount) && rbiCount > 0) {
+      accumulateBatterStat(rbisByHitter, play, rbiCount);
+    }
+  });
+
+  const details = {
+    gamePk: gamePk || null,
+    decisions: {
+      winner: decisions?.winner?.fullName ? { name: decisions.winner.fullName } : null,
+      loser: decisions?.loser?.fullName ? { name: decisions.loser.fullName } : null,
+      save: decisions?.save?.fullName ? { name: decisions.save.fullName } : null
+    },
+    homeRuns: Array.from(homeRunsByHitter.values()),
+    rbis: Array.from(rbisByHitter.values())
+  };
+
+  const hasDecision = details.decisions.winner || details.decisions.loser || details.decisions.save;
+  return (hasDecision || details.homeRuns.length > 0 || details.rbis.length > 0) ? details : null;
+}
+
+function extractMlbFinalDetailsFromEspnSummary(summary) {
+  const playerGroups = Array.isArray(summary?.boxscore?.players) ? summary.boxscore.players : [];
+  const decisions = {
+    winner: null,
+    loser: null,
+    save: null
+  };
+
+  playerGroups.forEach((group) => {
+    const pitchingStats = (Array.isArray(group?.statistics) ? group.statistics : []).find((statGroup) => (
+      String(statGroup?.type || statGroup?.name || '').toLowerCase() === 'pitching'
+    ));
+    const athletes = Array.isArray(pitchingStats?.athletes) ? pitchingStats.athletes : [];
+
+    athletes.forEach((entry) => {
+      const name = entry?.athlete?.displayName || entry?.athlete?.fullName || entry?.athlete?.shortName || '';
+      if (!name) {
+        return;
+      }
+
+      const decisionText = (Array.isArray(entry?.notes) ? entry.notes : [])
+        .map((note) => String(note?.text || '').trim())
+        .find((text) => /^[WLS]\b/i.test(text));
+
+      if (!decisionText) {
+        return;
+      }
+
+      if (/^W\b/i.test(decisionText) && !decisions.winner) {
+        decisions.winner = { name };
+        return;
+      }
+
+      if (/^L\b/i.test(decisionText) && !decisions.loser) {
+        decisions.loser = { name };
+        return;
+      }
+
+      if (/^S\b/i.test(decisionText) && !decisions.save) {
+        decisions.save = { name };
+      }
+    });
+  });
+
+  const hasDecision = decisions.winner || decisions.loser || decisions.save;
+  return hasDecision ? {
+    gamePk: null,
+    decisions,
+    homeRuns: [],
+    rbis: []
+  } : null;
+}
+
+function mergeMlbFinalDetails(primaryDetails = null, secondaryDetails = null) {
+  if (!primaryDetails && !secondaryDetails) {
+    return null;
+  }
+
+  const merged = {
+    gamePk: primaryDetails?.gamePk || secondaryDetails?.gamePk || null,
+    decisions: {
+      winner: primaryDetails?.decisions?.winner || secondaryDetails?.decisions?.winner || null,
+      loser: primaryDetails?.decisions?.loser || secondaryDetails?.decisions?.loser || null,
+      save: primaryDetails?.decisions?.save || secondaryDetails?.decisions?.save || null
+    },
+    homeRuns: Array.isArray(primaryDetails?.homeRuns) && primaryDetails.homeRuns.length > 0
+      ? primaryDetails.homeRuns
+      : (Array.isArray(secondaryDetails?.homeRuns) ? secondaryDetails.homeRuns : []),
+    rbis: Array.isArray(primaryDetails?.rbis) && primaryDetails.rbis.length > 0
+      ? primaryDetails.rbis
+      : (Array.isArray(secondaryDetails?.rbis) ? secondaryDetails.rbis : [])
+  };
+
+  const hasDecision = merged.decisions.winner || merged.decisions.loser || merged.decisions.save;
+  return (hasDecision || merged.homeRuns.length > 0 || merged.rbis.length > 0) ? merged : null;
+}
+
+async function fetchEspnMlbSummaryDetails(eventId) {
+  if (!eventId) {
+    return null;
+  }
+
+  const cacheKey = `espn:${eventId}`;
+  const cached = getMlbFinalDetailsCacheEntry(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
+  const summary = await fetchJson(`https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=${encodeURIComponent(eventId)}`);
+  const details = extractMlbFinalDetailsFromEspnSummary(summary);
+
+  if (details) {
+    setMlbFinalDetailsCacheEntry(cacheKey, details);
+  }
+
+  return details;
+}
+
+async function fetchMlbFinalDetails(gamePk, officialDate, teamContext = null) {
+  const cacheKey = `${officialDate || 'unknown'}:${gamePk}`;
+  const cached = getMlbFinalDetailsCacheEntry(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
+  const feed = await fetchJson(`https://statsapi.mlb.com/api/v1.1/game/${gamePk}/feed/live`);
+  const details = extractMlbFinalDetailsFromLiveFeed(feed, teamContext, gamePk);
+
+  if (details) {
+    setMlbFinalDetailsCacheEntry(cacheKey, details);
+  }
+
+  return details;
+}
+
+async function enrichMlbEvents(events = [], referenceDate = new Date()) {
+  if (!Array.isArray(events) || events.length === 0) {
+    return events;
+  }
+
+  let scheduleGames = [];
+  const officialDate = getMlbStatsOfficialDate(referenceDate);
+
+  try {
+    const statsDate = getMlbStatsScheduleDate(referenceDate);
+    const scheduleData = await fetchJson(`https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=${encodeURIComponent(statsDate)}`);
+    scheduleGames = Array.isArray(scheduleData?.dates)
+      ? scheduleData.dates.flatMap((dateEntry) => Array.isArray(dateEntry?.games) ? dateEntry.games : [])
+      : [];
+  } catch (error) {
+    console.log(`[MLB] schedule enrich failed - ${error.message}`);
+  }
+
+  const mappedEvents = events.map((event) => ({
+    event,
+    teamContext: getEspnGameTeams(event),
+    scheduleGame: findMatchingMlbScheduleGame(event, scheduleGames)
+  }));
+
+  mappedEvents.forEach(({ event, scheduleGame }) => {
+    if (scheduleGame?.gamePk) {
+      event.mlbGamePk = String(scheduleGame.gamePk);
+      event.mlbTvUrl = getMlbTvUrl(scheduleGame.gamePk);
+    }
+  });
+
+  const finalEvents = mappedEvents.filter(({ event }) => String(event?.status?.type?.state || '') === 'post');
+
+  await Promise.all(finalEvents.map(async ({ event, scheduleGame, teamContext }) => {
+    try {
+      const [espnDetails, statsDetails] = await Promise.all([
+        fetchEspnMlbSummaryDetails(event?.id),
+        scheduleGame?.gamePk
+          ? fetchMlbFinalDetails(scheduleGame.gamePk, scheduleGame.officialDate || officialDate, teamContext)
+          : null
+      ]);
+      const details = mergeMlbFinalDetails(espnDetails, statsDetails);
+
+      if (details) {
+        event.baseballFinalDetails = details;
+      }
+    } catch (error) {
+      console.log(`[MLB] final game enrich failed for ${event?.shortName || event?.name || 'game'} - ${error.message}`);
+    }
+  }));
+
+  return events;
+}
+
+// ─── Stale-while-revalidate response cache ──────────────────────────────────
+// The kiosk polls these aggregation endpoints continuously. Caching the last
+// good payload lets us answer instantly, collapse duplicate concurrent requests
+// into a single upstream fan-out, and keep serving the last good data when an
+// upstream is momentarily down instead of blanking a panel.
+
+// ─── /sports ───
+const OFF_SEASON_RETRY_MS = 6 * 60 * 60 * 1000;
+const offSeasonLeagues = new Map(); // league name -> retry-after timestamp
+
+function isLeagueParkedOffSeason(leagueName, now = Date.now()) {
+  const retryAt = offSeasonLeagues.get(leagueName);
+  if (retryAt === undefined) return false;
+  if (now >= retryAt) {
+    offSeasonLeagues.delete(leagueName);
+    return false;
+  }
+  return true;
+}
+
+export async function produceSports(snapshot) {
+  const query = snapshot.query || {};
+  const parsedOffset = Number.parseInt(String(query.dateOffset || '0'), 10);
+  const dateOffset = Number.isFinite(parsedOffset) ? parsedOffset : 0;
+  const scoreboardDate = getEasternScoreboardDate(dateOffset);
+  const referenceDate = getEasternReferenceDate(dateOffset);
+  const requestedLeagueNames = new Set(
+    String(query.leagues || '')
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean)
+  );
+  const rawMode = ['1', 'true', 'yes'].includes(String(query.raw || '').trim().toLowerCase());
+  const allLeagues = [
+    { name: 'NFL',   url: `https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=${scoreboardDate}` },
+    { name: 'NBA',   url: `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=${scoreboardDate}` },
+    { name: 'MLB',   url: `https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard?dates=${scoreboardDate}` },
+    { name: 'College Baseball', url: `https://site.api.espn.com/apis/site/v2/sports/baseball/college-baseball/scoreboard?dates=${scoreboardDate}` },
+    { name: 'NHL',   url: `https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard?dates=${scoreboardDate}` },
+    { name: 'EPL',       url: `https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard?dates=${scoreboardDate}` },
+    { name: 'La Liga',   url: `https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard?dates=${scoreboardDate}` },
+    { name: 'Bundesliga',url: `https://site.api.espn.com/apis/site/v2/sports/soccer/ger.1/scoreboard?dates=${scoreboardDate}` },
+    { name: 'Serie A',   url: `https://site.api.espn.com/apis/site/v2/sports/soccer/ita.1/scoreboard?dates=${scoreboardDate}` },
+    { name: 'Ligue 1',   url: `https://site.api.espn.com/apis/site/v2/sports/soccer/fra.1/scoreboard?dates=${scoreboardDate}` },
+    { name: 'UEFA CL',   url: `https://site.api.espn.com/apis/site/v2/sports/soccer/UEFA.CHAMPIONS/scoreboard?dates=${scoreboardDate}` },
+    { name: 'World Cup', url: `https://site.api.espn.com/apis/site/v2/sports/soccer/FIFA.WORLD/scoreboard?dates=${scoreboardDate}` },
+    { name: 'UEFA EL',   url: `https://site.api.espn.com/apis/site/v2/sports/soccer/UEFA.EUROPA/scoreboard?dates=${scoreboardDate}` },
+    { name: 'UEFA Conference League', url: `https://site.api.espn.com/apis/site/v2/sports/soccer/UEFA.EUROPA.CONF/scoreboard?dates=${scoreboardDate}` },
+    { name: 'Concacaf Champions Cup', url: `https://site.api.espn.com/apis/site/v2/sports/soccer/concacaf.champions/scoreboard?dates=${scoreboardDate}` },
+    { name: 'FA Cup',    url: `https://site.api.espn.com/apis/site/v2/sports/soccer/eng.fa/scoreboard?dates=${scoreboardDate}` },
+    { name: 'MLS',       url: `https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=${scoreboardDate}` },
+    { name: 'NWSL',      url: `https://site.api.espn.com/apis/site/v2/sports/soccer/usa.nwsl/scoreboard?dates=${scoreboardDate}` },
+    { name: 'USL',       url: `https://site.api.espn.com/apis/site/v2/sports/soccer/USA.USL.1/scoreboard?dates=${scoreboardDate}` },
+    { name: 'USL Super League', url: `https://site.api.espn.com/apis/site/v2/sports/soccer/usa.w.usl.1/scoreboard?dates=${scoreboardDate}` },
+    { name: 'NCAAB', url: `https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=${scoreboardDate}`, top25Only: true, rankingsUrl: 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/rankings' },
+    { name: 'NCAAW', url: `https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=${scoreboardDate}`, top25Only: true, rankingsUrl: 'https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/rankings' },
+    { name: 'College Softball', url: `https://site.api.espn.com/apis/site/v2/sports/softball/college-softball/scoreboard?dates=${scoreboardDate}` },
+    { name: 'WNBA',  url: `https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/scoreboard?dates=${scoreboardDate}` },
+    { name: 'PWHL',  url: `https://site.api.espn.com/apis/site/v2/sports/hockey/pwhl/scoreboard?dates=${scoreboardDate}` },
+    { name: 'WBC',   url: `https://site.api.espn.com/apis/site/v2/sports/baseball/wbc/scoreboard?dates=${scoreboardDate}` },
+  ];
+  const leagues = requestedLeagueNames.size > 0
+    ? allLeagues.filter((league) => requestedLeagueNames.has(league.name))
+    : allLeagues;
+  // Fetch every league concurrently; sequential fetches made this endpoint
+  // take tens of seconds when all ~25 leagues were requested.
+  return Promise.all(leagues.map(async (league) => {
+    if (isLeagueParkedOffSeason(league.name)) {
+      return { league: league.name, events: [] };
+    }
+
+    try {
+      const payload = await fetchLeagueScoreboardData(league, scoreboardDate, {
+        applyDisplayFilters: !rawMode,
+        referenceDate
+      });
+      return {
+        league: league.name,
+        logo: payload.logo,
+        seasonType: payload.seasonType,
+        events: payload.events
+      };
+    } catch (err) {
+      if (err && err.status === 400) {
+        offSeasonLeagues.set(league.name, Date.now() + OFF_SEASON_RETRY_MS);
+        console.log(`${league.name}: no scoreboard available (HTTP 400), skipping for ${OFF_SEASON_RETRY_MS / 3600000}h`);
+      } else {
+        console.log(`${league.name}: fetch failed - ${err.message}`);
+      }
+      return { league: league.name, events: [] };
+    }
+  }));
+}
+
+// ─── RSS ───
+function buildGoogleNewsSearchUrl(query) {
+  return `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-US&gl=US&ceid=US:en`;
+}
+
+// Last good items per feed URL, so a failed fetch shows the previous
+// headlines instead of an empty panel. Bounded like the other caches.
+const RSS_LAST_GOOD_MAX_ENTRIES = 100;
+const rssLastGoodItems = new Map(); // url -> items
+
+function rememberRssItems(url, items) {
+  rssLastGoodItems.delete(url);
+  rssLastGoodItems.set(url, items);
+  while (rssLastGoodItems.size > RSS_LAST_GOOD_MAX_ENTRIES) {
+    rssLastGoodItems.delete(rssLastGoodItems.keys().next().value);
+  }
+}
+
+// When an RSS host answers 429 (Google News does when polled too often), stop
+// asking it for a while rather than digging the rate-limit hole deeper.
+const RSS_RATE_LIMIT_COOLDOWN_MS = 15 * 60 * 1000;
+const rssHostCooldownUntil = new Map(); // hostname -> timestamp
+
+// Fetch a set of RSS feeds concurrently. A feed that fails falls back to its
+// last good items (or an empty list). `itemsPerFeed` and `transform` may be
+// functions of the feed so a single call can mix per-feed limits and
+// post-processing (e.g. local news).
+async function fetchRssFeeds(feeds, { itemsPerFeed = 8, transform } = {}) {
+  const results = {};
+
+  await Promise.all(feeds.map(async (feed) => {
+    const hostname = extractHostname(feed.url) || 'unknown';
+    try {
+      if ((rssHostCooldownUntil.get(hostname) || 0) > Date.now()) {
+        throw new Error(`${hostname} is cooling down after a rate limit`);
+      }
+      const limit = typeof itemsPerFeed === 'function' ? itemsPerFeed(feed) : itemsPerFeed;
+      const xml = await fetchText(feed.url);
+      const parsed = parseRSSItems(xml, limit);
+      const items = typeof transform === 'function' ? transform(feed, parsed) : parsed;
+      if (items.length > 0) {
+        rememberRssItems(feed.url, items);
+      }
+      results[feed.id] = { name: feed.name, items };
+    } catch (e) {
+      if (e && e.status === 429) {
+        rssHostCooldownUntil.set(hostname, Date.now() + RSS_RATE_LIMIT_COOLDOWN_MS);
+        console.log(`[rss] ${hostname} rate-limited us; pausing it for ${RSS_RATE_LIMIT_COOLDOWN_MS / 60000} min`);
+      }
+      results[feed.id] = { name: feed.name, items: rssLastGoodItems.get(feed.url) || [] };
+    }
+  }));
+
+  return results;
+}
+
+function extractRSSTag(xml, tag) {
+  const re = new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i');
+  const m = xml.match(re);
+  return m ? m[1].trim().replace(/^<!\[CDATA\[/, '').replace(/\]\]>$/, '').trim() : '';
+}
+
+function decodeBasicEntities(str = '') {
+  return String(str)
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#39;/g, "'")
+    .replace(/&#x27;/gi, "'")
+    .replace(/&#(\d+);/g, (match, code) => {
+      const value = Number.parseInt(code, 10);
+      if (!Number.isFinite(value) || value < 0 || value > 0x10FFFF) {
+        return match;
+      }
+
+      try {
+        return String.fromCodePoint(value);
+      } catch (_) {
+        return match;
+      }
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (match, code) => {
+      const value = Number.parseInt(code, 16);
+      if (!Number.isFinite(value) || value < 0 || value > 0x10FFFF) {
+        return match;
+      }
+
+      try {
+        return String.fromCodePoint(value);
+      } catch (_) {
+        return match;
+      }
+    })
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>');
+}
+
+function extractTagAttribute(xml, tag, attr) {
+  const re = new RegExp(`<${tag}[^>]*\\s${attr}=(["'])(.*?)\\1[^>]*>`, 'i');
+  const m = xml.match(re);
+  return m ? decodeBasicEntities(m[2].trim()) : '';
+}
+
+function stripHtml(html = '') {
+  return decodeBasicEntities(String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+}
+
+function extractFirstImageUrl(rawItem, descriptionHtml = '') {
+  const candidates = [
+    extractTagAttribute(rawItem, 'media:content', 'url'),
+    extractTagAttribute(rawItem, 'media:thumbnail', 'url'),
+    extractTagAttribute(rawItem, 'enclosure', 'url'),
+    extractTagAttribute(rawItem, 'img', 'src'),
+    extractTagAttribute(descriptionHtml, 'img', 'src'),
+  ].filter(Boolean);
+
+  const match = candidates.find((candidate) => /^https?:\/\//i.test(candidate));
+  return match || '';
+}
+
+function parseRSSItems(xml, max = 8) {
+  const items = [];
+  const re = /<item[^>]*>([\s\S]*?)<\/item>/g;
+  let m;
+  while ((m = re.exec(xml)) !== null && items.length < max) {
+    const raw = m[1];
+    const descriptionHtml = extractRSSTag(raw, 'description');
+    const source = decodeBasicEntities(extractRSSTag(raw, 'source') || extractRSSTag(raw, 'dc:creator') || '');
+    items.push({
+      title: decodeBasicEntities(extractRSSTag(raw, 'title')),
+      description: stripHtml(descriptionHtml).slice(0, 200),
+      pubDate: decodeBasicEntities(extractRSSTag(raw, 'pubDate')),
+      source,
+      sourceUrl: extractTagAttribute(raw, 'source', 'url'),
+      link: decodeBasicEntities(extractRSSTag(raw, 'link')),
+      imageUrl: extractFirstImageUrl(raw, descriptionHtml),
+    });
+  }
+  return items;
+}
+
+function normalizeNewsQueryValue(value = '') {
+  return decodeBasicEntities(String(value || '')
+    .replace(/\+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim());
+}
+
+function normalizeNewsText(value = '') {
+  return normalizeNewsQueryValue(value).toLowerCase();
+}
+
+function escapeRegex(value = '') {
+  return String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function extractHostname(candidate = '') {
+  if (!candidate) {
+    return '';
+  }
+
+  try {
+    return new URL(candidate).hostname.replace(/^www\./i, '').toLowerCase();
+  } catch (_) {
+    return /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(candidate)
+      ? String(candidate).replace(/^www\./i, '').toLowerCase()
+      : '';
+  }
+}
+
+function containsWholeWord(text = '', term = '') {
+  const normalizedTerm = String(term || '').trim();
+  if (!text || !normalizedTerm) {
+    return false;
+  }
+
+  return new RegExp(`(^|[^a-z])${escapeRegex(normalizedTerm.toLowerCase())}([^a-z]|$)`, 'i').test(String(text || '').toLowerCase());
+}
+
+function containsLocationPair(text = '', city = '', region = '') {
+  const normalizedCity = normalizeNewsQueryValue(city);
+  const normalizedRegion = normalizeNewsQueryValue(region);
+  if (!normalizedCity || !normalizedRegion) {
+    return false;
+  }
+
+  const cityPattern = escapeRegex(normalizedCity).replace(/\s+/g, '\\s+');
+  const regionPattern = escapeRegex(normalizedRegion).replace(/\s+/g, '\\s+');
+  return new RegExp(`${cityPattern}(?:\\s*,\\s*|\\s+)${regionPattern}`, 'i').test(String(text || ''));
+}
+
+function buildLocalNewsContext({ city = '', state = '', stateFull = '', sourceHints = '' } = {}) {
+  const rawCity = normalizeNewsQueryValue(city);
+  const cityParts = rawCity.split(',').map((part) => part.trim()).filter(Boolean);
+  const normalizedCity = cityParts[0] || rawCity;
+  const trailingRegion = cityParts.length > 1 ? cityParts.slice(1).join(' ') : '';
+
+  let normalizedState = normalizeNewsQueryValue(state);
+  let normalizedStateFull = normalizeNewsQueryValue(stateFull);
+
+  if (!normalizedState && trailingRegion && /^[A-Za-z]{2}$/.test(trailingRegion)) {
+    normalizedState = trailingRegion.toUpperCase();
+  } else if (!normalizedStateFull && trailingRegion) {
+    normalizedStateFull = trailingRegion;
+  }
+
+  if (normalizedState && normalizedState.length > 2 && !normalizedStateFull) {
+    normalizedStateFull = normalizedState;
+    normalizedState = '';
+  }
+
+  normalizedState = /^[A-Za-z]{2}$/.test(normalizedState) ? normalizedState.toUpperCase() : '';
+
+  const hints = parseLocalNewsSourceHints(sourceHints);
+
+  return {
+    city: normalizedCity,
+    stateCode: normalizedState,
+    stateFull: normalizedStateFull,
+    preferredDomains: hints.preferredDomains || [],
+    preferredSourceLabels: hints.preferredSourceLabels || [],
+    preferredKeywords: hints.preferredKeywords || []
+  };
+}
+
+function buildLocalNewsSearchQuery(context = {}) {
+  const city = normalizeNewsQueryValue(context.city);
+  if (!city) {
+    return '';
+  }
+
+  return [
+    city,
+    context.stateFull || context.stateCode || '',
+    'local news',
+    // Without a date limit Google ranks by relevance and returns stories that
+    // are weeks or months old.
+    'when:3d'
+  ].filter(Boolean).join(' ');
+}
+
+function scoreLocalNewsItem(item = {}, context = {}) {
+  const rawText = [item.title, item.description, item.source].filter(Boolean).join(' ');
+  const normalizedText = normalizeNewsText(rawText);
+  const normalizedTitle = normalizeNewsText(item.title);
+  const normalizedSource = normalizeNewsText(item.source);
+  const sourceDomain = extractHostname(item.sourceUrl) || extractHostname(item.link);
+  const city = normalizeNewsQueryValue(context.city);
+  const cityText = normalizeNewsText(city);
+  let score = 0;
+
+  if (cityText && normalizedTitle.includes(cityText)) {
+    score += 20;
+  } else if (cityText && normalizedText.includes(cityText)) {
+    score += 10;
+  }
+
+  if (city && context.stateCode && containsLocationPair(rawText, city, context.stateCode)) {
+    score += 35;
+  }
+
+  if (city && context.stateFull && containsLocationPair(rawText, city, context.stateFull)) {
+    score += 35;
+  }
+
+  if (context.stateFull && containsWholeWord(rawText, context.stateFull)) {
+    score += 10;
+  }
+
+  if (context.stateCode && containsWholeWord(rawText, context.stateCode)) {
+    score += 8;
+  }
+
+  if (cityText && normalizedSource.includes(cityText)) {
+    score += 25;
+  }
+
+  if (containsWholeWord(rawText, 'local')) {
+    score += 6;
+  }
+
+  if (sourceDomain) {
+    const matchedPreferredDomain = context.preferredDomains.some((domain) => sourceDomain === domain || sourceDomain.endsWith(`.${domain}`));
+    if (matchedPreferredDomain) {
+      score += 70;
+    }
+  }
+
+  if (context.preferredSourceLabels.some((label) => normalizedSource.includes(normalizeNewsText(label)) || normalizedTitle.includes(normalizeNewsText(label)))) {
+    score += 45;
+  }
+
+  context.preferredKeywords.forEach((keyword) => {
+    if (normalizedText.includes(normalizeNewsText(keyword))) {
+      score += 14;
+    }
+  });
+
+  return score;
+}
+
+function selectLocalNewsItems(items = [], context = {}, limit = 8) {
+  const scoredItems = (Array.isArray(items) ? items : [])
+    .map((item, index) => ({
+      item,
+      index,
+      score: scoreLocalNewsItem(item, context)
+    }))
+    .sort((left, right) => right.score - left.score || left.index - right.index);
+  const preferredItems = scoredItems.filter(({ score }) => score >= 40);
+  const candidateItems = preferredItems.length >= Math.min(4, limit) ? preferredItems : scoredItems;
+
+  const selectedItems = [];
+  const seenTitles = new Set();
+  const sourceCounts = new Map();
+  const deferredItems = [];
+
+  for (const { item } of candidateItems) {
+    const titleKey = normalizeNewsText(item?.title);
+    if (!titleKey || seenTitles.has(titleKey)) {
+      continue;
+    }
+
+    const sourceKey = normalizeNewsText(item?.source || extractHostname(item?.sourceUrl) || extractHostname(item?.link));
+    const sourceCount = sourceKey ? (sourceCounts.get(sourceKey) || 0) : 0;
+    if (sourceKey && sourceCount >= 3) {
+      deferredItems.push(item);
+      continue;
+    }
+
+    seenTitles.add(titleKey);
+    selectedItems.push(item);
+
+    if (sourceKey) {
+      sourceCounts.set(sourceKey, sourceCount + 1);
+    }
+
+    if (selectedItems.length >= limit) {
+      return selectedItems;
+    }
+  }
+
+  for (const item of deferredItems) {
+    const titleKey = normalizeNewsText(item?.title);
+    if (!titleKey || seenTitles.has(titleKey)) {
+      continue;
+    }
+
+    seenTitles.add(titleKey);
+    selectedItems.push(item);
+
+    if (selectedItems.length >= limit) {
+      break;
+    }
+  }
+
+  return selectedItems;
+}
+
+// ─── /news ───
+// Listings that match a city search but aren't news.
+const LOCAL_NEWS_NOISE = /\bobituar(y|ies)\b|\bfuneral (home|service)|\bMaxPreps\b/i;
+
+export async function produceNews(snapshot) {
+  const query = snapshot.query || {};
+  const localNewsContext = buildLocalNewsContext({
+    city: query.city,
+    state: query.state,
+    stateFull: query.stateFull,
+    sourceHints: query.sourceHints
+  });
+
+  const feeds = [
+    { id: 'national',   name: 'National Headlines', url: 'https://feeds.npr.org/1001/rss.xml' },
+    { id: 'us',         name: 'U.S. News',          url: 'https://feeds.npr.org/1003/rss.xml' },
+    { id: 'science',    name: 'Science',             url: 'https://feeds.npr.org/1007/rss.xml' },
+    { id: 'technology', name: 'Technology',          url: 'https://feeds.npr.org/1019/rss.xml' },
+    { id: 'world',      name: 'World News',          url: 'https://feeds.npr.org/1004/rss.xml' },
+    { id: 'politics',   name: 'Politics',            url: 'https://feeds.npr.org/1014/rss.xml' },
+    { id: 'business',   name: 'Business',            url: 'https://feeds.npr.org/1006/rss.xml' },
+  ];
+
+  if (localNewsContext.city) {
+    feeds.push({
+      id: 'local',
+      name: `${localNewsContext.city} Local News`,
+      url: buildGoogleNewsSearchUrl(buildLocalNewsSearchQuery(localNewsContext)),
+    });
+  }
+
+  return fetchRssFeeds(feeds, {
+    itemsPerFeed: (feed) => feed.id === 'local' ? 60 : 8,
+    transform: (feed, items) => feed.id === 'local'
+      // Score picks which stories are local enough; show those newest first.
+      ? selectLocalNewsItems(items.filter((item) => !LOCAL_NEWS_NOISE.test(item.title)), localNewsContext, 8)
+        .sort((a, b) => (Date.parse(b.pubDate) || 0) - (Date.parse(a.pubDate) || 0))
+      : items
+  });
+}
