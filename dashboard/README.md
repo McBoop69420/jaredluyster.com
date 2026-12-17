@@ -36,4 +36,5 @@ radar tiles for a day), so a screen refreshing constantly costs the upstreams on
   visitor's browser.
 - Local preview: `npx wrangler pages dev .` from the repo root, then open
   `http://dashboard.localhost:8788/`.
+- A fullscreen button shows in the bottom-right corner when the mouse moves (or press F); see `js/fullscreen.js`.
 - Tests: `node --test tests/dashboard-api.test.mjs`.
