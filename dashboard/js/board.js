@@ -16,13 +16,12 @@ var BOARD_SPORTS_ROTATE_MS = 15 * 1000;
 var BOARD_MIDDAY_START_HOUR = 11;
 var BOARD_EVENING_START_HOUR = 18;
 var BOARD_TODAY_GAMES_HOUR = 12;    // before this, the board shows yesterday's finals
-var BOARD_SPORTS_MAX_PER_SCREEN = 6;   // at most, however tall the tile
-var BOARD_SPORTS_MIN_CARD_HEIGHT = 180; // a card shorter than this is too small to read
-var BOARD_SPORTS_MAX_SCREENS = 3;   // per league
+var BOARD_SPORTS_MAX_PER_LEAGUE = 6;   // the sports tile scrolls, so this only keeps the loop short
 var BOARD_SPORTS_SKIP = ['PWHL'];   // leagues the board never shows
-var BOARD_NEWS_COUNTS = { morning: 4, midday: 3, evening: 2 };
+var BOARD_LAYOUTS = { morning: 1, midday: 1, evening: 1 };   // the layout names
+var BOARD_NEWS_PER_FEED = 6;          // local and national each, interleaved
 var BOARD_NEWS_REFRESH_MS = 5 * 60 * 1000;
-var BOARD_NEWS_ROTATE_MS = 60 * 1000;
+var BOARD_SCROLL_PX_PER_SEC = 30;    // how fast the sports and headlines tiles scroll
 var BOARD_HOURLY_REFRESH_MS = 10 * 60 * 1000;
 var BOARD_HOURLY_HOURS = 6;
 
@@ -33,7 +32,7 @@ function isBoardMode() {
 
 function boardLayout() {
   const held = new URLSearchParams(window.location.search).get('layout');
-  if (held in BOARD_NEWS_COUNTS) return held;
+  if (held in BOARD_LAYOUTS) return held;
   const hour = new Date().getHours();
   if (hour >= BOARD_EVENING_START_HOUR) return 'evening';
   return hour >= BOARD_MIDDAY_START_HOUR ? 'midday' : 'morning';
@@ -43,7 +42,7 @@ function boardLayout() {
 // A held layout (?layout=) previews the morning's content with 'morning'.
 function boardShowsYesterday() {
   const held = new URLSearchParams(window.location.search).get('layout');
-  if (held in BOARD_NEWS_COUNTS) return held === 'morning';
+  if (held in BOARD_LAYOUTS) return held === 'morning';
   return new Date().getHours() < BOARD_TODAY_GAMES_HOUR;
 }
 
@@ -83,6 +82,36 @@ function boardSet(selector, html) {
   el.innerHTML = html;
   el.__boardHtml = html;
   el.__boardEmpty = empty;
+}
+
+// A tile that scrolls. Its content is drawn once, and when it is taller than the
+// tile a second copy follows it, so the loop has no seam. A redraw (a score
+// changed, the headlines refreshed) carries on from where the scroll had got to
+// instead of jumping back to the top. `fit` runs on the first copy before it
+// is cloned, so the copy has the same sizing.
+function boardSetScroll(selector, html, gap, fit) {
+  const el = document.querySelector(selector);
+  if (!el || el.__boardHtml === html) return;
+  const empty = html.includes('class="board-empty"');
+  if (empty && el.__boardHtml && !el.__boardEmpty) return;
+  // Hidden (an alert statement covers the headlines): draw it again next time.
+  if (!el.clientHeight) return;
+  const old = el.querySelector('.board-track.is-scrolling');
+  const offset = old ? -new DOMMatrixReadOnly(getComputedStyle(old).transform).m42 : 0;
+  el.classList.add('board-scroll');
+  el.innerHTML = `<div class="board-track" style="row-gap:${gap}px"><div class="board-track-copy" style="row-gap:${gap}px">${html}</div></div>`;
+  el.__boardHtml = html;
+  el.__boardEmpty = empty;
+  if (fit) fit();
+  const track = el.firstElementChild;
+  const copy = track.firstElementChild;
+  if (copy.offsetHeight <= el.clientHeight) return;
+  track.appendChild(copy.cloneNode(true));
+  const loop = copy.offsetHeight + gap;
+  track.style.setProperty('--loop', `${loop}px`);
+  track.style.setProperty('--dur', `${loop / BOARD_SCROLL_PX_PER_SEC}s`);
+  track.style.setProperty('--delay', `${-(offset % loop) / BOARD_SCROLL_PX_PER_SEC}s`);
+  track.classList.add('is-scrolling');
 }
 
 // data.js lists an alert, by name, before the rest of it has arrived. Keep what
@@ -352,48 +381,19 @@ function boardSportsGroups(layout) {
 
 function renderBoardSports() {
   if (!Array.isArray(sportsRawData) || sportsRawData.length === 0) {
-    boardSet('.board-sports .board-body', '<div class="board-empty">Loading sports…</div>');
+    boardSetScroll('.board-sports .board-body', '<div class="board-empty">Loading sports…</div>', 18);
     return;
   }
-  // One group (a league) at a time, at most three
-  // screens each; a group that needs more than one splits its games evenly.
-  const pages = [];
-  // As many as fit in one column at a readable height: the morning tile is
-  // short, so it holds fewer than the evening one.
-  const body = document.querySelector('.board-sports .board-body');
-  const rowsFit = body ? Math.floor((body.clientHeight - 8 + 18) / (BOARD_SPORTS_MIN_CARD_HEIGHT + 18)) : 3;
-  const perScreen = Math.max(2, Math.min(BOARD_SPORTS_MAX_PER_SCREEN, rowsFit));
-  boardSportsGroups(boardLayout()).forEach((group) => {
-    const games = group.games.slice(0, perScreen * BOARD_SPORTS_MAX_SCREENS);
-    const size = Math.ceil(games.length / Math.ceil(games.length / perScreen));
-    for (let i = 0; i < games.length; i += size) {
-      pages.push({ league: group.league, games: games.slice(i, i + size) });
-    }
-  });
-  const page = pages[Math.floor(Date.now() / BOARD_SPORTS_ROTATE_MS) % pages.length];
-  boardSet('.board-sports h2', page ? `Sports · ${boardEscape(page.league)}` : 'Sports');
-  boardSet('.board-sports .board-body', page
-    ? page.games.map((event) => boardGameRow(event)).join('')
-    : `<div class="board-empty">${boardShowsYesterday() ? 'No finals from yesterday' : 'No games today'}</div>`);
-  fitBoardGames(page ? page.games.length : 0);
-  fitBoardBars();
-}
-
-// Cards fill the tile: of one or two columns, take the arrangement that
-// lets them grow the most. A card reads best about 2.3 times as wide as tall.
-// Never three: cards that narrow have no room for records.
-// The type inside follows the card's size (see .board-game in board.css).
-function fitBoardGames(count) {
-  const body = document.querySelector('.board-sports .board-body');
-  if (!body || !count) return;
-  let best = null;
-  for (let cols = 1; cols <= Math.min(2, count); cols++) {
-    const rows = Math.ceil(count / cols);
-    const scale = Math.min(body.clientWidth / cols / 2.3, body.clientHeight / rows);
-    if (!best || scale > best.scale) best = { cols, rows, scale };
-  }
-  body.style.gridTemplateColumns = `repeat(${best.cols}, minmax(0, 1fr))`;
-  body.style.gridTemplateRows = `repeat(${best.rows}, minmax(0, 1fr))`;
+  // Every league with games, one after another under its name. The tile scrolls
+  // through them (see boardSetScroll).
+  const groups = boardSportsGroups(boardLayout()).filter((group) => group.games.length);
+  const html = groups.map((group) =>
+    `<div class="board-league">${boardEscape(group.league)}</div>` +
+    group.games.slice(0, BOARD_SPORTS_MAX_PER_LEAGUE).map((event) => boardGameRow(event)).join('')
+  ).join('');
+  boardSetScroll('.board-sports .board-body', html ||
+    `<div class="board-empty">${boardShowsYesterday() ? 'No finals from yesterday' : 'No games today'}</div>`,
+  18, fitBoardBars);
 }
 
 // A team's bar has to hold its abbreviation, rank and record. When they don't
@@ -456,42 +456,29 @@ function renderBoardStatement() {
   box.scrollTop = (Math.floor(turn / alerts.length) % pages) * page;
 }
 
-// Leave out headlines that would be cut off.
-function fitBoardNews() {
-  const body = document.querySelector('.board-news .board-body');
-  if (!body) return;
-  const bottom = body.closest('.board-news').getBoundingClientRect().bottom;
-  body.querySelectorAll('.board-story').forEach((story) => {
-    story.style.visibility = story.getBoundingClientRect().bottom > bottom ? 'hidden' : '';
-  });
-}
-
 function renderBoardNews() {
   const data = typeof newsData !== 'undefined' ? newsData : null;
-  // Half local, half national, stepping through each list so the tile changes
-  // between fetches too.
-  const turn = Math.floor(Date.now() / BOARD_NEWS_ROTATE_MS);
-  const pick = (id, label, count) => {
-    const list = data?.[id]?.items || [];
-    return Array.from({ length: Math.min(count, list.length) },
-      (_, i) => ({ ...list[(turn * count + i) % list.length], label }));
-  };
-  const count = BOARD_NEWS_COUNTS[boardLayout()];
-  const local = pick('local', 'Local', Math.ceil(count / 2));
-  const items = local.concat(pick('national', 'National', count - local.length));
+  // Local and national stories take turns; the tile scrolls through all of them.
+  const feed = (id, label) => (data?.[id]?.items || []).slice(0, BOARD_NEWS_PER_FEED).map((item) => ({ ...item, label }));
+  const local = feed('local', 'Local');
+  const national = feed('national', 'National');
+  const items = [];
+  for (let i = 0; i < Math.max(local.length, national.length); i++) {
+    if (local[i]) items.push(local[i]);
+    if (national[i]) items.push(national[i]);
+  }
   // Local stories come through Google News, whose titles end " - Source".
   const title = (item) => {
     const suffix = ` - ${item.source}`;
     return item.source && item.title.endsWith(suffix) ? item.title.slice(0, -suffix.length) : item.title;
   };
-  boardSet('.board-news .board-body', items.length
+  boardSetScroll('.board-news .board-body', items.length
     ? items.map((item) => `
       <div class="board-story">
         <div class="board-story-meta"><b>${boardEscape(item.label)}</b><span>${boardEscape(boardNewsTime(item.pubDate))}</span></div>
         <div class="board-story-title">${boardEscape(title(item))}</div>
       </div>`).join('')
-    : '<div class="board-empty">Loading news…</div>');
-  fitBoardNews();
+    : '<div class="board-empty">Loading news…</div>', 0);
 }
 
 function renderBoard() {
@@ -545,6 +532,12 @@ function initBoard() {
     mountRadarView(document.querySelector('.board-radar'), 'local', 'images/skeletons/forecast/radar-doppler.png');
   });
 
+  // The scroll loops are measured in the board's font; measure again once it is in.
+  document.fonts?.ready.then(() => {
+    document.querySelectorAll('.board-scroll').forEach((el) => { el.__boardHtml = null; });
+    renderBoard();
+  });
+
   renderBoardClock();
   setInterval(renderBoardClock, 1000);
   renderBoard();
@@ -552,8 +545,7 @@ function initBoard() {
 
   refreshBoardSports();
   setInterval(refreshBoardSports, BOARD_SPORTS_REFRESH_MS);
-  setInterval(renderBoardSports, BOARD_SPORTS_ROTATE_MS);
-  setInterval(() => { renderBoardStatement(); fitBoardNews(); }, BOARD_SPORTS_ROTATE_MS);
+  setInterval(renderBoardStatement, BOARD_SPORTS_ROTATE_MS);
   // The first fetch can run before the location is known, which leaves out
   // local news; fetch again once it should be.
   refreshBoardNews();

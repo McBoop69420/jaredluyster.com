@@ -12,6 +12,7 @@
 
    Only the sports/headlines split changes with the time of day
    (#board[data-layout]): 480/600 morning, 540/540 midday, 700/380 evening.
+   Sports and headlines scroll, a league's games or the day's stories at a time.
    ======================================== */
 
 #board {
@@ -51,9 +52,6 @@
 #board[data-layout="morning"] .board-news   { top: 480px; height: 600px; }
 #board[data-layout="evening"] .board-sports { height: 700px; }
 #board[data-layout="evening"] .board-news   { top: 700px; height: 380px; }
-
-#board[data-layout="morning"] .board-story-title { font-size: 42px; }
-#board[data-layout="evening"] .board-story-title { font-size: 40px; }
 
 /* === HEADER === */
 .board-header {
@@ -364,8 +362,6 @@
 .board-sports .board-body {
   flex: 1;
   min-height: 0;
-  display: grid;
-  gap: 12px;
 }
 
 .board-sports .board-empty {
@@ -389,10 +385,13 @@
   transform: rotate(-1.5deg);
 }
 
-.board-sports .board-body { padding: 0 8px 8px 0; gap: 18px; }
+.board-sports .board-body { padding: 0 8px 8px 0; }
 
-/* A size container, so the type inside scales with the card. */
+/* A size container, so the type inside scales with the card. The tile scrolls,
+   so every card is the same height. */
 .board-game {
+  height: 210px;
+  flex: none;
   container-type: size;
   display: flex;
   flex-direction: column;
@@ -553,6 +552,42 @@
   .board-team-record { display: none; }
 }
 
+/* === SCROLLING TILES (sports and headlines; boardSetScroll in js/board.js) === */
+/* The tile's body is a window; the track inside slides up one copy of the
+   content and starts again, and the copy that follows it fills the gap. The
+   edges fade so nothing is cut through mid-line. */
+.board-scroll {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 22px), transparent);
+}
+
+.board-track,
+.board-track-copy {
+  display: flex;
+  flex-direction: column;
+}
+
+.board-track.is-scrolling {
+  will-change: transform;
+  animation: board-scroll var(--dur) linear var(--delay) infinite;
+}
+
+@keyframes board-scroll {
+  to { transform: translateY(calc(-1 * var(--loop))); }
+}
+
+/* The league's name, above its games. */
+.board-league {
+  flex: none;
+  padding-left: 14px;
+  font-family: 'Berthold Akzidenz Grotesk BE Bold', Arial, sans-serif;
+  font-size: 30px;
+  letter-spacing: 3px;
+  color: #8fb4e0;
+  border-left: 6px solid #3d7fd1;
+}
+
 /* === ALERT STATEMENT === */
 /* Filled like the bar under the clock, so it reads as temporary and important:
    gold with dark type, or red with light type for a warning. */
@@ -569,6 +604,11 @@
 .board-news.statement-only > .board-body { display: none; }
 
 /* === NEWS === */
+.board-news { display: flex; flex-direction: column; }
+.board-news h2,
+.board-news .board-statement { flex: none; }
+.board-news .board-body { flex: 1; min-height: 0; }
+
 .board-story {
   padding: 8px 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
@@ -603,7 +643,7 @@
   line-height: 1.12;
   margin-top: 2px;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
