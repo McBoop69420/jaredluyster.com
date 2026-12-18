@@ -2,7 +2,7 @@
 // from the channel's public Streams tab, on air or finished (scheduled ones wait until they start),
 // and the full episodes of Zaslow Show 2.0 and every upload but Shorts and trailers from Pablo Torre Finds Out, uploads read from each show's
 // own channel's public feed, plus every upload but Shorts from William Osman, William Osman 2,
-// Safety Third, Football America, Epic History and UsefulCharts. Shows from December 14, 2026 on join the queue. New videos only (the queue's
+// Safety Third, Football America, Epic History, UsefulCharts and Lucy Rohden. Shows from December 14, 2026 on join the queue. New videos only (the queue's
 // `imported` ids), so one you remove stays removed.
 //
 // Helpers only (no onRequest*), so Pages doesn't turn it into a route.
@@ -44,6 +44,7 @@ export const FEED_SHOWS: FeedShow[] = [
   everyVideo("Football America!", "FootballAmericaShow", "UCYF4LxzX4nkbTe1Shx0C_0g"),
   everyVideo("Epic History", "EpichistoryTv", "UCvPXiKxH-eH9xq-80vpgmKQ"),
   everyVideo("UsefulCharts", "UsefulCharts", "UC7o-UFkoAPCoKxpKOfrs4zQ"),
+  everyVideo("Lucy Rohden", "cfblucy", "UCjD3HWwOuDHmn6PlkTdBM6g"),
 ];
 const XML_ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&apos;": "'" };
 export const LIVE_CHECK_MS = 5 * 60 * 1000;
