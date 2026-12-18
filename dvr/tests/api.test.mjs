@@ -517,11 +517,11 @@ test("reads Pablo Torre Finds Out full episodes, tagged or not, but not Shorts o
   assert.deepEqual(parseFeed(feed, PABLO).map((i) => i.id), ["ptfofull001", "ptfobonus01"]);
 });
 
-test("takes every upload but Shorts from the Osman channels, Safety Third, Football America and Epic History", () => {
+test("takes every upload but Shorts from the Osman channels, Safety Third, Football America, Epic History and UsefulCharts", () => {
   const at = "2026-12-17T19:00:00+00:00";
   const short = entry("osmnshort01", "A Short", at).replace("<title>", '<link href="https://www.youtube.com/shorts/osmnshort01"/><title>');
   const feed = "<feed>" + entry("osmnvideo01", "1 year of rain in 2 days", at) + short + "</feed>";
-  for (const name of ["William Osman", "William Osman 2", "Safety Third", "Football America!", "Epic History"]) {
+  for (const name of ["William Osman", "William Osman 2", "Safety Third", "Football America!", "Epic History", "UsefulCharts"]) {
     const show = FEED_SHOWS.find((s) => s.channel === name);
     assert.deepEqual(parseFeed(feed, show).map((i) => [i.id, i.channel]), [["osmnvideo01", name]]);
   }
