@@ -17,12 +17,12 @@
 <link rel="icon" type="image/png" href="/favicon-32.png" sizes="32x32">
 <link rel="icon" type="image/png" href="/favicon-48.png" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/calendar.css?v=19">
+<link rel="stylesheet" href="/calendar.css?v=20">
 </head>
 <body>
 <article class="paper">
   <header class="masthead">
-    <h1 class="title" id="title">Calendar &amp; Day Plan</h1>
+    <h1 class="title" id="title"><span class="sr-only">Calendar &amp; Day Plan</span><span class="ransom-letters" aria-hidden="true"><span>C</span><span>A</span><span>L</span><span>E</span><span>N</span><span>D</span><span>A</span><span>R</span></span></h1>
     <div class="masthead-when">
       <div class="cal-range" id="range"></div>
       <div class="dateline" id="dateline">loading&hellip;</div>
@@ -40,7 +40,7 @@
   </div>
 </article>
 <div class="todo-sheet" id="todoSheet" hidden>
-  <div class="todo-panel" role="dialog" aria-modal="true" aria-labelledby="todoSheetTitle">
+  <div class="todo-panel taped" role="dialog" aria-modal="true" aria-labelledby="todoSheetTitle">
     <div class="todo-panel-head">
       <h2 id="todoSheetTitle">Add a todo</h2>
       <button type="button" class="todo-close" id="todoClose" aria-label="Close">&times;</button>
@@ -84,7 +84,7 @@
   </div>
 </div>
 <div class="todo-sheet" id="eventSheet" hidden>
-  <div class="todo-panel" role="dialog" aria-modal="true" aria-labelledby="eventSheetTitle">
+  <div class="todo-panel taped" role="dialog" aria-modal="true" aria-labelledby="eventSheetTitle">
     <div class="todo-panel-head">
       <h2 id="eventSheetTitle">Add an event</h2>
       <button type="button" class="todo-close" id="eventClose" aria-label="Close">&times;</button>
@@ -136,7 +136,7 @@
   </div>
 </div>
 <div class="todo-sheet" id="menuSheet" hidden>
-  <div class="todo-panel" role="dialog" aria-modal="true" aria-labelledby="menuSheetTitle">
+  <div class="todo-panel taped" role="dialog" aria-modal="true" aria-labelledby="menuSheetTitle">
     <div class="todo-panel-head">
       <h2 id="menuSheetTitle">Menu</h2>
       <button type="button" class="todo-close" id="menuClose" aria-label="Close">&times;</button>
