@@ -10,6 +10,7 @@ export const SHOWS: Show[] = [
     "title": "Taskmaster",
     "channel": "Taskmaster",
     "channelUrl": "https://www.youtube.com/@Taskmaster",
+    "loop": true,
     "episodes": [
       {
         "id": "v4YhsooE5xY",

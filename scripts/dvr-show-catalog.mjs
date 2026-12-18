@@ -26,6 +26,7 @@ const SHOWS = [
     title: "Taskmaster",
     channel: "Taskmaster",
     channelUrl: "https://www.youtube.com/@Taskmaster",
+    loop: true,
     playlists: [
       "PLRWvNQVqAeWIH8s4IZfWLylrMoIO379df", // Taskmaster - Full Episodes
       ...[
