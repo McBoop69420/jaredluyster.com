@@ -78,7 +78,7 @@ day it's uploaded), and with Pablo Torre Finds Out's (every
 upload but Shorts and trailers). From William Osman, William Osman 2, Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher and Sam Ellis it
 takes every upload that isn't a Short.
 
-Shows on YouTube that the DVR follows one episode at a time (Taskmaster and Road Quest) come from a
+Shows on YouTube that the DVR follows one episode at a time (Taskmaster, Road Quest and 99% Invisible's 100 Objects) come from a
 catalog in the repo, `functions/dvr/_lib/shows.ts`. When a new series is posted, add its playlist
 to `scripts/dvr-show-catalog.mjs`, run `node scripts/dvr-show-catalog.mjs`, and push; a show you
 were caught up on picks up the new episodes by itself.
