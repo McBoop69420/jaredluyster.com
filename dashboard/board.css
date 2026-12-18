@@ -1,15 +1,17 @@
 /* ========================================
    BOARD - everything on one 1920x1080 screen (js/board.js, served at /board)
 
-   clock 150     | hourly 600 | sports
-   conditions 280|            |
-   radar 400     |------------| --------
-   sun & sky 100 | 5-day 480  | headlines
-   nearby 150    |            |
-       600             400         920
+   Sized to be read from about 11 feet on a 22" screen: at that distance a pixel
+   is about a quarter of an arcminute, so type under ~35px is a smudge. Nothing
+   here is smaller than 24px, and the things worth reading are 40-190px.
+
+   clock 200      | hourly 590 | sports
+   conditions 460 |            |
+   radar 420      | 5-day 490  | headlines
+        630            500          790
 
    Only the sports/headlines split changes with the time of day
-   (#board[data-layout]): 360/720 morning, 540/540 midday, 760/320 evening.
+   (#board[data-layout]): 480/600 morning, 540/540 midday, 700/380 evening.
    ======================================== */
 
 #board {
@@ -35,25 +37,23 @@
 
 #board > * { position: absolute; }
 
-.board-header     { left: 0; top: 0;     width: 600px; height: 150px; }
-.board-current    { left: 0; top: 150px; width: 600px; height: 280px; }
-.board-radar-tile { left: 0; top: 430px; width: 600px; height: 400px; }
-#board .board-almanac { left: 0; top: 830px; width: 600px; height: 100px; }
-#board .board-nearby  { left: 0; top: 930px; width: 600px; height: 150px; padding-top: 10px; }
-.board-hourly     { left: 600px; top: 0;     width: 400px; height: 600px; }
-.board-forecast   { left: 600px; top: 600px; width: 400px; height: 480px; }
-.board-sports     { left: 1000px; width: 920px; top: 0;     height: 540px; }
-.board-news       { left: 1000px; width: 920px; top: 540px; height: 540px; }
+.board-header     { left: 0; top: 0;     width: 630px; height: 200px; }
+.board-current    { left: 0; top: 200px; width: 630px; height: 460px; }
+.board-radar-tile { left: 0; top: 660px; width: 630px; height: 420px; }
+.board-hourly     { left: 630px; top: 0;     width: 500px; height: 590px; }
+.board-forecast   { left: 630px; top: 590px; width: 500px; height: 490px; }
+.board-sports     { left: 1130px; width: 790px; top: 0;     height: 540px; }
+.board-news       { left: 1130px; width: 790px; top: 540px; height: 540px; }
 
 /* Only the right-hand column changes: headlines lead in the morning, the two
    share it at midday, and sports leads in the evening. */
-#board[data-layout="morning"] .board-sports { height: 360px; }
-#board[data-layout="morning"] .board-news   { top: 360px; height: 720px; }
-#board[data-layout="evening"] .board-sports { height: 760px; }
-#board[data-layout="evening"] .board-news   { top: 760px; height: 320px; }
+#board[data-layout="morning"] .board-sports { height: 480px; }
+#board[data-layout="morning"] .board-news   { top: 480px; height: 600px; }
+#board[data-layout="evening"] .board-sports { height: 700px; }
+#board[data-layout="evening"] .board-news   { top: 700px; height: 380px; }
 
-#board[data-layout="morning"] .board-story-title { font-size: 26px; }
-#board[data-layout="evening"] .board-story-title { font-size: 27px; }
+#board[data-layout="morning"] .board-story-title { font-size: 42px; }
+#board[data-layout="evening"] .board-story-title { font-size: 40px; }
 
 /* === HEADER === */
 .board-header {
@@ -74,20 +74,20 @@
 
 .board-time {
   font-family: 'Berthold Akzidenz Grotesk BE Bold', Arial, sans-serif;
-  font-size: 108px;
+  font-size: 150px;
   line-height: 0.85;
   font-variant-numeric: tabular-nums;
 }
 
 .board-ampm {
-  font-size: 44px;
+  font-size: 60px;
   color: #b9c6d8;
-  margin-left: 12px;
+  margin-left: 14px;
 }
 
 .board-date {
   font-family: 'Berthold Akzidenz Grotesk BE Bold', Arial, sans-serif;
-  font-size: 28px;
+  font-size: 38px;
   line-height: 1;
   text-transform: uppercase;
   color: #b9c6d8;
@@ -95,21 +95,21 @@
 
 .board-alert { display: none; }
 
-.board-header.has-alert .board-clock { height: 106px; gap: 4px; }
-.board-header.has-alert .board-time { font-size: 80px; }
-.board-header.has-alert .board-ampm { font-size: 34px; }
-.board-header.has-alert .board-date { font-size: 22px; }
+.board-header.has-alert .board-clock { height: 136px; gap: 4px; }
+.board-header.has-alert .board-time { font-size: 96px; }
+.board-header.has-alert .board-ampm { font-size: 40px; }
+.board-header.has-alert .board-date { font-size: 28px; }
 
 .board-header.has-alert .board-alert {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 44px;
-  padding: 0 8px;
+  height: 64px;
+  padding: 0 12px;
   box-sizing: border-box;
   font-family: 'Berthold Akzidenz Grotesk BE Bold', Arial, sans-serif;
-  font-size: 19px;
+  font-size: 30px;
   text-transform: uppercase;
   white-space: nowrap;
   background: #ffd27a;
@@ -133,26 +133,26 @@
 .board-tile h2 {
   margin: 0 0 12px;
   font-family: 'Berthold Akzidenz Grotesk BE Bold', Arial, sans-serif;
-  font-size: 17px;
+  font-size: 28px;
   font-weight: normal;
-  letter-spacing: 2px;
+  letter-spacing: 3px;
   text-transform: uppercase;
   color: #8fb4e0;
-  border-left: 4px solid #3d7fd1;
-  padding-left: 10px;
+  border-left: 6px solid #3d7fd1;
+  padding-left: 14px;
 }
 
 .board-news h2 { color: #f0a49a; border-left-color: #e74c3c; }
 
 .board-empty {
   color: #7d8ba0;
-  font-size: 20px;
+  font-size: 34px;
   padding-top: 8px;
 }
 
 .board-icon {
-  width: 64px;
-  height: 64px;
+  width: 72px;
+  height: 72px;
   object-fit: contain;
 }
 
@@ -161,15 +161,13 @@
 }
 
 /* === CURRENT CONDITIONS === */
+/* The temperature leads; the condition and the details sit under it. */
 .board-current .board-body {
   display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-areas:
-    "main details"
-    "cond details";
+  grid-template-columns: 1fr;
   align-content: center;
-  column-gap: 20px;
-  height: 225px;
+  row-gap: 4px;
+  height: 380px;
 }
 
 .board-current .board-empty {
@@ -177,51 +175,47 @@
 }
 
 .board-current-main {
-  grid-area: main;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
 }
 
 .board-current-main .board-icon {
-  width: 100px;
-  height: 100px;
+  width: 150px;
+  height: 150px;
 }
 
 .board-current-temp {
   font-family: 'Berthold Akzidenz Grotesk BE Bold', Arial, sans-serif;
-  font-size: 120px;
+  font-size: 190px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
 .board-current-cond {
-  grid-area: cond;
-  font-size: 34px;
-  margin-top: 6px;
+  font-size: 58px;
+  line-height: 1.1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  /* Long conditions must not widen the column and squeeze the details. */
-  width: 0;
-  min-width: 100%;
 }
 
 .board-current-details {
-  grid-area: details;
   display: grid;
-  align-content: center;
-  gap: 12px;
-  margin: 0;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 32px;
+  margin: 8px 0 0;
 }
 
 .board-current-details div {
   display: flex;
   justify-content: space-between;
-  font-size: 23px;
+  align-items: baseline;
+  font-size: 36px;
   gap: 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  padding-bottom: 8px;
+  padding-bottom: 4px;
+  white-space: nowrap;
 }
 
 .board-current-details dt { color: #9fb0c6; }
@@ -231,9 +225,9 @@
 .board-pop {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 8px;
   font-family: 'Berthold Akzidenz Grotesk BE Bold', Arial, sans-serif;
-  font-size: 19px;
+  font-size: 30px;
   color: #7cc4ff;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -243,74 +237,43 @@
 
 /* A raindrop: a square with three rounded corners, turned 45 degrees. */
 .board-drop {
-  width: 9px;
-  height: 9px;
+  width: 14px;
+  height: 14px;
   background: currentColor;
   border-radius: 0 50% 50% 50%;
   transform: rotate(45deg);
-  margin-top: 3px;
+  margin-top: 5px;
 }
 
 /* === HOURLY FORECAST === */
 .board-hour {
   display: grid;
-  grid-template-columns: 100px 76px 1fr auto;
+  grid-template-columns: 152px 80px 1fr auto;
   align-items: center;
-  height: 66px;
+  height: 83px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 .board-hour-time {
   font-family: 'Berthold Akzidenz Grotesk BE Bold', Arial, sans-serif;
-  font-size: 30px;
+  font-size: 44px;
   color: #ffd27a;
   white-space: nowrap;
 }
 
 .board-hour .board-icon {
-  width: 50px;
-  height: 50px;
+  width: 68px;
+  height: 68px;
 }
 
 .board-hour-temp {
-  font-size: 38px;
+  font-size: 56px;
   font-variant-numeric: tabular-nums;
 }
 
 .board-hour .board-pop {
-  font-size: 24px;
+  font-size: 32px;
 }
-
-/* === SUN & SKY === */
-/* The four stats label themselves; a tile title would not fit. */
-.board-almanac h2 {
-  display: none;
-}
-
-.board-almanac .board-body {
-  height: 100%;
-  align-items: center;
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.board-stat-label {
-  white-space: nowrap;
-  font-size: 15px;
-  color: #9fb0c6;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-}
-
-.board-stat-value {
-  font-family: 'Berthold Akzidenz Grotesk BE Bold', Arial, sans-serif;
-  font-size: 22px;
-  margin-top: 4px;
-  white-space: nowrap;
-}
-
-#board .board-almanac { padding-left: 18px; padding-right: 18px; }
 
 /* === RADAR === */
 .board-radar-tile {
@@ -319,39 +282,39 @@
 
 .board-radar {
   position: relative;
-  width: 600px;
-  height: 400px;
+  width: 630px;
+  height: 420px;
   overflow: hidden;
 }
 
 /* mountRadarView builds the radar on a 1620x1080 stage (the map artwork's
    size); fit it to the tile, which has the same 3:2 shape. */
 .board-radar .dashboard-radar-stage {
-  transform: translate(-50%, -50%) scale(calc(600 / 1620));
+  transform: translate(-50%, -50%) scale(calc(630 / 1620));
 }
 
 .board-radar .dashboard-radar-timestamp {
-  font-size: 18px;
+  font-size: 28px;
 }
 
 /* === 5-DAY FORECAST === */
 .board-day {
   display: grid;
-  grid-template-columns: 74px 1fr auto;
+  grid-template-columns: 104px 1fr auto;
   grid-template-areas:
     "name sky temps"
     "name sky cond";
   align-content: center;
   align-items: center;
   column-gap: 8px;
-  height: 83px;
+  height: 82px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 .board-day-name {
   grid-area: name;
   font-family: 'Berthold Akzidenz Grotesk BE Bold', Arial, sans-serif;
-  font-size: 32px;
+  font-size: 44px;
   text-transform: uppercase;
 }
 
@@ -363,56 +326,31 @@
 }
 
 .board-day .board-icon {
-  width: 48px;
-  height: 48px;
+  width: 60px;
+  height: 60px;
 }
 
 .board-day .board-pop {
-  font-size: 20px;
+  font-size: 28px;
 }
 
 .board-day-temps {
   grid-area: temps;
-  font-size: 32px;
+  font-size: 44px;
+  line-height: 1;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
 .board-hi { font-family: 'Berthold Akzidenz Grotesk BE Bold', Arial, sans-serif; }
-.board-lo { color: #8fb4e0; margin-left: 10px; }
+.board-lo { color: #8fb4e0; margin-left: 14px; }
 
 .board-day-cond {
   grid-area: cond;
   text-align: right;
-  font-size: 18px;
+  font-size: 26px;
+  line-height: 1.1;
   color: #b9c6d8;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* === NEARBY CITIES === */
-.board-nearby .board-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 2px 14px;
-}
-
-.board-city-row {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 20px;
-  height: 32px;
-}
-
-.board-city-row .board-icon {
-  width: 28px;
-  height: 28px;
-}
-
-.board-city-name {
-  flex: 1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -440,10 +378,10 @@
    tilt and glow are left off: the tile clips its edges and the Pi is tight. */
 .board-sports h2 {
   align-self: flex-start;
-  margin: 2px 0 16px 6px;
-  padding: 3px 18px;
-  font-size: 22px;
-  letter-spacing: 2px;
+  margin: 2px 0 14px 6px;
+  padding: 3px 22px;
+  font-size: 36px;
+  letter-spacing: 3px;
   color: #fff;
   background: #6b1a2e;
   border: 3px solid #f3ede0;
@@ -476,7 +414,7 @@
   align-items: center;
   gap: 10px;
   padding: 0.7cqh 4cqw;
-  font-size: min(12cqh, 5.4cqw);
+  font-size: min(14cqh, 6cqw);
   color: #131113;
   background: repeating-linear-gradient(0deg, rgba(70, 50, 20, 0.05) 0 1px, transparent 1px 3px), #f8f4ea;
   border-bottom: 3px solid #131113;
@@ -514,7 +452,7 @@
   align-items: center;
   gap: 2.5cqw;
   padding: 0 4cqw;
-  font-size: min(20cqh, 9cqw);
+  font-size: min(22cqh, 11cqw);
 }
 
 .board-team + .board-team { border-top: 2px solid #2c2c2c; }
@@ -596,7 +534,7 @@
 .board-game-line {
   flex: none;
   padding: 0.7cqh 4cqw;
-  font-size: min(11cqh, 5cqw);
+  font-size: min(13cqh, 5.5cqw);
   font-weight: bold;
   color: #fff;
   background: #123aa8 radial-gradient(rgba(0, 0, 0, 0.28) 1.3px, transparent 1.8px) 0 0 / 7px 7px;
@@ -607,7 +545,7 @@
 }
 
 /* Small cards drop the live situation and the records first. */
-@container (max-height: 149px) {
+@container (max-height: 169px) {
   .board-game-line { display: none; }
 }
 
@@ -618,7 +556,7 @@
 /* === ALERT STATEMENT === */
 /* Filled like the bar under the clock, so it reads as temporary and important:
    gold with dark type, or red with light type for a warning. */
-.board-statement { display: none; --alert: #ffd166; --ink: #111a2b; border-radius: 8px; padding: 12px 16px; }
+.board-statement { display: none; --alert: #ffd166; --ink: #111a2b; border-radius: 8px; padding: 14px 20px; }
 .board-news.is-warning .board-statement { --alert: #b02d20; --ink: #eef2f7; }
 .board-news.has-statement .board-statement { display: block; margin-bottom: 14px; background: var(--alert); color: var(--ink); }
 #board .board-news .board-statement h2 { color: var(--ink); border-left-color: var(--ink); }
@@ -632,14 +570,14 @@
 
 /* === NEWS === */
 .board-story {
-  padding: 5px 0;
+  padding: 8px 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 .board-story-meta {
   display: flex;
   gap: 6px;
-  font-size: 15px;
+  font-size: 26px;
   color: #f0a49a;
   text-transform: uppercase;
   letter-spacing: 1px;
@@ -651,8 +589,8 @@
   font-weight: normal;
   color: #fff;
   background: rgba(231, 76, 60, 0.55);
-  border-radius: 3px;
-  padding: 0 5px;
+  border-radius: 4px;
+  padding: 0 10px;
 }
 
 .board-story-meta span {
@@ -661,8 +599,8 @@
 }
 
 .board-story-title {
-  font-size: 30px;
-  line-height: 1.15;
+  font-size: 44px;
+  line-height: 1.12;
   margin-top: 2px;
   display: -webkit-box;
   -webkit-line-clamp: 2;

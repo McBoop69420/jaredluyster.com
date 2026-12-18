@@ -17,14 +17,14 @@ var BOARD_MIDDAY_START_HOUR = 11;
 var BOARD_EVENING_START_HOUR = 18;
 var BOARD_TODAY_GAMES_HOUR = 12;    // before this, the board shows yesterday's finals
 var BOARD_SPORTS_MAX_PER_SCREEN = 6;   // at most, however tall the tile
-var BOARD_SPORTS_MIN_CARD_HEIGHT = 120; // a card shorter than this is too small to read
+var BOARD_SPORTS_MIN_CARD_HEIGHT = 180; // a card shorter than this is too small to read
 var BOARD_SPORTS_MAX_SCREENS = 3;   // per league
 var BOARD_SPORTS_SKIP = ['PWHL'];   // leagues the board never shows
-var BOARD_NEWS_COUNTS = { morning: 8, midday: 5, evening: 3 };
+var BOARD_NEWS_COUNTS = { morning: 4, midday: 3, evening: 2 };
 var BOARD_NEWS_REFRESH_MS = 5 * 60 * 1000;
 var BOARD_NEWS_ROTATE_MS = 60 * 1000;
 var BOARD_HOURLY_REFRESH_MS = 10 * 60 * 1000;
-var BOARD_HOURLY_HOURS = 8;
+var BOARD_HOURLY_HOURS = 6;
 
 // The page is always the board (the slideshow and the cycling 4-box layout are gone).
 function isBoardMode() {
@@ -129,8 +129,7 @@ function renderBoardCurrent() {
   const details = [
     ['Humidity', cc.humidity],
     ['Wind', cc.wind],
-    ['Gusts', cc.gusts],
-    ['Pressure', boardHas(cc.pressure) ? `${cc.pressure} in` : '']
+    ['Gusts', cc.gusts]
   ].filter(([, v]) => boardHas(v));
   boardSet('.board-current .board-body', `
     <div class="board-current-main">
@@ -197,21 +196,6 @@ async function refreshBoardHourly() {
   renderBoardHourly();
 }
 
-function renderBoardAlmanac() {
-  const almanac = weatherData?.almanac || {};
-  const uv = weatherData?.uvIndex?.current || {};
-  const moon = (almanac.moonphases || []).find((m) => m.moon && m.moon !== 'blank');
-  const cells = [
-    ['Sunrise', almanac.sunrisetoday],
-    ['Sunset', almanac.sunsettoday],
-    ['UV Index', boardHas(uv.uv) ? `${uv.uv} ${uv.word || ''}` : '']
-  ].filter(([, v]) => boardHas(v));
-  if (moon) cells.push([`${moon.moon} Moon`, moon.date]);
-  boardSet('.board-almanac .board-body', cells.length
-    ? cells.map(([k, v]) => `<div class="board-stat"><div class="board-stat-label">${boardEscape(k)}</div><div class="board-stat-value">${boardEscape(v)}</div></div>`).join('')
-    : '<div class="board-empty">Loading…</div>');
-}
-
 function renderBoardForecast() {
   const days = (weatherData?.extendedForecast?.days || []).filter((d) => boardHas(d.dayname));
   boardSet('.board-forecast .board-body', days.length
@@ -223,19 +207,6 @@ function renderBoardForecast() {
         <div class="board-day-cond">${boardEscape(d.cond)}</div>
       </div>`).join('')
     : '<div class="board-empty">Loading forecast…</div>');
-}
-
-function renderBoardNearby() {
-  const cities = (weatherData?.nearbyCities?.cities || []).filter((c) => !c.noReport && boardHas(c.temp))
-    .slice(0, 6);
-  boardSet('.board-nearby .board-body', cities.length
-    ? cities.map((c) => `
-      <div class="board-city-row">
-        ${boardIcon(c.icon)}
-        <span class="board-city-name">${boardEscape(c.cityname)}</span>
-        <span class="board-num">${boardEscape(c.temp)}°</span>
-      </div>`).join('')
-    : '<div class="board-empty">Loading nearby cities…</div>');
 }
 
 // Followed teams' leagues, fetched unfiltered: the main feed keeps only top-25
@@ -387,11 +358,11 @@ function renderBoardSports() {
   // One group (a league) at a time, at most three
   // screens each; a group that needs more than one splits its games evenly.
   const pages = [];
-  // As many as fit in two columns at a readable height: the morning tile is
+  // As many as fit in one column at a readable height: the morning tile is
   // short, so it holds fewer than the evening one.
   const body = document.querySelector('.board-sports .board-body');
   const rowsFit = body ? Math.floor((body.clientHeight - 8 + 18) / (BOARD_SPORTS_MIN_CARD_HEIGHT + 18)) : 3;
-  const perScreen = Math.max(2, Math.min(BOARD_SPORTS_MAX_PER_SCREEN, rowsFit * 2));
+  const perScreen = Math.max(2, Math.min(BOARD_SPORTS_MAX_PER_SCREEN, rowsFit));
   boardSportsGroups(boardLayout()).forEach((group) => {
     const games = group.games.slice(0, perScreen * BOARD_SPORTS_MAX_SCREENS);
     const size = Math.ceil(games.length / Math.ceil(games.length / perScreen));
@@ -467,15 +438,15 @@ function renderBoardStatement() {
   boardSet('.board-statement-text', String(alert.warningdesc).split(/\n\s*\n/)
     .map((p) => `<p>${boardEscape(p.replace(/\s+/g, ' ').trim())}</p>`).join(''));
 
-  const room = Math.floor(news.clientHeight * (boardLayout() === 'evening' ? 1 : 0.65)) - 92;
-  let size = 30;
+  const room = Math.floor(news.clientHeight * (boardLayout() === 'evening' ? 1 : 0.65)) - 130;
+  let size = 40;
   let line = 0;
   box.style.maxHeight = 'none';
-  for (; size >= 22; size -= 2) {
+  for (; size >= 30; size -= 2) {
     line = Math.round(size * 1.3);
     box.style.fontSize = `${size}px`;
     box.style.lineHeight = `${line}px`;
-    if (box.scrollHeight <= room || size === 22) break;
+    if (box.scrollHeight <= room || size === 30) break;
   }
   // A whole number of lines, so no line is cut through.
   const page = Math.floor(room / line) * line;
@@ -516,7 +487,7 @@ function renderBoardNews() {
   boardSet('.board-news .board-body', items.length
     ? items.map((item) => `
       <div class="board-story">
-        <div class="board-story-meta"><b>${boardEscape(item.label)}</b>${boardEscape(item.source || '')}<span>${boardEscape(boardNewsTime(item.pubDate))}</span></div>
+        <div class="board-story-meta"><b>${boardEscape(item.label)}</b><span>${boardEscape(boardNewsTime(item.pubDate))}</span></div>
         <div class="board-story-title">${boardEscape(title(item))}</div>
       </div>`).join('')
     : '<div class="board-empty">Loading news…</div>');
@@ -530,9 +501,7 @@ function renderBoard() {
     renderBoardHeader,
     renderBoardCurrent,
     renderBoardHourly,
-    renderBoardAlmanac,
     renderBoardForecast,
-    renderBoardNearby,
     renderBoardSports,
     renderBoardStatement,
     renderBoardNews
