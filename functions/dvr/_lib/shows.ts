@@ -1382,5 +1382,181 @@ export const SHOWS: Show[] = [
         "duration": 2834
       }
     ]
+  },
+  {
+    "key": "100-objects",
+    "title": "A History of the United States in 100 Objects",
+    "channel": "99% Invisible",
+    "channelUrl": "https://www.youtube.com/@99pi",
+    "episodes": [
+      {
+        "id": "xbDo3taLEz4",
+        "label": "#1",
+        "title": "The Century Safe",
+        "duration": 1806
+      },
+      {
+        "id": "WjzEsYDKax4",
+        "label": "#2",
+        "title": "60-Degree Screw",
+        "duration": 2137
+      },
+      {
+        "id": "iujYSkggPp8",
+        "label": "#3",
+        "title": "The Pension Files",
+        "duration": 2605
+      },
+      {
+        "id": "n4EwNYgr6k0",
+        "label": "#4",
+        "title": "Lowe's Gas Bag",
+        "duration": 2335
+      },
+      {
+        "id": "EUCUQ0b9FYI",
+        "label": "#5",
+        "title": "Blue Back Speller",
+        "duration": 2756
+      },
+      {
+        "id": "1Hwqaa3fCDY",
+        "label": "#6",
+        "title": "Sharpened Screwdriver",
+        "duration": 2429
+      },
+      {
+        "id": "H6RpSQOLuzs",
+        "label": "#7",
+        "title": "The Otis Pamphlet",
+        "duration": 2247
+      },
+      {
+        "id": "YqMH2cZRMwY",
+        "label": "#8",
+        "title": "Billy Possum",
+        "duration": 2171
+      },
+      {
+        "id": "HgPjLNFZ0es",
+        "label": "#9",
+        "title": "Missing Children Milk Carton",
+        "duration": 2033
+      },
+      {
+        "id": "Bl0WHvgnhUI",
+        "label": "#10",
+        "title": "Nunchaku",
+        "duration": 2186
+      },
+      {
+        "id": "k-o3ivAZiaU",
+        "label": "#11",
+        "title": "Brannock Device",
+        "duration": 1663
+      },
+      {
+        "id": "aq3zr-rma9A",
+        "label": "#12",
+        "title": "Negro Cloth",
+        "duration": 2271
+      },
+      {
+        "id": "Jg81nLWl7u8",
+        "label": "#13",
+        "title": "The Sand Letters",
+        "duration": 2921
+      },
+      {
+        "id": "Kr3_N0DIEEo",
+        "label": "#14",
+        "title": "Basketball Sleeve",
+        "duration": 2511
+      },
+      {
+        "id": "DxabZZs_oh4",
+        "label": "#15",
+        "title": "Bundy Clock",
+        "duration": 2262
+      },
+      {
+        "id": "mhAFWB4Aak4",
+        "label": "#16",
+        "title": "Wheel of Fortune Dalmatian",
+        "duration": 2813
+      },
+      {
+        "id": "beH20iunvPs",
+        "label": "#17",
+        "title": "M43 Field Jacket",
+        "duration": 2484
+      },
+      {
+        "id": "znmX0wG9K2A",
+        "label": "#18",
+        "title": "Hair Relaxer",
+        "duration": 2105
+      },
+      {
+        "id": "jU9P9CR2OsY",
+        "label": "#19",
+        "title": "Western Electric 500 Series",
+        "duration": 2331
+      },
+      {
+        "id": "PJKzCYAWNxA",
+        "label": "#20",
+        "title": "AA Sobriety Chip",
+        "duration": 3178
+      },
+      {
+        "id": "UjD2dWEpFmk",
+        "label": "#21",
+        "title": "Window from the House of D",
+        "duration": 2224
+      },
+      {
+        "id": "TUp44J5wojk",
+        "label": "#22",
+        "title": "AOL Disc",
+        "duration": 2054
+      },
+      {
+        "id": "_69mYnA3S2w",
+        "label": "#23",
+        "title": "Coin From the Ship of Gold",
+        "duration": 2435
+      },
+      {
+        "id": "Cm6vKzpXHJo",
+        "label": "#24",
+        "title": "White House Solar Panels",
+        "duration": 2368
+      },
+      {
+        "id": "cw1PwAwa9wU",
+        "label": "#25",
+        "title": "Beaded Moccasin",
+        "duration": 2977
+      },
+      {
+        "id": "q64opdZ3Pvs",
+        "label": "#26",
+        "title": "Purity Ring",
+        "duration": 2445
+      },
+      {
+        "id": "MLs60B5oR3Y",
+        "label": "#27",
+        "title": "Desert Storm Trading Cards",
+        "duration": 2371
+      },
+      {
+        "id": "cZmUy0Zry9k",
+        "label": "#28",
+        "title": "Original Johnny Appleseed Tree",
+        "duration": 1860
+      }
+    ]
   }
 ];

@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 // Each show: its playlists, read in order; a video already seen in an earlier playlist is skipped.
 // The first playlist sets the order; later ones only add what it lacks (newer series), so put the
 // complete "all episodes" playlist first and the per-series ones after it.
+// `reverse` flips a playlist that lists its newest video first (a series still being posted).
 // `extras` are episodes in no playlist this script can read in full (a playlist page lists only
 // its first 100 videos) or that the show's playlist puts out of order, each placed after the
 // episode labelled `after` (or before the one labelled `before`). An extra can give its own `label`
@@ -72,6 +73,17 @@ const SHOWS = [
     ],
     describe: describeEp,
   },
+  {
+    key: "100-objects",
+    title: "A History of the United States in 100 Objects",
+    channel: "99% Invisible",
+    channelUrl: "https://www.youtube.com/@99pi",
+    playlists: ["PLgM0gYv7Sm1M6IwGaKNETyQLC7IO644py"], // 100 Objects, newest first
+    reverse: true,
+    // The numbered objects only: the playlist also holds the series trailer.
+    keep: (title) => /^100 objects #\d+:/i.test(title),
+    describe: describeObject,
+  },
 ];
 
 const OUT = fileURLToPath(new URL("../functions/dvr/_lib/shows.ts", import.meta.url));
@@ -82,6 +94,12 @@ const UA = { "User-Agent": "Mozilla/5.0", "Accept-Language": "en-US,en;q=0.9" };
 export function describeEp(raw) {
   const m = raw.replace(/\s+/g, " ").trim().match(/^(.*?)\s*\|\|.*?\bep(?:isode)?\s*(\d+)\s*$/i);
   return m ? { label: `Ep ${+m[2]}`, name: m[1] } : { label: "", name: "" };
+}
+
+// "100 Objects #18: Hair Relaxer" -> { label: "#18", name: "Hair Relaxer" }
+export function describeObject(raw) {
+  const m = raw.replace(/\s+/g, " ").trim().match(/^100 objects\s*#(\d+):\s*(.*)$/i);
+  return m ? { label: `#${+m[1]}`, name: m[2].replace(/^["“]+|["”]+$/g, "") } : { label: "", name: "" };
 }
 
 // "Season 6, Episode 5 - 'H.' | Full Episode | Taskmaster" -> { label: "S6E5", name: "H." }
@@ -145,6 +163,7 @@ async function build(show) {
   const episodes = [];
   for (const id of show.playlists) {
     const videos = await readPlaylist(id);
+    if (show.reverse) videos.reverse();
     let added = 0;
     for (const v of videos) {
       if (seen.has(v.id) || !show.keep(v.title)) continue;
