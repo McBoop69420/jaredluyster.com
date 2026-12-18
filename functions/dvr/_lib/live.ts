@@ -1,6 +1,6 @@
 // Shows the DVR adds by itself (no key, no sign-in): the Dan Le Batard Show's full streams, read
 // from the channel's public Streams tab, on air or finished (scheduled ones wait until they start),
-// and the full episodes of Zaslow Show 2.0 and Pablo Torre Finds Out, uploads read from each show's
+// and the full episodes of Zaslow Show 2.0 and every upload but Shorts and trailers from Pablo Torre Finds Out, uploads read from each show's
 // own channel's public feed, plus every upload but Shorts from William Osman, William Osman 2,
 // Safety Third and Football America. Shows from December 14, 2026 on join the queue. New videos only (the queue's
 // `imported` ids), so one you remove stays removed.
@@ -29,7 +29,8 @@ export const PABLO: FeedShow = {
   channel: "Pablo Torre Finds Out",
   channelUrl: "https://www.youtube.com/@PabloTorreFindsOut",
   channelId: "UCx3FZj77zMjFP4K_ig6dvnA",
-  episode: /\|\s*PTFO$/,
+  // Every upload but Shorts and trailers: bonus episodes (a Michigan football one) lack the "| PTFO" tag.
+  episode: /^(?!.*\btrailer\b)/i,
 };
 // These post nothing but full videos (and Shorts).
 const everyVideo = (channel: string, handle: string, channelId: string): FeedShow =>

@@ -504,16 +504,17 @@ test("holds a Zaslow episode until 5:30 PM Eastern on the day it's uploaded", ()
   assert.equal(at("2026-12-16T13:00:00Z"), 1); // the next morning
 });
 
-test("reads Pablo Torre Finds Out full episodes, not Shorts or other uploads", () => {
+test("reads Pablo Torre Finds Out full episodes, tagged or not, but not Shorts or trailers", () => {
   const at = "2026-12-15T10:00:00+00:00";
   const short = entry("ptfoshort01", "A clip | PTFO", at).replace("<title>", '<link href="https://www.youtube.com/shorts/ptfoshort01"/><title>');
   const feed = "<feed>" + [
     entry("ptfofull001", "Dissecting LIV Golf, with Alan Shipnuck | PTFO", at),
     short,
     entry("ptfoother01", "A trailer", at),
+    entry("ptfobonus01", "Documenting Michigan Football's Year from Hell", at),
     entry("ptfoold0001", "An older one | PTFO", "2026-12-11T10:00:00+00:00"),
   ].join("") + "</feed>";
-  assert.deepEqual(parseFeed(feed, PABLO).map((i) => i.id), ["ptfofull001"]);
+  assert.deepEqual(parseFeed(feed, PABLO).map((i) => i.id), ["ptfofull001", "ptfobonus01"]);
 });
 
 test("takes every upload but Shorts from the Osman channels, Safety Third and Football America", () => {

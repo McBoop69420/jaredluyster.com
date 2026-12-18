@@ -74,8 +74,8 @@ every 5 minutes) and takes in the one on air and any finished
 since December 14, 2026.
 It does the same with Zaslow Show 2.0's full episodes ("FULL SHOW" or "PART ONE"/"TWO" uploads
 on that show's own channel, read from its public feed; each one waits until 5:30 PM Eastern on the
-day it's uploaded), and with Pablo Torre Finds Out's ("| PTFO"
-uploads, not Shorts). From William Osman, William Osman 2, Safety Third and Football America it
+day it's uploaded), and with Pablo Torre Finds Out's (every
+upload but Shorts and trailers). From William Osman, William Osman 2, Safety Third and Football America it
 takes every upload that isn't a Short.
 
 Shows on YouTube that the DVR follows one episode at a time (Taskmaster and Road Quest) come from a
