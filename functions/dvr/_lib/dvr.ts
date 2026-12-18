@@ -340,7 +340,8 @@ export function importPlaylist(queue: Queue, playlist: Playlist, now: Date): { q
 // ---------- shows: a YouTube series watched in order, one episode in the queue at a time ----------
 
 export type Episode = { id: string; label: string; title: string; duration: number };
-export type Show = { key: string; title: string; channel: string; channelUrl: string; episodes: Episode[] };
+// `loop`: after the last episode the show starts over from the first, rather than waiting.
+export type Show = { key: string; title: string; channel: string; channelUrl: string; episodes: Episode[]; loop?: boolean };
 
 function episodeItem(show: Show, ep: Episode): VideoInfo {
   const name = [show.title, ep.label].filter(Boolean).join(" ");
@@ -362,7 +363,8 @@ function queueEpisode(queue: Queue, show: Show, ep: Episode, now: Date): Queue {
 
 // Brings each followed show up to date: queues its current episode if it isn't yet, and moves on to
 // the next episode once the current one is watched or taken off the queue (that is how you skip
-// one). After the last episode the show waits, and picks up again when the catalog gains more.
+// one). After the last episode the show waits, and picks up again when the catalog gains more, or
+// starts over from the first episode if the show loops.
 // Returns null when nothing changed.
 export function syncShows(queue: Queue, catalog: Show[], now: Date): Queue | null {
   let q = queue;
@@ -376,7 +378,7 @@ export function syncShows(queue: Queue, catalog: Show[], now: Date): Queue | nul
     if (f.queued) {
       const item = q.items.find((i) => i.id === f.current);
       if (item && !item.watched) return;
-      const next = show.episodes[idx + 1];
+      const next = show.episodes[idx + 1] ?? (show.loop ? show.episodes[0] : undefined);
       if (!next) return;
       f = { ...f, current: next.id, queued: false };
     }

@@ -12,6 +12,8 @@ import { fileURLToPath } from "node:url";
 // Each show: its playlists, read in order; a video already seen in an earlier playlist is skipped.
 // The first playlist sets the order; later ones only add what it lacks (newer series), so put the
 // complete "all episodes" playlist first and the per-series ones after it.
+// `loop` makes the show start over from its first episode after the last, instead of waiting for
+// new ones.
 // `reverse` flips a playlist that lists its newest video first (a series still being posted).
 // `extras` are episodes in no playlist this script can read in full (a playlist page lists only
 // its first 100 videos) or that the show's playlist puts out of order, each placed after the
@@ -65,6 +67,7 @@ const SHOWS = [
     channel: "LoadingReadyRun",
     channelUrl: "https://www.youtube.com/@loadingreadyrun",
     playlists: ["PLV_qemO0oath2Wpt7-8jQMT2yChOf9mjs"], // Road Quest
+    loop: true,
     // The twelve episodes, with the pilot (last in the playlist) first. The playlist also holds a
     // Q&A, backer shoutouts and ten days of dashcam footage, which are left out.
     keep: (title) => /\|\|\s*road quest ep\s*\d+\s*$/i.test(title),
@@ -186,7 +189,7 @@ async function build(show) {
     seen.add(x.id);
   }
   for (const e of episodes) if (show.labels?.[e.id]) e.label = show.labels[e.id];
-  return { key: show.key, title: show.title, channel: show.channel, channelUrl: show.channelUrl, episodes };
+  return { key: show.key, title: show.title, channel: show.channel, channelUrl: show.channelUrl, ...(show.loop ? { loop: true } : {}), episodes };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

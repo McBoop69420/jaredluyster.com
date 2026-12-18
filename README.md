@@ -81,7 +81,8 @@ takes every upload that isn't a Short.
 Shows on YouTube that the DVR follows one episode at a time (Taskmaster, Road Quest and 99% Invisible's 100 Objects) come from a
 catalog in the repo, `functions/dvr/_lib/shows.ts`. When a new series is posted, add its playlist
 to `scripts/dvr-show-catalog.mjs`, run `node scripts/dvr-show-catalog.mjs`, and push; a show you
-were caught up on picks up the new episodes by itself.
+were caught up on picks up the new episodes by itself. A show with `loop: true` in that script (Road Quest) starts over from its first episode
+after the last, instead of waiting.
 
 ## Tests
 

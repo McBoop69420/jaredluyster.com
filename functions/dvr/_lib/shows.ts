@@ -1302,6 +1302,7 @@ export const SHOWS: Show[] = [
     "title": "Road Quest",
     "channel": "LoadingReadyRun",
     "channelUrl": "https://www.youtube.com/@loadingreadyrun",
+    "loop": true,
     "episodes": [
       {
         "id": "ZxTnogTT99k",

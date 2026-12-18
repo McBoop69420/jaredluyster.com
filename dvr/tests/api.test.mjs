@@ -356,6 +356,13 @@ test("shows: one episode queued at a time, watched or skipped moves on, the end 
   assert.equal(q.shows[0].current, "ep4aaaaaaaa");
   assert.equal(q.items[0].id, "ep4aaaaaaaa");
 
+  // A looping show starts over from its first episode instead of waiting.
+  const looping = { ...SHOW, loop: true };
+  q = syncShows(applyPatch(q, "ep4aaaaaaaa", { watched: true }, t), [{ ...grown, loop: true }], t);
+  assert.equal(q.shows[0].current, "ep1aaaaaaaa");
+  assert.deepEqual([q.items[0].id, q.items[0].watched], ["ep1aaaaaaaa", false], "the first episode is back, unwatched");
+  assert.equal(syncShows(q, [looping], t), null, "and it waits there like any other episode");
+
   // Removing the episode that's up skips it.
   let r = followShow(emptyQueue(), [SHOW], "panel", "ep1aaaaaaaa", t);
   r = syncShows(removeVideo(r, "ep1aaaaaaaa"), [SHOW], t);
