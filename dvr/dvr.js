@@ -292,7 +292,7 @@
     var pl = state.playlist;
     sec.appendChild(h("p", { class: "meta source" }, pl
       ? "Videos you save to your YouTube playlist “" + pl.title + "” land here too. Checked " + ago(pl.syncedAt) + "."
-      : "Paste links here. Videos saved to a private YouTube playlist named “DVR” will land here once its sync is set up."));
+      : "Paste links here."));
     if (!list.length) {
       sec.appendChild(h("p", { class: "empty", text: "Your queue is empty. Paste a YouTube link above, or anywhere on this page." }));
     } else {
