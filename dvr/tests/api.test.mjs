@@ -210,49 +210,22 @@ test("bad links, missing videos, and embedding-blocked videos", async () => {
   assert.equal((await call(e, "queue/zzzzzzzzzzz", { method: "PATCH", body: { watched: true } })).status, 404);
 });
 
-test("serves the Plex snapshot and its posters", async () => {
-  const bucket = fakeR2();
-  await bucket.put("plex.json", JSON.stringify({ version: 1, syncedAt: "2026-12-09T12:00:00Z", libraries: [] }));
-  await bucket.put("plex-thumbs/42-1700000000.jpg", "JPEG");
-  const e = env({}, bucket);
-  const body = await (await call(e, "state")).json();
-  assert.equal(body.plex.syncedAt, "2026-12-09T12:00:00Z");
-  const thumb = await call(e, "thumb/42-1700000000.jpg");
-  assert.equal(thumb.status, 200);
-  assert.equal(thumb.headers.get("Content-Type"), "image/jpeg");
-  assert.equal((await call(e, "thumb/43-1.jpg")).status, 404);
-  assert.equal((await call(e, "thumb/..%2Fqueue.json")).status, 404);
-});
-
-test("hands out a shared Plex server's play details, and nothing else", async () => {
+test("Plex is switched off: no snapshot, nothing playable, no posters or play details", async () => {
   const bucket = fakeR2();
   const mm = "723907fad36c43199aa5f3944061be00aaaaaaaa";
   const uri = "https://203-0-113-9.723907fad36c43199aa5f3944061be00.plex.direct:32400";
-  await bucket.put("plex-play.json", JSON.stringify({
-    servers: [
-      { machineId: mm, name: "Mighty Mouse", token: "share-Token_123", uris: [uri, "https://evil.example.com", "http://203.0.113.9:32400"] },
-      { machineId: "bad id", name: "x", token: "share-Token_123", uris: [uri] },
-      { machineId: "b".repeat(40), name: "no token", token: "", uris: [uri] },
-      { machineId: "c".repeat(40), name: "no usable address", token: "share-Token_123", uris: ["https://example.com"] },
-    ],
-  }));
+  await bucket.put("plex.json", JSON.stringify({ version: 1, syncedAt: "2026-12-09T12:00:00Z", libraries: [] }));
+  await bucket.put("plex-thumbs/42-1700000000.jpg", "JPEG");
+  await bucket.put("plex-play.json", JSON.stringify({ servers: [{ machineId: mm, name: "Mighty Mouse", token: "share-Token_123", uris: [uri] }] }));
   const e = env({}, bucket);
   const state = await (await call(e, "state")).json();
-  assert.deepEqual(state.plexPlay, [mm], "state lists playable servers by id only");
+  assert.equal(state.plex, null);
+  assert.deepEqual(state.plexPlay, []);
   assert.ok(!JSON.stringify(state).includes("share-Token_123"), "no token in state");
+  assert.equal((await call(e, "thumb/42-1700000000.jpg")).status, 404);
+  assert.equal((await call(e, `play/${mm}`)).status, 404);
 
-  const res = await call(e, `play/${mm}`);
-  assert.equal(res.status, 200);
-  assert.equal(res.headers.get("Cache-Control"), "private, no-store");
-  assert.deepEqual(await res.json(), { machineId: mm, name: "Mighty Mouse", token: "share-Token_123", uris: [uri] });
-  assert.equal((await call(e, `play/${"c".repeat(40)}`)).status, 404);
-  assert.equal((await call(e, "play/..%2Fplex-play.json")).status, 404);
-  assert.equal((await call(e, `play/${mm}`, { method: "DELETE" })).status, 405);
-  assert.equal((await call(env(), "state").then((r) => r.json())).plexPlay.length, 0, "no file, nothing playable");
-
-  // Production host without an Access token gets nothing.
-  assert.equal((await call(e, `play/${mm}`, { host: PROD })).status, 401);
-
+  // The parser stays for when Plex comes back.
   assert.deepEqual(normalizePlexPlay({ servers: [{ machineId: "d".repeat(40), token: "tok12345", uris: ["http://127.0.0.1:32400"] }] })[0].uris, ["http://127.0.0.1:32400"], "local dev address");
   assert.deepEqual(normalizePlexPlay(null), []);
 });

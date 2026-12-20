@@ -74,6 +74,10 @@ const PLEX_KEY = "plex.json";
 const PLAYLIST_KEY = "youtube-playlist.json"; // written by scripts/dvr-youtube-sync.mjs
 const PLAY_KEY = "plex-play.json"; // written by scripts/dvr-plex-sync.ps1
 const MAX_BODY = 4096;
+// Plex is switched off for now: YouTube only. The state never carries a Plex snapshot or playable
+// servers, and the poster and play routes answer 404. Set true to bring it all back (the sync job
+// on JARED-SERVER keeps writing the files).
+const PLEX_ENABLED = false;
 
 export const onRequest = async (context: Context): Promise<Response> => {
   const { request, env } = context;
@@ -100,7 +104,7 @@ export const onRequest = async (context: Context): Promise<Response> => {
 
   if (seg.length === 1 && seg[0] === "state") {
     if (method !== "GET") return json({ error: "method-not-allowed" }, 405, { Allow: "GET" });
-    const [read, plex, playlist, play, live] = await Promise.all([readQueue(bucket), readPlex(bucket), readPlaylist(bucket), readPlay(bucket), readLive(bucket, new Date())]);
+    const [read, plex, playlist, play, live] = await Promise.all([readQueue(bucket), PLEX_ENABLED ? readPlex(bucket) : null, readPlaylist(bucket), PLEX_ENABLED ? readPlay(bucket) : [], readLive(bucket, new Date())]);
     let queue = read.queue;
     const catchUp = (q: Queue): Queue | null => {
       const now = new Date();
@@ -191,7 +195,7 @@ export const onRequest = async (context: Context): Promise<Response> => {
     return json({ error: "method-not-allowed" }, 405, { Allow: "POST, DELETE" });
   }
 
-  if (seg.length === 2 && seg[0] === "thumb" && isThumbName(seg[1])) {
+  if (PLEX_ENABLED && seg.length === 2 && seg[0] === "thumb" && isThumbName(seg[1])) {
     if (method !== "GET") return json({ error: "method-not-allowed" }, 405, { Allow: "GET" });
     const obj = await bucket.get(`plex-thumbs/${seg[1]}`);
     if (!obj) return json({ error: "not-found" }, 404);
@@ -205,7 +209,7 @@ export const onRequest = async (context: Context): Promise<Response> => {
     });
   }
 
-  if (seg.length === 2 && seg[0] === "play" && isMachineId(seg[1])) {
+  if (PLEX_ENABLED && seg.length === 2 && seg[0] === "play" && isMachineId(seg[1])) {
     if (method !== "GET") return json({ error: "method-not-allowed" }, 405, { Allow: "GET" });
     const server = (await readPlay(bucket)).find((s) => s.machineId === seg[1]);
     if (!server) return json({ error: "not-found" }, 404);

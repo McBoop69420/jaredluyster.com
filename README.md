@@ -33,7 +33,7 @@ Tunnel; `radio/` here is only the player page), `bcs.jaredluyster.com` (`bcs-web
 | social. | `social/` | `functions/social/api` → R2 |
 | comic. | `comic/` | `functions/comic/api` → R2 (public reader, private planner) |
 | fhcondos. | `fhcondos/` | `functions/fhcondos/api` → R2 |
-| dvr. | `dvr/` | `functions/dvr/api` → R2 (YouTube queue, Plex snapshot) |
+| dvr. | `dvr/` | `functions/dvr/api` → R2 (YouTube queue; Plex is switched off) |
 | dashboard. | `dashboard/` | `functions/dashboard/api` → Open-Meteo, NWS, RainViewer, ESPN, NPR (public, keyless, no storage) |
 | redzone. | `redzone/` | `functions/redzone/api` (bet store not configured; answers 503) |
 | qr., rebuild., wintergreen., radio. | same names | none |
@@ -58,10 +58,10 @@ The push is what redeploys.
 
 One more runs from the main checkout and never commits:
 
-- **DVR Plex Sync** (every 15 minutes): `scripts/dvr-plex-sync.ps1` reads the local Plex server, and any
-  server a friend shares with this Plex account, and uploads a library snapshot and posters to the
-  private `jaredluyster-dvr` bucket for dvr, plus what the page needs to stream a shared server's
-  movies and shows itself (`plex-play.json`).
+- **DVR Plex Sync** (every 15 minutes): `scripts/dvr-plex-sync.ps1`. The DVR is YouTube only for now:
+  `PLEX_ENABLED` is `false` in `functions/dvr/api/[[path]].ts`, so the API ignores what this uploads and
+  the page shows no Plex. Stop the Scheduled Task on JARED-SERVER if you don't want it running; set the
+  flag to `true` to bring Plex back.
 
 The videos in a private YouTube playlist named "DVR" (YouTube lets no app read Watch Later) are sent to
 the queue by hand from the Mac: double-click `scripts/dvr-sync.command` (needs Node). One-time setup: a

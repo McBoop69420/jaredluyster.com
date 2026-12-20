@@ -129,7 +129,6 @@
     var nav = $("nav");
     var links = [h("a", { href: "#continue", text: "Continue" }), h("a", { href: "#youtube", text: "YouTube" })];
     var libs = state.plex && Array.isArray(state.plex.libraries) ? state.plex.libraries : [];
-    if (!libs.length) links.push(h("a", { href: "#plex", text: "Plex" }));
     libs.forEach(function (lib) { links.push(h("a", { href: "#lib-" + lib.key, text: libLabel(lib) })); });
     nav.replaceChildren.apply(nav, links);
   }
@@ -390,10 +389,7 @@
     var wrap = h("div", { id: "plex" });
     var plex = state.plex;
     if (!plex || !Array.isArray(plex.libraries)) {
-      var sec = section("plex-empty", "Plex", null);
-      sec.appendChild(h("p", { class: "note", text: "Plex hasn't synced yet. The sync job on JARED-SERVER sends your libraries here every 15 minutes." }));
-      wrap.appendChild(sec);
-      return wrap;
+      return wrap; // Plex is off (the API sends no snapshot): nothing to show
     }
     plex.libraries.forEach(function (lib) {
       var items = Array.isArray(lib.items) ? lib.items : [];
