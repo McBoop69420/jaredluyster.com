@@ -2,7 +2,7 @@
 // from the channel's public Streams tab, on air or finished (scheduled ones wait until they start),
 // and the full episodes of Zaslow Show 2.0 and every upload but Shorts and trailers from Pablo Torre Finds Out, uploads read from each show's
 // own channel's public feed, plus every upload but Shorts from William Osman, William Osman 2,
-// Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis and Johnny Harris. Shows from December 14, 2026 on join the queue. New videos only (the queue's
+// Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis and Johnny Harris. Shows from December 14, 2026 on join the queue, and so does each channel's latest video however old. New videos only (the queue's
 // `imported` ids), so one you remove stays removed.
 //
 // Helpers only (no onRequest*), so Pages doesn't turn it into a route.
@@ -83,19 +83,23 @@ export function parseStreams(html: string): PlaylistItem[] {
 // Eastern wall-clock time as "YYYY-MM-DD HH:MM", so two of them compare as text.
 const eastern = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York", dateStyle: "short", timeStyle: "short" });
 
-// A show's feed, newest first. The upload time dates each one (these titles carry no year).
+// A show's feed, newest first. The upload time dates each one (these titles carry no year). Every
+// upload since the first day is taken, plus the show's latest episode whenever it was posted, so a
+// channel added later starts with one video in the queue instead of an empty slot.
 export function parseFeed(xml: string, show: FeedShow, now = new Date()): PlaylistItem[] {
-  const items: PlaylistItem[] = [];
+  const found: { item: PlaylistItem; published: number }[] = [];
   for (const entry of xml.split("<entry>").slice(1)) {
     const id = entry.match(/<yt:videoId>([^<]+)<\/yt:videoId>/)?.[1];
     const title = entry.match(/<title>([^<]*)<\/title>/)?.[1]?.replace(/&(?:amp|lt|gt|quot|apos|#39);/g, (e) => XML_ENTITIES[e]).trim();
     const published = Date.parse(entry.match(/<published>([^<]+)<\/published>/)?.[1] ?? "");
-    // Since midnight on the first day, Eastern time. Shorts are clips, whatever they're titled.
-    if (entry.includes("youtube.com/shorts/") || !isVideoId(id) || !title || !show.episode.test(title) || !(published >= SINCE + 5 * 3600 * 1000)) continue;
+    // Shorts are clips, whatever they're titled.
+    if (entry.includes("youtube.com/shorts/") || !isVideoId(id) || !title || !show.episode.test(title) || !(published > 0)) continue;
     if (show.notBefore && eastern.format(now) < `${eastern.format(published).slice(0, 10)} ${show.notBefore}`) continue;
-    items.push({ id, title, channel: show.channel, channelUrl: show.channelUrl, embeddable: true, addedAt: "", duration: 0 });
+    found.push({ item: { id, title, channel: show.channel, channelUrl: show.channelUrl, embeddable: true, addedAt: "", duration: 0 }, published });
   }
-  return items;
+  const latest = Math.max(0, ...found.map((f) => f.published));
+  // Since midnight on the first day, Eastern time.
+  return found.filter((f) => f.published >= SINCE + 5 * 3600 * 1000 || f.published === latest).map((f) => f.item);
 }
 
 // The latest episode each feed show had out before December 14, 2026 (two of Pablo Torre's), not yet

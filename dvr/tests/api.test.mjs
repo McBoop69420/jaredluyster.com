@@ -497,6 +497,12 @@ test("reads Pablo Torre Finds Out full episodes, tagged or not, but not Shorts o
   assert.deepEqual(parseFeed(feed, PABLO).map((i) => i.id), ["ptfofull001", "ptfobonus01"]);
 });
 
+test("a feed show always brings its latest video, however old, but not the older ones", () => {
+  const feed = "<feed>" + entry("latestold01", "Newest", "2026-11-20T19:00:00+00:00") + entry("olderold001", "Older", "2026-11-01T19:00:00+00:00") + "</feed>";
+  const show = FEED_SHOWS.find((s) => s.channel === "Johnny Harris");
+  assert.deepEqual(parseFeed(feed, show).map((i) => i.id), ["latestold01"]);
+});
+
 test("takes every upload but Shorts from the Osman channels, Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis and Johnny Harris", () => {
   const at = "2026-12-17T19:00:00+00:00";
   const short = entry("osmnshort01", "A Short", at).replace("<title>", '<link href="https://www.youtube.com/shorts/osmnshort01"/><title>');
