@@ -438,7 +438,7 @@ function renderBoardSports() {
     .map((group) => ({ ...group, games: group.games.filter((e) => !pinned.has(e.id)) }))
     .filter((group) => group.games.length);
   const html = groups.map((group) =>
-    `<div class="board-league">${boardEscape(group.league)}</div>` +
+    boardLeagueTag(group.league) +
     group.games.slice(0, BOARD_SPORTS_MAX_PER_LEAGUE).map((event) => boardGameRow(event)).join('')
   ).join('');
   const none = pinned.size ? '' : boardShowsYesterday() ? 'No finals from yesterday' : 'No games today';
@@ -447,6 +447,43 @@ function renderBoardSports() {
     ? `<div class="board-empty">${none}</div>`
     : '<div></div>'),
   18, fitBoardBars);
+  boardPinLeague();
+}
+
+function boardLeagueTag(name) {
+  return `<div class="board-league"><span>${boardEscape(name)}</span></div>`;
+}
+
+// The sticker over the sports scroll. It holds one league's name until the next
+// league's own sticker scrolls up to it, then moves up and out ahead of it. The
+// stickers are a strip in the h2, animated in step with the scroll.
+function boardPinLeague() {
+  const slot = document.querySelector('.board-sports h2');
+  const track = document.querySelector('.board-sports .board-track');
+  if (!slot || slot.__track === track) return;
+  slot.__track = track;
+  const copy = track?.firstElementChild;
+  const heads = copy ? [...copy.querySelectorAll('.board-league')] : [];
+  const names = heads.map((head) => head.textContent);
+  if (!track?.classList.contains('is-scrolling') || !heads.length) {
+    slot.innerHTML = boardLeagueTag(names[0] || 'Sports');
+    return;
+  }
+  // The first league again at the end, for where the loop comes round.
+  slot.innerHTML = `<div>${[...names, names[0]].map(boardLeagueTag).join('')}</div>`;
+  const loop = parseFloat(track.style.getPropertyValue('--loop'));
+  const height = slot.clientHeight;
+  const tops = heads.map((head) => head.offsetTop - heads[0].offsetTop).concat(loop);
+  const at = (scrolled, index) => ({ offset: scrolled / loop, transform: `translateY(${-index * height}px)` });
+  const frames = [at(0, 0)];
+  for (let i = 1; i < tops.length; i++) frames.push(at(tops[i] - height, i - 1), at(tops[i], i));
+  const push = slot.firstElementChild.animate(frames, {
+    duration: parseFloat(track.style.getPropertyValue('--dur')) * 1000,
+    delay: parseFloat(track.style.getPropertyValue('--delay')) * 1000,
+    iterations: Infinity
+  });
+  const scroll = track.getAnimations()[0];
+  scroll?.ready.then(() => { push.startTime = scroll.startTime; }).catch(() => {});
 }
 
 // A team's bar has to hold its abbreviation, rank and record. When they don't

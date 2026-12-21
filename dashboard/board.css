@@ -372,19 +372,6 @@
    header and a tilted status sticker, a torn bar in each team's colour, scores
    on a dot-matrix sign, and a blue dot strip for the live situation. Pins,
    tilt and glow are left off: the tile clips its edges and the Pi is tight. */
-.board-sports h2 {
-  align-self: flex-start;
-  margin: 2px 0 14px 6px;
-  padding: 3px 22px;
-  font-size: 36px;
-  letter-spacing: 3px;
-  color: #fff;
-  background: #6b1a2e;
-  border: 3px solid #f3ede0;
-  box-shadow: 5px 5px 0 #000;
-  transform: rotate(-1.5deg);
-}
-
 .board-sports .board-body { padding: 0 8px 8px 0; }
 
 /* Close late games, pinned above the scroll (js/close-games.js says which). */
@@ -648,16 +635,50 @@
   to { transform: translateY(calc(-1 * var(--loop))); }
 }
 
-/* The league's name, above its games. */
+/* The league's sticker, above its games. The one in the tile's h2 lies over
+   the top of the scroll and names the league on screen; the games, and their own
+   stickers, are masked out beneath it (boardPinLeague in js/board.js). */
 .board-league {
   flex: none;
-  padding-left: 14px;
-  font-family: 'Berthold Akzidenz Grotesk BE Bold', Arial, sans-serif;
-  font-size: 30px;
-  letter-spacing: 3px;
-  color: #8fb4e0;
-  border-left: 6px solid #3d7fd1;
+  height: var(--league-h);
 }
+
+.board-league span {
+  display: inline-block;
+  margin: 4px 0 0 6px;
+  padding: 3px 22px;
+  font-family: 'Berthold Akzidenz Grotesk BE Bold', Arial, sans-serif;
+  font-size: 36px;
+  line-height: 1.3;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #fff;
+  background: #6b1a2e;
+  border: 3px solid #f3ede0;
+  box-shadow: 5px 5px 0 #000;
+  transform: rotate(-1.5deg);
+}
+
+.board-sports { --league-h: 72px; }
+
+#board .board-sports h2 {
+  position: relative;
+  z-index: 1;
+  height: var(--league-h);
+  margin: 0 0 calc(-1 * var(--league-h));
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+}
+
+.board-sports .board-body.board-scroll {
+  -webkit-mask-image: linear-gradient(transparent var(--league-h), #000 var(--league-h), #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(transparent var(--league-h), #000 var(--league-h), #000 calc(100% - 22px), transparent);
+}
+
+/* With no scroll yet (loading, or no games) the message sits below the sticker. */
+.board-sports .board-empty { margin-top: var(--league-h); }
 
 /* === ALERT STATEMENT === */
 /* Filled like the bar under the clock, so it reads as temporary and important:
