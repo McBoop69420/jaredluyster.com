@@ -171,6 +171,18 @@ test("news falls back to a feed's last good items when it fails", async () => {
   assert.equal(second.national.items[0].title, "First");
 });
 
+test("national news is Google's top stories, newest first", async () => {
+  const item = (title, hour) =>
+    `<item><title>${title}</title><pubDate>Mon, 21 Dec 2026 ${hour}:00:00 GMT</pubDate></item>`;
+  espn.__setFetchForTests(fakeFetch([
+    ["news.google.com", () => new Response(`<rss>${item("Older", "10")}${item("Newer", "15")}</rss>`)],
+    ["feeds.npr.org", () => new Response(`<rss>${item("Npr", "09")}</rss>`)],
+  ]));
+  const news = await espn.produceNews({ query: {} });
+  assert.deepEqual(news.national.items.map((i) => i.title), ["Newer", "Older"]);
+  assert.equal(news.top, undefined);
+});
+
 test("a league that answers HTTP 400 is parked and not asked again", async () => {
   const fetchSpy = fakeFetch([["scoreboard", () => new Response("no", { status: 400 })]]);
   espn.__setFetchForTests(fetchSpy);

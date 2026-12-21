@@ -140,8 +140,6 @@
   padding-left: 14px;
 }
 
-.board-news h2 { color: #f0a49a; border-left-color: #e74c3c; }
-
 .board-empty {
   color: #7d8ba0;
   font-size: 34px;
@@ -635,15 +633,15 @@
   to { transform: translateY(calc(-1 * var(--loop))); }
 }
 
-/* The league's sticker, above its games. The one in the tile's h2 lies over
-   the top of the scroll and names the league on screen; the games, and their own
-   stickers, are masked out beneath it (boardPinLeague in js/board.js). */
-.board-league {
+/* A section's sticker, above its games or stories. The one in the tile's h2
+   lies over the top of the scroll and names the section on screen; the scroll,
+   and its own stickers, are masked out beneath it (boardPinTag in js/board.js). */
+.board-tag {
   flex: none;
-  height: var(--league-h);
+  height: var(--tag-h);
 }
 
-.board-league span {
+.board-tag span {
   display: inline-block;
   margin: 4px 0 0 6px;
   padding: 3px 22px;
@@ -660,25 +658,27 @@
   transform: rotate(-1.5deg);
 }
 
-.board-sports { --league-h: 72px; }
+.board-sports,
+.board-news { --tag-h: 72px; }
 
-#board .board-sports h2 {
+#board .board-tile > .board-pin {
+  flex: none;
   position: relative;
   z-index: 1;
-  height: var(--league-h);
-  margin: 0 0 calc(-1 * var(--league-h));
+  height: var(--tag-h);
+  margin: 0 0 calc(-1 * var(--tag-h));
   padding: 0;
   border: 0;
   overflow: hidden;
 }
 
-.board-sports .board-body.board-scroll {
-  -webkit-mask-image: linear-gradient(transparent var(--league-h), #000 var(--league-h), #000 calc(100% - 22px), transparent);
-  mask-image: linear-gradient(transparent var(--league-h), #000 var(--league-h), #000 calc(100% - 22px), transparent);
+.board-pin + .board-body.board-scroll {
+  -webkit-mask-image: linear-gradient(transparent var(--tag-h), #000 var(--tag-h), #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(transparent var(--tag-h), #000 var(--tag-h), #000 calc(100% - 22px), transparent);
 }
 
 /* With no scroll yet (loading, or no games) the message sits below the sticker. */
-.board-sports .board-empty { margin-top: var(--league-h); }
+.board-pin + .board-body .board-empty { margin-top: var(--tag-h); }
 
 /* === ALERT STATEMENT === */
 /* Filled like the bar under the clock, so it reads as temporary and important:
@@ -692,12 +692,11 @@
 #board .board-statement-text p:last-child { margin-bottom: 0; }
 /* Pads the last screenful so it can scroll to its own top. */
 .board-statement-text::after { content: ''; display: block; height: var(--tail, 0); }
-.board-news.statement-only > h2,
+#board .board-news.statement-only > h2,
 .board-news.statement-only > .board-body { display: none; }
 
 /* === NEWS === */
 .board-news { display: flex; flex-direction: column; }
-.board-news h2,
 .board-news .board-statement { flex: none; }
 .board-news .board-body { flex: 1; min-height: 0; }
 

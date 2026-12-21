@@ -19,7 +19,7 @@ It is a normal tool subdomain: `functions/_middleware.ts` serves this folder at
 |---|---|
 | `/dashboard/api/twc/...` | Open-Meteo (weather, forecast, UV), NWS (alerts), RainViewer (radar frames and tiles). `functions/dashboard/_lib/twc.mjs` answers in the response shapes the page was written for (the Weather Company API it was built on no longer issues keys). |
 | `/dashboard/api/sports` | ESPN scoreboards (`_lib/espn-news.mjs`) |
-| `/dashboard/api/news` | NPR feeds plus a Google News search for the home city (`_lib/espn-news.mjs`) |
+| `/dashboard/api/news` | Google News top stories (NPR if that fails), NPR topic feeds and a Google News search for the home city (`_lib/espn-news.mjs`) |
 
 Everything is public, read-only and keyless: there is no Access gate, no secret and no R2 bucket.
 Responses are cached at Cloudflare's edge per URL (weather 5-10 min, sports 1 min, news 5 min,

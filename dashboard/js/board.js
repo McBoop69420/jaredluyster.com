@@ -21,7 +21,7 @@ var BOARD_SPORTS_SKIP = ['PWHL'];   // leagues the board never shows
 // Close late games pinned above the scroll, by layout: the tile is shorter early in the day.
 var BOARD_CLOSE_MAX = { morning: 2, midday: 2, evening: 3 };
 var BOARD_LAYOUTS = { morning: 1, midday: 1, evening: 1 };   // the layout names
-var BOARD_NEWS_PER_FEED = 6;          // local and national each, interleaved
+var BOARD_NEWS_PER_FEED = 6;          // local and national each
 var BOARD_NEWS_REFRESH_MS = 5 * 60 * 1000;
 var BOARD_SCROLL_PX_PER_SEC = 30;    // how fast the sports and headlines tiles scroll
 var BOARD_HOURLY_REFRESH_MS = 10 * 60 * 1000;
@@ -438,7 +438,7 @@ function renderBoardSports() {
     .map((group) => ({ ...group, games: group.games.filter((e) => !pinned.has(e.id)) }))
     .filter((group) => group.games.length);
   const html = groups.map((group) =>
-    boardLeagueTag(group.league) +
+    boardTag(group.league) +
     group.games.slice(0, BOARD_SPORTS_MAX_PER_LEAGUE).map((event) => boardGameRow(event)).join('')
   ).join('');
   const none = pinned.size ? '' : boardShowsYesterday() ? 'No finals from yesterday' : 'No games today';
@@ -447,30 +447,35 @@ function renderBoardSports() {
     ? `<div class="board-empty">${none}</div>`
     : '<div></div>'),
   18, fitBoardBars);
-  boardPinLeague();
+  boardPinTag('.board-sports', 'Sports');
 }
 
-function boardLeagueTag(name) {
-  return `<div class="board-league"><span>${boardEscape(name)}</span></div>`;
+function boardTag(name) {
+  return `<div class="board-tag"><span>${boardEscape(name)}</span></div>`;
 }
 
-// The sticker over the sports scroll. It holds one league's name until the next
-// league's own sticker scrolls up to it, then moves up and out ahead of it. The
-// stickers are a strip in the h2, animated in step with the scroll.
-function boardPinLeague() {
-  const slot = document.querySelector('.board-sports h2');
-  const track = document.querySelector('.board-sports .board-track');
-  if (!slot || slot.__track === track) return;
-  slot.__track = track;
+// The sticker over a scrolling tile. It names the section on screen until the
+// next section's own sticker scrolls up to it, then moves up and out ahead of
+// it. The stickers are a strip in the h2, animated in step with the scroll.
+function boardPinTag(tile, fallback) {
+  const slot = document.querySelector(`${tile} > .board-pin`);
+  const track = document.querySelector(`${tile} .board-track`);
+  // Hidden (an alert statement covers the headlines): draw it when it is back.
+  if (!slot || !slot.clientHeight) return;
+  // A tile that was hidden starts its scroll over, as a new animation.
+  const scroll = track?.getAnimations()[0];
+  const key = scroll || track;
+  if (slot.__key === key && slot.firstElementChild) return;
+  slot.__key = key;
   const copy = track?.firstElementChild;
-  const heads = copy ? [...copy.querySelectorAll('.board-league')] : [];
+  const heads = copy ? [...copy.querySelectorAll('.board-tag')] : [];
   const names = heads.map((head) => head.textContent);
   if (!track?.classList.contains('is-scrolling') || !heads.length) {
-    slot.innerHTML = boardLeagueTag(names[0] || 'Sports');
+    slot.innerHTML = boardTag(names[0] || fallback);
     return;
   }
-  // The first league again at the end, for where the loop comes round.
-  slot.innerHTML = `<div>${[...names, names[0]].map(boardLeagueTag).join('')}</div>`;
+  // The first section again at the end, for where the loop comes round.
+  slot.innerHTML = `<div>${[...names, names[0]].map(boardTag).join('')}</div>`;
   const loop = parseFloat(track.style.getPropertyValue('--loop'));
   const height = slot.clientHeight;
   const tops = heads.map((head) => head.offsetTop - heads[0].offsetTop).concat(loop);
@@ -482,7 +487,6 @@ function boardPinLeague() {
     delay: parseFloat(track.style.getPropertyValue('--delay')) * 1000,
     iterations: Infinity
   });
-  const scroll = track.getAnimations()[0];
   scroll?.ready.then(() => { push.startTime = scroll.startTime; }).catch(() => {});
 }
 
@@ -548,27 +552,24 @@ function renderBoardStatement() {
 
 function renderBoardNews() {
   const data = typeof newsData !== 'undefined' ? newsData : null;
-  // Local and national stories take turns; the tile scrolls through all of them.
-  const feed = (id, label) => (data?.[id]?.items || []).slice(0, BOARD_NEWS_PER_FEED).map((item) => ({ ...item, label }));
-  const local = feed('local', 'Local');
-  const national = feed('national', 'National');
-  const items = [];
-  for (let i = 0; i < Math.max(local.length, national.length); i++) {
-    if (local[i]) items.push(local[i]);
-    if (national[i]) items.push(national[i]);
-  }
   // Local stories come through Google News, whose titles end " - Source".
   const title = (item) => {
     const suffix = ` - ${item.source}`;
     return item.source && item.title.endsWith(suffix) ? item.title.slice(0, -suffix.length) : item.title;
   };
-  boardSetScroll('.board-news .board-body', items.length
-    ? items.map((item) => `
+  // NPR's "source" is the reporter; some publishers tack a slogan on theirs.
+  const source = (item) => (/\bnpr\.org\//.test(item.link) ? 'NPR' : String(item.source || '').split(' - ')[0]);
+  // Local, then national, each under its sticker.
+  const html = ['Local', 'National'].map((label) => {
+    const items = (data?.[label.toLowerCase()]?.items || []).slice(0, BOARD_NEWS_PER_FEED);
+    return items.length ? boardTag(label) + items.map((item) => `
       <div class="board-story">
-        <div class="board-story-meta"><b>${boardEscape(item.label)}</b><span>${boardEscape(boardNewsTime(item.pubDate))}</span></div>
+        <div class="board-story-meta"><b>${boardEscape(source(item))}</b><span>${boardEscape(boardNewsTime(item.pubDate))}</span></div>
         <div class="board-story-title">${boardEscape(title(item))}</div>
-      </div>`).join('')
-    : '<div class="board-empty">Loading news…</div>', 0);
+      </div>`).join('') : '';
+  }).join('');
+  boardSetScroll('.board-news .board-body', html || '<div class="board-empty">Loading news…</div>', 0);
+  boardPinTag('.board-news', 'Headlines');
 }
 
 function renderBoard() {

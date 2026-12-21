@@ -690,6 +690,8 @@ export async function produceSports(snapshot) {
 }
 
 // ─── RSS ───
+const GOOGLE_NEWS_TOP_URL = 'https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en';
+const newestFirst = (a, b) => (Date.parse(b.pubDate) || 0) - (Date.parse(a.pubDate) || 0);
 function buildGoogleNewsSearchUrl(query) {
   return `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-US&gl=US&ceid=US:en`;
 }
@@ -1079,12 +1081,19 @@ export async function produceNews(snapshot) {
     });
   }
 
-  return fetchRssFeeds(feeds, {
-    itemsPerFeed: (feed) => feed.id === 'local' ? 60 : 8,
+  // NPR's feed can sit for hours on the morning's stories, so national is Google
+  // News' top stories, newest first; NPR stands in when Google gives nothing.
+  feeds.push({ id: 'top', name: 'National Headlines', url: GOOGLE_NEWS_TOP_URL });
+
+  const results = await fetchRssFeeds(feeds, {
+    itemsPerFeed: (feed) => feed.id === 'local' ? 60 : feed.id === 'top' ? 40 : 8,
     transform: (feed, items) => feed.id === 'local'
       // Score picks which stories are local enough; show those newest first.
       ? selectLocalNewsItems(items.filter((item) => !LOCAL_NEWS_NOISE.test(item.title)), localNewsContext, 8)
-        .sort((a, b) => (Date.parse(b.pubDate) || 0) - (Date.parse(a.pubDate) || 0))
-      : items
+        .sort(newestFirst)
+      : feed.id === 'top' ? items.sort(newestFirst).slice(0, 8) : items
   });
+  if (results.top.items.length) results.national = results.top;
+  delete results.top;
+  return results;
 }
