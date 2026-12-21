@@ -41,3 +41,10 @@ radar tiles for a day), so a screen refreshing constantly costs the upstreams on
 - The site caches CSS and JS for a day (`_headers`), so `index.html` stamps its own scripts and
   stylesheets with `?v=...`. Change that stamp whenever you edit one of them, or visitors keep
   the old copy until the cache expires.
+
+## Close games
+
+Live games that are late and close are pinned at the top of the Sports tile under "Turn it on", with
+the channel. What counts is in `js/close-games.js`: for example the 4th quarter within 8 points in
+the NFL and NBA, the 3rd period within a goal in the NHL, the 7th inning on within 2 runs in MLB, and
+the 60th minute on within a goal in soccer.

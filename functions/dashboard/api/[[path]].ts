@@ -28,7 +28,7 @@ interface Context {
   waitUntil(promise: Promise<unknown>): void;
 }
 
-const SPORTS_TTL = 60;
+const SPORTS_TTL = 30;
 const NEWS_TTL = 5 * 60;
 
 // The page tacks on an apiKey it no longer needs and a `_` cache-buster; neither should split

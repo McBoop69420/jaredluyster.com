@@ -1093,7 +1093,8 @@ async function fetchSportsData(options = {}) {
     params.set('raw', '1');
   }
 
-  const url = params.toString() ? `/sports?${params.toString()}` : '/dashboard/api/sports';
+  // Always under /dashboard/api/: a bare /sports?… gets the page, not scores.
+  const url = params.toString() ? `/dashboard/api/sports?${params.toString()}` : '/dashboard/api/sports';
 
   return new Promise((resolve, reject) => {
     // No `cache: false`: the server already sends no-store headers, and the

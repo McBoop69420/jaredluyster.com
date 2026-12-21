@@ -7,7 +7,7 @@
 // tile when what it shows has changed.
 
 var BOARD_REFRESH_MS = 15 * 1000;
-var BOARD_SPORTS_REFRESH_MS = 60 * 1000;
+var BOARD_SPORTS_REFRESH_MS = 30 * 1000;
 var BOARD_SPORTS_ROTATE_MS = 15 * 1000;
 // The layout changes with the time of day: morning from midnight, midday from
 // BOARD_MIDDAY_START_HOUR and evening from BOARD_EVENING_START_HOUR. Headlines
@@ -18,6 +18,8 @@ var BOARD_EVENING_START_HOUR = 18;
 var BOARD_TODAY_GAMES_HOUR = 12;    // before this, the board shows yesterday's finals
 var BOARD_SPORTS_MAX_PER_LEAGUE = 6;   // the sports tile scrolls, so this only keeps the loop short
 var BOARD_SPORTS_SKIP = ['PWHL'];   // leagues the board never shows
+// Close late games pinned above the scroll, by layout: the tile is shorter early in the day.
+var BOARD_CLOSE_MAX = { morning: 2, midday: 2, evening: 3 };
 var BOARD_LAYOUTS = { morning: 1, midday: 1, evening: 1 };   // the layout names
 var BOARD_NEWS_PER_FEED = 6;          // local and national each, interleaved
 var BOARD_NEWS_REFRESH_MS = 5 * 60 * 1000;
@@ -379,6 +381,51 @@ function boardSportsGroups(layout) {
   });
 }
 
+// Every live game that is late and close, from all the board has fetched. A
+// game that runs past midnight is only in yesterday's lists.
+function boardCloseGames() {
+  const followed = getFollowedTeams();
+  const lists = [boardFollowedData.today, sportsRawData, boardFollowedData.yesterday, boardFollowedData.yesterdayMain];
+  return CloseGames.pick(lists.flatMap((list) => (list || [])
+    .filter((l) => !BOARD_SPORTS_SKIP.includes(l.league))
+    .flatMap((l) => (l.events || []).map((event) =>
+      ({ event, league: l.league, mine: boardIsFollowed(event, l.league, followed) })))));
+}
+
+function boardCloseRow({ event, league }) {
+  const competition = event.competitions[0];
+  const side = (homeAway) => competition.competitors.find((c) => c.homeAway === homeAway) || competition.competitors[0];
+  const away = side('away');
+  const home = side('home');
+  const team = (c, name) => {
+    const color = Scoreboard.teamColor(c.team);
+    return `<span class="board-close-team is-${name}" style="--tc:${color};--tk:${Scoreboard.inkOn(color)}">${boardEscape(c.team?.abbreviation || c.team?.shortDisplayName || '')}</span>`;
+  };
+  // Plain digits: the dot-matrix sign is too faint to read at this height.
+  const score = (c) => `<span class="board-close-score">${boardEscape(c.score)}</span>`;
+  const channel = boardChannel(competition);
+  return `
+    <div class="board-close-game">
+      ${team(away, 'away')}${score(away)}${score(home)}${team(home, 'home')}
+      <span class="board-close-meta">
+        <b class="board-close-channel${channel.length > 6 ? ' is-long' : ''}">${boardEscape(channel || league)}</b>
+        <span>${boardEscape(event.status?.type?.shortDetail || 'LIVE')}</span>
+      </span>
+    </div>`;
+}
+
+// The strip is only there when something is close. Returns the games it shows,
+// so the scrolling list below can leave them out.
+function renderBoardClose() {
+  const all = boardCloseGames();
+  const shown = all.slice(0, BOARD_CLOSE_MAX[boardLayout()]);
+  const more = all.length - shown.length;
+  boardSet('.board-close', shown.length
+    ? `<h3>Turn it on${more ? `<small>+${more} more below</small>` : ''}</h3>${shown.map(boardCloseRow).join('')}`
+    : '');
+  return new Set(shown.map((g) => g.event.id));
+}
+
 function renderBoardSports() {
   if (!Array.isArray(sportsRawData) || sportsRawData.length === 0) {
     boardSetScroll('.board-sports .board-body', '<div class="board-empty">Loading sports…</div>', 18);
@@ -386,13 +433,19 @@ function renderBoardSports() {
   }
   // Every league with games, one after another under its name. The tile scrolls
   // through them (see boardSetScroll).
-  const groups = boardSportsGroups(boardLayout()).filter((group) => group.games.length);
+  const pinned = renderBoardClose();
+  const groups = boardSportsGroups(boardLayout())
+    .map((group) => ({ ...group, games: group.games.filter((e) => !pinned.has(e.id)) }))
+    .filter((group) => group.games.length);
   const html = groups.map((group) =>
     `<div class="board-league">${boardEscape(group.league)}</div>` +
     group.games.slice(0, BOARD_SPORTS_MAX_PER_LEAGUE).map((event) => boardGameRow(event)).join('')
   ).join('');
-  boardSetScroll('.board-sports .board-body', html ||
-    `<div class="board-empty">${boardShowsYesterday() ? 'No finals from yesterday' : 'No games today'}</div>`,
+  const none = pinned.size ? '' : boardShowsYesterday() ? 'No finals from yesterday' : 'No games today';
+  boardSetScroll('.board-sports .board-body', html || (none
+    // Not "board-empty" when a game is pinned, or boardSetScroll would keep the old list.
+    ? `<div class="board-empty">${none}</div>`
+    : '<div></div>'),
   18, fitBoardBars);
 }
 

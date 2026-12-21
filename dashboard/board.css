@@ -387,6 +387,77 @@
 
 .board-sports .board-body { padding: 0 8px 8px 0; }
 
+/* Close late games, pinned above the scroll (js/close-games.js says which). */
+.board-close:empty { display: none; }
+.board-close { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 0 8px 14px 0; }
+
+.board-close h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+  padding-left: 14px;
+  font-family: 'Berthold Akzidenz Grotesk BE Bold', Arial, sans-serif;
+  font-size: 30px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: #ff5a4a;
+  border-left: 6px solid #e2361f;
+}
+
+.board-close h3 small { font-size: 24px; letter-spacing: 1px; color: #b9c6d8; }
+
+.board-close-game {
+  height: 84px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  color: #fff;
+  background: #151515;
+  border: 3px solid #e2361f;
+  box-shadow: 6px 6px 0 #000;
+}
+
+.board-close-team {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 6px 10px;
+  font-family: 'Berthold Akzidenz Grotesk BE Bold', Arial, sans-serif;
+  font-size: 40px;
+  white-space: nowrap;
+  color: var(--tk);
+  background: var(--tc);
+}
+
+.board-close-team.is-away { text-align: right; }
+
+.board-close-score {
+  flex: none;
+  min-width: 78px;
+  font-family: 'Berthold Akzidenz Grotesk BE Bold', Arial, sans-serif;
+  font-size: 58px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.board-close-meta {
+  flex: none;
+  width: 210px;
+  display: flex;
+  flex-direction: column;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: 27px;
+  line-height: 1.15;
+  color: #b9c6d8;
+}
+
+.board-close-channel { font-size: 40px; color: #ffd166; overflow: hidden; text-overflow: ellipsis; }
+.board-close-channel.is-long { font-size: 28px; }
+
 /* A size container, so the type inside scales with the card. The tile scrolls,
    so every card is the same height. */
 .board-game {
