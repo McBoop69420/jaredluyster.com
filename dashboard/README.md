@@ -46,5 +46,5 @@ radar tiles for a day), so a screen refreshing constantly costs the upstreams on
 
 Live games that are late and close are pinned at the top of the Sports tile under "Turn it on", with
 the channel. What counts is in `js/close-games.js`: for example the 4th quarter within 8 points in
-the NFL and NBA, the 3rd period within a goal in the NHL, the 7th inning on within 2 runs in MLB, and
+the NFL, college football and NBA, the 3rd period within a goal in the NHL, the 7th inning on within 2 runs in MLB, and
 the 60th minute on within a goal in soccer.

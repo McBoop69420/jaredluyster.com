@@ -12,6 +12,7 @@
   const SOCCER = { from: 2, margin: 1, elapsed: 60 * 60 };
   const RULES = {
     NFL: FOOTBALL,
+    NCAAF: FOOTBALL,
     NBA: QUARTERS,
     WNBA: QUARTERS,
     NCAAW: QUARTERS,

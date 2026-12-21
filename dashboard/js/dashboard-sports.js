@@ -13,6 +13,8 @@ const DEFAULT_FOLLOWED_TEAMS = [
   { name: 'FC Cincinnati', abbreviation: 'CIN', aliases: ['FCC', 'FC CINCINNATI'], league: 'MLS', label: "TODAY'S FC CINCINNATI MATCH", theme: 'fcc' },
   { name: 'FC Cincinnati', abbreviation: 'CIN', aliases: ['FCC', 'FC CINCINNATI'], league: 'Concacaf Champions Cup', label: "TODAY'S FC CINCINNATI CHAMPIONS CUP MATCH", theme: 'fcc' },
   { name: 'Cincinnati Bengals', abbreviation: 'CIN', league: 'NFL', label: "TODAY'S BENGALS GAME", theme: 'bengals' },
+  { name: 'Kentucky Wildcats', abbreviation: 'UK', aliases: ['Kentucky', 'University of Kentucky'], league: 'NCAAF', label: "TODAY'S KENTUCKY FOOTBALL GAME", theme: 'kentucky' },
+  { name: 'Louisville Cardinals', abbreviation: 'LOU', aliases: ['Louisville', 'UofL', 'UL'], league: 'NCAAF', label: "TODAY'S LOUISVILLE FOOTBALL GAME", theme: 'louisville' },
   { name: 'Kentucky Wildcats', abbreviation: 'UK', aliases: ['Kentucky', 'University of Kentucky'], league: 'NCAAB', label: "TODAY'S KENTUCKY BASKETBALL GAME", theme: 'kentucky' },
   { name: 'Kentucky Wildcats', abbreviation: 'UK', aliases: ['Kentucky', 'University of Kentucky'], league: 'NCAAW', label: "TODAY'S KENTUCKY WOMEN'S GAME", theme: 'kentucky' },
   { name: 'Kentucky Wildcats', abbreviation: 'UK', aliases: ['Kentucky', 'University of Kentucky'], league: 'College Baseball', label: "TODAY'S KENTUCKY BASEBALL GAME", theme: 'kentucky' },
@@ -34,6 +36,7 @@ const DEFAULT_FOLLOWED_TEAMS = [
 
 const LEAGUE_DEFS = [
   { name: 'NFL',        logo: 'https://a.espncdn.com/i/teamlogos/leagues/500-dark/nfl.png' },
+  { name: 'NCAAF',      logo: 'https://a.espncdn.com/redesign/assets/img/icons/ESPN-icon-football-college.png' },
   { name: 'NBA',        logo: 'https://a.espncdn.com/i/teamlogos/leagues/500-dark/nba.png' },
   { name: 'MLB',        logo: 'https://a.espncdn.com/i/teamlogos/leagues/500-dark/mlb.png' },
   { name: 'NHL',        logo: 'https://a.espncdn.com/i/teamlogos/leagues/500-dark/nhl.png' },

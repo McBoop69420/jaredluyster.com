@@ -187,7 +187,8 @@ async function fetchLeagueScoreboardData(league, scoreboardDate, options = {}) {
         const competition = event.competitions && event.competitions[0];
         if (!competition) return false;
         return competition.competitors.some((competitor) => competitor.team && top25Ids.has(String(competitor.team.id)))
-          || isMarchMadnessEvent(league.name, event);
+          || isMarchMadnessEvent(league.name, event)
+          || (league.name === 'NCAAF' && event.season?.type === 3);
       });
     }
 
@@ -626,6 +627,9 @@ export async function produceSports(snapshot) {
   const rawMode = ['1', 'true', 'yes'].includes(String(query.raw || '').trim().toLowerCase());
   const allLeagues = [
     { name: 'NFL',   url: `https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=${scoreboardDate}` },
+    // groups=80 is all of FBS; ESPN's default leaves games out. The top-25 cut
+    // applies in the regular season only, so every bowl shows.
+    { name: 'NCAAF', url: `https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=${scoreboardDate}&groups=80&limit=100`, top25Only: true, rankingsUrl: 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/rankings' },
     { name: 'NBA',   url: `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=${scoreboardDate}` },
     { name: 'MLB',   url: `https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard?dates=${scoreboardDate}` },
     { name: 'College Baseball', url: `https://site.api.espn.com/apis/site/v2/sports/baseball/college-baseball/scoreboard?dates=${scoreboardDate}` },
