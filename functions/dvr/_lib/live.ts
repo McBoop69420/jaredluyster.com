@@ -2,7 +2,7 @@
 // from the channel's public Streams tab, on air or finished (scheduled ones wait until they start),
 // and the full episodes of Zaslow Show 2.0 and every upload but Shorts and trailers from Pablo Torre Finds Out, uploads read from each show's
 // own channel's public feed, plus every upload but Shorts from William Osman, William Osman 2,
-// Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis and Johnny Harris. Shows from December 14, 2026 on join the queue, and so does each channel's latest video however old. New videos only (the queue's
+// Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris and The Stepback with Blake Griffin. Shows from December 14, 2026 on join the queue, and so does each channel's latest video however old. New videos only (the queue's
 // `imported` ids), so one you remove stays removed.
 //
 // Helpers only (no onRequest*), so Pages doesn't turn it into a route.
@@ -48,6 +48,7 @@ export const FEED_SHOWS: FeedShow[] = [
   everyVideo("Max Fisher", "MaxFisher", "UCqPTW4CeoAgq111DA__mP9g"),
   everyVideo("Sam Ellis", "SamEllis", "UC7KbIaEOuY7H2j-cvhJ3mYA"),
   everyVideo("Johnny Harris", "johnnyharris", "UCmGSJVG3mCRXVOP4yZrU1Dw"),
+  everyVideo("The Stepback with Blake Griffin", "stepbackwithblakegriffin", "UCAjJRR7HCCzjZNHUuOFSWQA"),
 ];
 const XML_ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&apos;": "'" };
 export const LIVE_CHECK_MS = 5 * 60 * 1000;
