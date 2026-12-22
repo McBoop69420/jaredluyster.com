@@ -503,11 +503,11 @@ test("a feed show always brings its latest video, however old, but not the older
   assert.deepEqual(parseFeed(feed, show).map((i) => i.id), ["latestold01"]);
 });
 
-test("takes every upload but Shorts from the Osman channels, Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris and The Stepback", () => {
+test("takes every upload but Shorts from the Osman channels, Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback and CFB Happy Hour", () => {
   const at = "2026-12-17T19:00:00+00:00";
   const short = entry("osmnshort01", "A Short", at).replace("<title>", '<link href="https://www.youtube.com/shorts/osmnshort01"/><title>');
   const feed = "<feed>" + entry("osmnvideo01", "1 year of rain in 2 days", at) + short + "</feed>";
-  for (const name of ["William Osman", "William Osman 2", "Safety Third", "Football America!", "Epic History", "UsefulCharts", "Lucy Rohden", "Max Fisher", "Sam Ellis", "Johnny Harris", "The Stepback with Blake Griffin"]) {
+  for (const name of ["William Osman", "William Osman 2", "Safety Third", "Football America!", "Epic History", "UsefulCharts", "Lucy Rohden", "Max Fisher", "Sam Ellis", "Johnny Harris", "The Stepback with Blake Griffin", "College Football Happy Hour"]) {
     const show = FEED_SHOWS.find((s) => s.channel === name);
     assert.deepEqual(parseFeed(feed, show).map((i) => [i.id, i.channel]), [["osmnvideo01", name]]);
   }
