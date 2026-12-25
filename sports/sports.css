@@ -592,3 +592,19 @@ a.turnon-game:hover,a.turnon-game:focus-visible{background:#1f1f1f;color:#fff;bo
 .turnon-tv,.turnon-when{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .turnon-tv{font-size:14px;color:var(--sb-gold)}
 .turnon-when{font-size:12px;color:#d8d2c6}
+
+/* Browse by date (Games page toolbar). */
+.day-nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-right:auto}
+.board-toolbar:has(.day-nav){flex-wrap:wrap}
+.day-btn,.day-input{min-height:40px;border:2px solid var(--ink);border-radius:0;background:var(--card);color:var(--ink);box-shadow:3px 3px 0 var(--ink);font-family:var(--font-body);font-size:14px;font-weight:700}
+.day-btn{min-width:40px;padding:4px 12px;cursor:pointer}
+#dayPrev,#dayNext{font-size:22px;line-height:1}
+.day-btn[hidden]{display:none}
+.day-btn:hover{background:var(--highlight)}
+.day-btn--today{background:var(--sb-blue);color:#fff}
+.day-btn--today:hover{background:var(--sb-navy)}
+.day-input{padding:4px 10px}
+.day-btn:focus-visible,.day-input:focus-visible{outline:3px solid var(--sb-gold);outline-offset:2px}
+.day-head{margin:0 0 22px}
+.day-head h2{margin:0;font-size:24px;line-height:1.15}
+.day-head p{margin:4px 0 0;font-size:14px;color:#5f574c}

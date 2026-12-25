@@ -1332,6 +1332,7 @@
   function renderTurnItOn() {
     const section = $("#turnOn");
     if (!section || !window.CloseGames) return;
+    if (viewDate) { section.hidden = true; return; }
     const byId = new Map();
     const candidates = [];
     filteredLeagues().forEach(league => {
@@ -1372,7 +1373,7 @@
     const section = $("#spotlight");
     const grid = $("#spotlightGrid");
     if (!section || !grid) return;
-    if (activeFilter !== "all") {
+    if (activeFilter !== "all" || viewDate) {
       section.hidden = true;
       if (spotlightCycleTimer) { clearInterval(spotlightCycleTimer); spotlightCycleTimer = null; }
       return;
@@ -2676,9 +2677,144 @@
   }
 
   // ---- Master render ----------------------------------------------------
+  // ---- Browse by date ----------------------------------------------------
+  // viewDate (YYYY-MM-DD, ET) puts one day's games on the board in place of the
+  // live one: no Spotlight, strip or standings, and only leagues that played.
+  // null is the live board, which is also what picking today gives. The date is
+  // in the address (?date=), so a day can be linked and Back works.
+  let viewDate = null;
+  let dayHasLive = false;       // a late game still going when yesterday is on screen
+  let dayAbort = null;
+  let renderSeq = 0;            // a render that finishes after a newer one started is dropped
+  const dayCache = new Map();   // "leagueKey|date" -> games, only once every one is final
+
+  function validDay(s) {
+    if (!/^20\d\d-\d\d-\d\d$/.test(s || "")) return null;
+    const t = Date.parse(s + "T12:00:00Z");
+    return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === s ? s : null;
+  }
+  function shiftDay(s, days) {
+    return new Date(Date.parse(s + "T12:00:00Z") + days * 86400000).toISOString().slice(0, 10);
+  }
+  function dayFromUrl() {
+    const day = validDay(new URLSearchParams(location.search).get("date"));
+    return day && day !== etTodayStr() ? day : null;
+  }
+
+  function syncDayNav() {
+    const input = $("#dayInput");
+    if (!input) return;
+    input.value = viewDate || etTodayStr();
+    $("#dayToday").hidden = !viewDate;
+  }
+
+  function goToDay(day) {
+    const next = day === etTodayStr() ? null : day;
+    if (next === viewDate) { syncDayNav(); return; }
+    const url = new URL(location.href);
+    if (next) url.searchParams.set("date", next); else url.searchParams.delete("date");
+    history.pushState(null, "", url);
+    showDay(next);
+  }
+
+  function showDay(day) {
+    viewDate = day;
+    renderedFilter = null;   // the board is about something else now: skeletons first
+    syncDayNav();
+    renderSpotlight();
+    renderTurnItOn();
+    render();
+  }
+
+  function bindDayNav() {
+    const input = $("#dayInput");
+    if (!input) return;
+    const step = days => goToDay(shiftDay(viewDate || etTodayStr(), days));
+    $("#dayPrev").addEventListener("click", () => step(-1));
+    $("#dayNext").addEventListener("click", () => step(1));
+    $("#dayToday").addEventListener("click", () => goToDay(etTodayStr()));
+    input.addEventListener("change", () => {
+      const day = validDay(input.value);
+      if (day) goToDay(day); else syncDayNav();
+    });
+    window.addEventListener("popstate", () => showDay(dayFromUrl()));
+    viewDate = dayFromUrl();
+    syncDayNav();
+    if (viewDate) renderSpotlight();   // opened on a day: hide it before anything loads
+  }
+
+  // One league's games on one day, or null if ESPN couldn't be read.
+  async function fetchDay(league, day, signal) {
+    const cacheKey = league.key + "|" + day;
+    if (dayCache.has(cacheKey)) return dayCache.get(cacheKey);
+    const sources = league.competitions || [{ key: league.key }];
+    const lists = await Promise.all(sources.map(async source => {
+      try {
+        const response = await fetch(ESPN + source.key + "/scoreboard?" + (league.scoreboardQuery || "limit=1000") +
+          "&dates=" + day.replace(/-/g, ""), { cache: "no-store", signal });
+        if (!response.ok) return null;
+        return ((await response.json()).events || []).map(ev => {
+          const g = parseEvent(ev, league.key, league.label);
+          if (g && source.label) { g.competition = source.label; g.competitionKey = source.key; }
+          return g;
+        }).filter(g => g && g.dateET === day);
+      } catch (e) {
+        return null;
+      }
+    }));
+    if (lists.every(list => list == null)) return null;
+    const games = [].concat(...lists.filter(Boolean)).sort((a, b) => (a.kickoffMs || 0) - (b.kickoffMs || 0));
+    if (day < etTodayStr() && lists.every(Boolean) && games.every(g => g.state === "post")) dayCache.set(cacheKey, games);
+    return games;
+  }
+
+  async function renderDay(seq) {
+    const board = $("#board");
+    const day = viewDate;
+    const list = filteredLeagues();
+    if (renderedFilter !== activeFilter) {
+      board.replaceChildren(...list.slice(0, 4).map(() => el("div", "skeleton")));
+      renderedFilter = activeFilter;
+    }
+    if (dayAbort) dayAbort.abort();
+    const ctrl = dayAbort = new AbortController();
+    const timeout = setTimeout(() => ctrl.abort(), 12000);
+    const results = await Promise.all(list.map(async league => ({ league, games: await fetchDay(league, day, ctrl.signal) })));
+    clearTimeout(timeout);
+    if (seq !== renderSeq) return;
+
+    const failed = results.filter(r => !r.games).map(r => r.league.label);
+    const played = results.filter(r => r.games && r.games.length);
+    dayHasLive = played.some(r => r.games.some(g => g.state === "in"));
+    // Leagues with one of my teams playing that day come first.
+    played.sort((a, b) => b.games.some(g => g.isMyGame) - a.games.some(g => g.isMyGame));
+    const count = played.reduce((n, r) => n + r.games.length, 0);
+
+    const head = el("div", "day-head");
+    head.appendChild(el("h2", "", esc(new Date(day + "T12:00:00Z").toLocaleDateString("en-US",
+      { timeZone: "UTC", weekday: "long", month: "long", day: "numeric", year: "numeric" }))));
+    if (count) head.appendChild(el("p", "", count === 1 ? "1 game" : count + " games"));
+    const nodes = [head];
+    if (failed.length) nodes.push(el("div", "error", esc("Couldn't load " + failed.join(", ") + ". Refresh to try again.")));
+    if (!count && !failed.length) nodes.push(el("div", "empty", "No games on this day."));
+    played.forEach(({ league, games }) => {
+      const section = el("section", "league");
+      section.dataset.leagueKey = league.key;
+      const top = el("div", "league-head");
+      top.appendChild(el("div", "league-name", esc(league.label)));
+      const grid = el("div", "games-grid");
+      fillGameGrid(grid, games.slice());
+      section.append(top, grid);
+      nodes.push(section);
+    });
+    board.replaceChildren(...nodes);
+  }
+
   let renderedFilter = null; // filter the board was last built for (see render)
   async function render() {
     const board = $("#board");
+    const seq = ++renderSeq;
+    if (board && viewDate) return renderDay(seq);
     if (board) {
       const list = activeFilter === "all"
         ? LEAGUES
@@ -2696,6 +2832,7 @@
       const fifaReady = loadFifaTop();
       const results = await Promise.allSettled(list.map(loadLeague));
       await fifaReady;
+      if (seq !== renderSeq) return;
       const fresh = results.filter(r => r.status === "fulfilled" && r.value).map(r => r.value);
       // What's on now first (see relevanceOrder); ties keep LEAGUES order
       // (the sort is stable). The filter chips follow the same order.
@@ -3918,6 +4055,10 @@
 
   async function refreshScores(leagues, liveOnly) {
     if (document.hidden || !leagues.length) return;
+    if (viewDate) {
+      if (dayHasLive && !liveOnly) render();
+      return;
+    }
     if (scoresRefreshInFlight) {
       if (!liveOnly) fullRefreshPending = true;
       return;
@@ -3992,6 +4133,7 @@
       if (saved && (saved === "all" || LEAGUES.some(l => l.key === saved))) activeFilter = saved;
     } catch (e) { /* private mode, etc. */ }
     buildFilters();
+    bindDayNav();
     const refreshBtn = $("#refreshBtn");
     if (refreshBtn) refreshBtn.addEventListener("click", async () => {
       await Promise.all([render(), loadExpertPicks(), loadPicksBoard(), loadValueScreen(), loadTeamContext(), loadNflOdds()]);
