@@ -84,25 +84,11 @@ a:hover{background:var(--accent);color:var(--accent-ink)}
 .section-tab:hover{background:var(--highlight);transform:translate(1px,1px);box-shadow:2px 2px 0 var(--ink)}
 .section-tab--active{background:var(--accent);color:var(--accent-ink);border-color:var(--ink)}
 
-/* Spotlight: every live game + any game involving my teams, across all
-   leagues, surfaced above the per-league sections so "what's happening
-   right now" never requires scrolling through 17 fixed-order leagues. */
+/* Spotlight: live games that are late and close, as full game cards above the leagues. */
 .spotlight{margin:0 0 22px;border:2px solid var(--ink);background:var(--highlight);padding:14px;box-shadow:6px 6px 0 var(--ink)}
 .spotlight-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;border-bottom:2px solid var(--ink);padding-bottom:7px;margin-bottom:10px}
 .spotlight-kicker{display:inline-flex;padding:4px 10px;background:var(--accent);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--paper);color:var(--accent-ink);font-family:var(--font-display);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
 .spotlight-head h2{font-family:var(--font-display);font-size:22px;line-height:1;margin:8px 0 0;text-transform:uppercase;letter-spacing:-.01em}
-.spotlight-league-tag{font-family:var(--font-body);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--accent);margin-bottom:2px}
-.spotlight-empty{padding:4px 2px;font-style:italic;color:var(--muted);font-size:13px}
-/* Cycling card: followed-team games that don't hold their own Spotlight slot
-   (finished, or still more than an hour out) rotate through the last grid
-   slot instead of disappearing — see SPOTLIGHT_CYCLE_INTERVAL_MS. */
-/* transition-duration must match SPOTLIGHT_CYCLE_FADE_MS in sports.js —
-   the JS times the content swap to land at the fade's midpoint. */
-.spotlight-cycle{border-style:dashed;transition:opacity .22s ease}
-@media(prefers-reduced-motion:reduce){.spotlight-cycle{transition:none}}
-.spotlight-cycle-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
-.spotlight-cycle-kicker{font-family:var(--font-body);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--accent)}
-.spotlight-cycle-counter{font-family:var(--font-body);font-size:9px;font-weight:700;color:var(--muted)}
 
 /* League block */
 .league{margin:26px 0 8px}
@@ -562,9 +548,6 @@ a.game.sb:hover{background-color:var(--sb-black);color:#fff;outline:3px solid va
 
 
 /* "More from your teams": the rotating card's label */
-.game.sb .spotlight-cycle-head{margin:0;padding:6px 12px;background:var(--ink);color:var(--paper)}
-.game.sb .spotlight-cycle-kicker{color:var(--sb-gold)}
-.game.sb.spotlight-cycle{border-style:dashed}
 
 @media(max-width:620px){
   .paper{background:var(--paper) var(--grain)}
@@ -576,22 +559,6 @@ a.game.sb:hover{background-color:var(--sb-black);color:#fff;outline:3px solid va
   .sb-sticker{right:4px}
 }
 
-/* "Turn it on": live games that are late and close, one compact row each. */
-.turnon{margin:0 0 26px;padding:12px 14px 14px;background:var(--sb-black);color:#fff;border:3px solid var(--ink);box-shadow:6px 6px 0 var(--sb-gold)}
-.turnon[hidden]{display:none}
-.turnon h2{margin:0 0 10px;font-family:"Permanent Marker","Marker Felt",cursive;font-size:22px;font-weight:400;line-height:1.1;color:var(--sb-gold)}
-.turnon h2 small{margin-left:8px;font-family:var(--font-body);font-size:12px;font-weight:600;color:#cfc8ba}
-.turnon-games{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:8px}
-.turnon-game{display:flex;align-items:center;gap:12px;min-width:0;min-height:48px;padding:6px 10px;background:var(--sb-well);border:2px solid #333;color:#fff;text-decoration:none}
-.turnon-game--me{border-color:var(--sb-red)}
-a.turnon-game:hover,a.turnon-game:focus-visible{background:#1f1f1f;color:#fff;border-color:var(--sb-gold);outline:0}
-.turnon-teams{flex:none;display:flex;align-items:center;gap:6px}
-.turnon-team{min-width:46px;padding:4px 5px;font-size:14px;font-weight:700;line-height:1.2;text-align:center}
-.turnon-score{min-width:1.3em;font-family:var(--font-mono);font-size:20px;font-weight:700;line-height:1;text-align:center;font-variant-numeric:tabular-nums}
-.turnon-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;line-height:1.2}
-.turnon-tv,.turnon-when{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.turnon-tv{font-size:14px;color:var(--sb-gold)}
-.turnon-when{font-size:12px;color:#d8d2c6}
 
 /* Browse by date (Games page toolbar). */
 .day-nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-right:auto}
@@ -714,3 +681,8 @@ a.tm-row:hover,a.tm-row:focus-visible{background:var(--highlight)}
 .gm-pens li{padding:6px 0;font-size:14px}
 .gm-more summary{cursor:pointer;padding:10px 0;font-size:15px;font-weight:700}
 @media(max-width:620px){.gm-when{width:66px;font-size:12px}}
+
+/* Spotlight only shows when a live game is late and close. */
+.spotlight[hidden]{display:none}
+.spotlight-head small{order:1;font-size:13px;font-weight:600}
+.spotlight-head small:empty{display:none}

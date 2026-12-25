@@ -1,5 +1,5 @@
 // Which live games are worth turning on: late, and still close. Used by the
-// "Turn it on" strips on the dashboard (dashboard/js/board.js) and Sports (sports/sports.js).
+// "Turn it on" strip on the dashboard (dashboard/js/board.js) and Sports' Spotlight (sports/sports.js).
 // The two sites deploy apart, so each has its own copy: dashboard/js/close-games.js and
 // sports/close-games.js. Change both; tests/dashboard-close-games.test.mjs checks they match.
 (function (root) {

@@ -11,36 +11,6 @@
   // ---- Leagues I follow -------------------------------------------------
   // key = ESPN sport/league path. standings = preferred block type
   // (division for baseball/football, overall for soccer). null = skip.
-  // playoffPoolMode + implicationZones drive the Spotlight "playoff/qualification
-  // implications" boost (see playoffImplicationDistance below):
-  //   confFromDiv = MLB/NFL/NHL: wild-card races span every division in a
-  //     conference, so the pool is AL/NL or AFC/NFC, not each division alone.
-  //   confDirect  = MLS/USL: conference is the top level already (no division
-  //     layer beneath it).
-  //   whole       = single league-wide table (WNBA/NWSL/Liga MX, and every
-  //     top-flight soccer league here).
-  // implicationZones: { count, fromTop } — fromTop:true counts down from 1st
-  // (playoff/continental-qualification cutoff), fromTop:false counts up from
-  // last place (relegation cutoff). Liga MX suspended promotion/relegation
-  // through the 2026-27 season, so it uses a playoff cutoff like the US
-  // leagues, not a relegation zone. Verified 2026-27 season formats; the
-  // continental-qualification zones below are rounded to a stable whole-zone
-  // count (covers UCL+UEL+UECL together) rather than tracking the exact
-  // competition split, which shifts most seasons on UEFA coefficient swing
-  // spots.
-  // spotlightRankBoost: a Top-25 team playing (see `ranked` on the parsed
-  // game) rates a college game higher in Spotlight, but rank is never
-  // required — an unranked live game qualifies the same as any other
-  // league's. Ranked games win ties in the sort and are kept first when the
-  // live-only sub-caps overflow (college sports have far more teams playing
-  // at once than any pro league — 100+ FBS/D-I games some Saturdays). A
-  // ranked team also qualifies a game pre-game (within the window) and once
-  // it's final, the way a marquee club does for soccer.
-  // spotlightRank: how a league is ordered against every other league in
-  // Spotlight when more than one qualifies at the same tier (live, or
-  // followed-team, etc. — see SPOTLIGHT_RANK and the entries.sort() call in
-  // renderSpotlight). Lower sorts first. Left off a league (undefined) falls
-  // back to SPOTLIGHT_RANK.SOCCER.
   // scoreboardQuery: query string for this league's ESPN scoreboard fetch
   // (default "limit=1000"). Without `groups`, ESPN's college football
   // scoreboard returns only a ~16-25 game "featured" subset for the week —
@@ -54,15 +24,6 @@
   // refresh. For college basketball's full D-I feeds, which run ~2.5 MB of
   // JSON each (~190 KB gzipped) on a busy Saturday — re-downloading and
   // parsing both every 5s was ~4 MB/min per open tab.
-  // spotlightExempt: this league's games are never cut by a Spotlight sub-cap
-  // or by MAX_SPOTLIGHT_GAMES — see the `mine` exemption in renderSpotlight.
-  // Only NFL has this today: a full Sunday slate should always show in full,
-  // never lose a slot to a tighter soccer scoreline or a crowded budget.
-  // spotlightPregame: every game in this league counts once it's within
-  // PREGAME_SPOTLIGHT_WINDOW_MS of kickoff, no other reason needed. Other
-  // leagues' plain games only count once live; NFL has so few games (and
-  // early-season standings too thin for implications) that a primetime
-  // kickoff an hour out is worth the slot on its own.
   // bracket: once this league's scoreboard is showing postseason games, the
   // standings table is swapped for a playoff bracket (see loadBracket). Only
   // set on leagues whose playoffs decide the champion — the European leagues'
@@ -89,7 +50,7 @@
   // param) before falling back to SEASON. The NBA names a season by the year
   // it ends (2026-27 is 2027), so `season=<this year>` would show last
   // season's final table all autumn. The NHL does the same.
-  const SPOTLIGHT_RANK = { NFL: 10, COLLEGE: 20, SOCCER: 30, NBA: 40, WNBA: 40, NHL: 40, MLB: 50 };
+
   // Order below is deliberate, not declaration-convenience: leagues with a
   // followed team come first (roughly by prominence — MLB/NFL, then
   // international/domestic pro, then college, then the smaller domestic
@@ -98,39 +59,35 @@
   // relevanceScore); this order only breaks ties.
   const LEAGUES = [
     { key: "baseball/mlb",    label: "MLB",              myTeams: ["Cincinnati Reds"],          standings: "division",
-      playoffPoolMode: "confFromDiv", implicationZones: [{ count: 6, fromTop: true }], spotlightRank: SPOTLIGHT_RANK.MLB, bracket: true, season: [["03-26", "11-01"]] },
+      bracket: true, season: [["03-26", "11-01"]] },
     { key: "football/nfl",    label: "NFL",              myTeams: ["Cincinnati Bengals"],       standings: "division",
-      playoffPoolMode: "confFromDiv", implicationZones: [{ count: 7, fromTop: true }], spotlightRank: SPOTLIGHT_RANK.NFL, spotlightExempt: true, spotlightPregame: true, bracket: true, season: [["09-05", "02-10"]] },
+      bracket: true, season: [["09-05", "02-10"]] },
     { key: "soccer/eng.1",    label: "Premier League",   myTeams: ["Liverpool", "Arsenal"],    standings: "overall",
-      playoffPoolMode: "whole", implicationZones: [{ count: 6, fromTop: true }, { count: 3, fromTop: false }], spotlightRank: SPOTLIGHT_RANK.SOCCER, season: [["08-15", "05-25"]] },
+      season: [["08-15", "05-25"]] },
     { key: "soccer/usa.1",    label: "MLS",              myTeams: ["FC Cincinnati"],            standings: "overall",
-      playoffPoolMode: "confDirect", implicationZones: [{ count: 9, fromTop: true }], spotlightRank: SPOTLIGHT_RANK.SOCCER, bracket: true, season: [["02-21", "12-07"]] },
+      bracket: true, season: [["02-21", "12-07"]] },
     { key: "football/college-football", label: "NCAAF",  myTeams: ["Kentucky Wildcats", "Louisville Cardinals"], standings: null,
-      playoffPoolMode: null, implicationZones: [], spotlightRankBoost: true, spotlightRank: SPOTLIGHT_RANK.COLLEGE,
       scoreboardQuery: "groups=80&limit=500", season: [["08-23", "01-20"]] },
     { key: "basketball/mens-college-basketball", label: "NCAAM", myTeams: ["Kentucky Wildcats", "Louisville Cardinals"], standings: null,
-      playoffPoolMode: null, implicationZones: [], spotlightRankBoost: true, spotlightRank: SPOTLIGHT_RANK.COLLEGE,
       scoreboardQuery: "groups=50&limit=500", slowLiveRefresh: true, season: [["11-03", "04-07"]] },
     { key: "basketball/womens-college-basketball", label: "NCAAW", myTeams: ["Kentucky Wildcats", "Louisville Cardinals"], standings: null,
-      playoffPoolMode: null, implicationZones: [], spotlightRankBoost: true, spotlightRank: SPOTLIGHT_RANK.COLLEGE,
       scoreboardQuery: "groups=50&limit=500", slowLiveRefresh: true, season: [["11-03", "04-06"]] },
     { key: "soccer/usa.nwsl", label: "NWSL",             myTeams: ["Racing Louisville FC"],     standings: "overall",
-      playoffPoolMode: "whole", implicationZones: [{ count: 8, fromTop: true }], spotlightRank: SPOTLIGHT_RANK.SOCCER, bracket: true, season: [["03-13", "11-22"]] },
+      bracket: true, season: [["03-13", "11-22"]] },
     { key: "soccer/usa.usl.1", label: "USL Championship", myTeams: ["Lexington SC"],             standings: "overall",
-      playoffPoolMode: "confDirect", implicationZones: [{ count: 8, fromTop: true }], spotlightRank: SPOTLIGHT_RANK.SOCCER, bracket: true, season: [["03-07", "11-22"]] },
+      bracket: true, season: [["03-07", "11-22"]] },
     // Women's side of Lexington SC. Playoff format isn't wired up, so no
-    // playoff-implication zones (playoffPoolMode null) — just scores + table.
+    // qualification zones — just scores + table.
     { key: "soccer/usa.w.usl.1", label: "USL Super League", myTeams: ["Lexington SC"],         standings: "overall",
-      playoffPoolMode: null, implicationZones: [], spotlightRank: SPOTLIGHT_RANK.SOCCER, bracket: true, season: [["08-15", "05-31"]] },
+      bracket: true, season: [["08-15", "05-31"]] },
     { key: "soccer/esp.1",    label: "La Liga",          myTeams: ["Athletic Club"],            standings: "overall",
-      playoffPoolMode: "whole", implicationZones: [{ count: 6, fromTop: true }, { count: 3, fromTop: false }], spotlightRank: SPOTLIGHT_RANK.SOCCER, season: [["08-15", "05-25"]] },
+      season: [["08-15", "05-25"]] },
     // National teams, men's and women's (ESPN names both "United States").
     // Listed in the order their games appear on the board. Keys verified
     // against the live endpoint 2026-10-03; a dormant tournament still
     // answers with its last match, which the window in
     // fetchCompetitionGames drops.
     { key: "soccer/international", label: "International", myTeams: ["United States"],      standings: null,
-      playoffPoolMode: null, implicationZones: [], spotlightRank: SPOTLIGHT_RANK.SOCCER,
       competitions: [
         { key: "soccer/fifa.world",              label: "World Cup" },
         { key: "soccer/fifa.wwc",                label: "Women's World Cup" },
@@ -154,29 +111,29 @@
         { key: "soccer/fifa.friendly.w",         label: "Women's Int'l Friendly" },
       ] },
     { key: "soccer/mex.1",    label: "Liga MX",          myTeams: [],                           standings: "overall",
-      playoffPoolMode: "whole", implicationZones: [{ count: 8, fromTop: true }], spotlightRank: SPOTLIGHT_RANK.SOCCER, bracket: true, season: [["07-10", "12-15"], ["01-09", "05-25"]] },
+      bracket: true, season: [["07-10", "12-15"], ["01-09", "05-25"]] },
     { key: "soccer/ger.1",    label: "Bundesliga",       myTeams: [],                           standings: "overall",
-      playoffPoolMode: "whole", implicationZones: [{ count: 6, fromTop: true }, { count: 3, fromTop: false }], spotlightRank: SPOTLIGHT_RANK.SOCCER, season: [["08-22", "05-27"]] },
+      season: [["08-22", "05-27"]] },
     { key: "soccer/ita.1",    label: "Serie A",          myTeams: [],                           standings: "overall",
-      playoffPoolMode: "whole", implicationZones: [{ count: 6, fromTop: true }, { count: 3, fromTop: false }], spotlightRank: SPOTLIGHT_RANK.SOCCER, season: [["08-22", "05-31"]] },
+      season: [["08-22", "05-31"]] },
     { key: "soccer/fra.1",    label: "Ligue 1",          myTeams: [],                           standings: "overall",
-      playoffPoolMode: "whole", implicationZones: [{ count: 5, fromTop: true }, { count: 3, fromTop: false }], spotlightRank: SPOTLIGHT_RANK.SOCCER, season: [["08-15", "05-27"]] },
+      season: [["08-15", "05-27"]] },
     { key: "soccer/uefa.champions", label: "UCL",         myTeams: [],                           standings: null,
-      playoffPoolMode: null, implicationZones: [], spotlightRank: SPOTLIGHT_RANK.SOCCER, season: [["09-15", "05-31"]] },
+      season: [["09-15", "05-31"]] },
     { key: "soccer/uefa.europa",    label: "UEL",         myTeams: [],                           standings: null,
-      playoffPoolMode: null, implicationZones: [], spotlightRank: SPOTLIGHT_RANK.SOCCER, season: [["09-22", "05-21"]] },
+      season: [["09-22", "05-21"]] },
     { key: "soccer/ned.1",    label: "Eredivisie",       myTeams: [],                           standings: "overall",
-      playoffPoolMode: "whole", implicationZones: [{ count: 4, fromTop: true }, { count: 3, fromTop: false }], spotlightRank: SPOTLIGHT_RANK.SOCCER, season: [["08-08", "05-25"]] },
+      season: [["08-08", "05-25"]] },
     // Two cutoffs per conference: 6th (straight into the playoffs) and 10th
     // (into the play-in).
     { key: "basketball/nba",  label: "NBA",              myTeams: ["San Antonio Spurs"],                          standings: "conference", standingsCurrentSeason: true,
-      playoffPoolMode: "confDirect", implicationZones: [{ count: 6, fromTop: true }, { count: 10, fromTop: true }], spotlightRank: SPOTLIGHT_RANK.NBA, bracket: true, season: [["10-20", "06-20"]] },
+      bracket: true, season: [["10-20", "06-20"]] },
     { key: "basketball/wnba", label: "WNBA",             myTeams: [],                           standings: "overall",
-      playoffPoolMode: "whole", implicationZones: [{ count: 8, fromTop: true }], spotlightRank: SPOTLIGHT_RANK.WNBA, bracket: true, season: [["05-15", "10-25"]] },
+      bracket: true, season: [["05-15", "10-25"]] },
     // Eight per conference make it: the top three in each division plus two
     // wild cards, pooled by conference the way MLB's are.
     { key: "hockey/nhl",      label: "NHL",              myTeams: [],                           standings: "division", standingsCurrentSeason: true,
-      playoffPoolMode: "confFromDiv", implicationZones: [{ count: 8, fromTop: true }], spotlightRank: SPOTLIGHT_RANK.NHL, bracket: true, season: [["10-07", "06-20"]] },
+      bracket: true, season: [["10-07", "06-20"]] },
   ];
 
   // Substring patterns (lowercased) marking "my" teams, so we catch
@@ -193,47 +150,6 @@
   const SCORE_DISCOVERY_REFRESH_MS = 30 * 1000; // discover newly started games
   const STANDINGS_REFRESH_MS = 5 * 60 * 1000;   // standings do not need pitch-level polling
   const STANDINGS_TIMEOUT = 6000;               // give up on a hung standings host
-  const MAX_SPOTLIGHT_GAMES = 10;               // cap Spotlight so a big slate doesn't flood it
-  // Standings-implication games (rule 3) are the volatile one — how many
-  // qualify swings with how bunched the standings happen to be that week, not
-  // with how much is actually happening today. Sub-cap them separately so a
-  // tight-race week can't crowd out everything else in the overall budget;
-  // when there's overflow, keep the tightest races (see
-  // playoffImplicationDistance) rather than whichever came first in league order.
-  const MAX_IMPLICATION_SPOTLIGHT_GAMES = 4;
-  // Ranked-team-only games (a Top-25 college team playing, not live/stakes/
-  // implication) can also flood a busy Saturday — sub-cap and keep the
-  // marquee-est matchups by combined rank (see rankScore).
-  const MAX_RANKED_SPOTLIGHT_GAMES = 4;
-  // Marquee-club-only soccer games (see MARQUEE_CLUBS) — sub-cap the same
-  // way; when there's overflow, keep the games with the most marquee clubs
-  // involved (two > one), then the closest scores among equal marquee counts.
-  const MAX_MARQUEE_SPOTLIGHT_GAMES = 4;
-  // Plain live games (in progress, no other qualifying reason — not a
-  // followed team, not stakes, not a ranked/implication matchup) rank ahead
-  // of followed teams' non-live games, but a busy live slate — several
-  // soccer leagues all kicking off around the same time — can otherwise fill
-  // the entire overall budget with games from leagues nobody follows and push
-  // every followed team off Spotlight outright. Sub-cap them the same way,
-  // keeping the closest scores (most competitive right now) when there's
-  // overflow (ranked college games first — see spotlightRankBoost). NFL and
-  // NCAAF each have their own separate budget below.
-  const MAX_LIVE_ONLY_SPOTLIGHT_GAMES = 4;
-  // Live college football gets its own budget instead of sharing the one
-  // above: Saturdays run a full slate of simultaneous games, and a shared
-  // cap with soccer's own Saturday slate meant close soccer scorelines could
-  // crowd every CFB game out of Spotlight entirely. Overflow keeps ranked
-  // matchups first (by combined rank), then the closest scores.
-  const MAX_NCAAF_LIVE_ONLY_SPOTLIGHT_GAMES = 4;
-  // NFL games are exempt from every sub-cap and from MAX_SPOTLIGHT_GAMES
-  // itself (see the isMyGame-style exemption below) — the NFL is the one
-  // league that should never lose a Spotlight slot to a soccer scoreline or
-  // a crowded budget, so a full Sunday slate always shows in full.
-  // How far ahead of kickoff a not-yet-started game starts counting as
-  // Spotlight-worthy at all — regardless of which reason (followed team,
-  // stakes, ranked, implication) it would otherwise qualify under. A game
-  // still hours out is just schedule noise, no matter how marquee it is.
-  const PREGAME_SPOTLIGHT_WINDOW_MS = 60 * 60 * 1000;
   const ESPN = "https://site.api.espn.com/apis/site/v2/sports/";
   const ESPN_CDN = "https://cdn.site.api.espn.com/apis/site/v2/sports/";
   // Standings live on the /apis/v2/ path (NOT /apis/site/v2/) and need a season.
@@ -266,17 +182,6 @@
   const nflOddsOpen = new Set();    // NFL Odds rows whose expert list is expanded
   let teamCtx = null;               // { date, rows, nextDate } — soft-factor tracker, no model
   let teamCtxLoading = false;
-  // The Spotlight "more from your teams" cycling card: followed-team games
-  // that don't hold their own Spotlight slot (finished today, or still more
-  // than an hour from kickoff) rotate through this one slot instead of
-  // disappearing entirely. Index/timer live at module scope because
-  // renderSpotlight() rebuilds the whole grid on every data refresh — the
-  // rotation has to survive that, not reset to the first game each time.
-  let spotlightCycleGames = [];
-  let spotlightCycleIndex = 0;
-  let spotlightCycleTimer = null;
-  const SPOTLIGHT_CYCLE_INTERVAL_MS = 5000;
-  const SPOTLIGHT_CYCLE_FADE_MS = 220; // must match .spotlight-cycle's transition-duration in sports.css
   const gamesByLeague = new Map();
   // league key -> when its games were last fetched. A league the board isn't
   // showing stops refreshing, so its games soon say nothing about right now.
@@ -313,36 +218,6 @@
     const n = name.toLowerCase();
     return MY_PATTERNS.some(p => n.indexOf(p) !== -1);
   }
-  // Traditional big clubs across the soccer leagues above — ESPN has no
-  // rivalry/marquee signal to draw on (no curatedRank for soccer, and
-  // broadcast/notes data is too inconsistent — e.g. a real Manchester derby
-  // and an ordinary midtable fixture can carry the same or even opposite
-  // broadcast prominence). This is a hand-curated stand-in for "this game
-  // draws a crowd regardless of the table," the soccer equivalent of
-  // spotlightRankBoost's Top-25 check for college sports. Exact ESPN
-  // displayName spellings verified against each league's /teams endpoint
-  // (e.g. Internazionale, not "Inter Milan"; Ajax Amsterdam, not "Ajax").
-  const MARQUEE_CLUBS = [
-    "manchester united", "manchester city", "liverpool", "arsenal", "chelsea", "tottenham hotspur",
-    "real madrid", "barcelona", "atlético madrid",
-    "bayern munich", "borussia dortmund",
-    "juventus", "internazionale", "ac milan", "napoli",
-    "paris saint-germain", "marseille",
-    "ajax amsterdam", "psv eindhoven", "feyenoord rotterdam",
-  ].map(s => s.toLowerCase());
-  // The national-team equivalent, matched exactly rather than as a substring
-  // like the clubs above — "england" would otherwise catch New England
-  // Revolution.
-  const MARQUEE_NATIONS = new Set([
-    "argentina", "brazil", "france", "england", "spain", "germany",
-    "portugal", "netherlands", "italy", "mexico",
-  ]);
-  function isMarqueeClub(name) {
-    if (!name) return false;
-    const n = name.toLowerCase();
-    return MARQUEE_NATIONS.has(n) || MARQUEE_CLUBS.some(p => n.indexOf(p) !== -1);
-  }
-
   // ---- Team identification ---------------------------------------------
   function teamLogo(c) { return (c && c.team && c.team.logo) || null; }
   function standingsTeamLogo(team) {
@@ -792,12 +667,11 @@
       const r = c.curatedRank && c.curatedRank.current;
       return (typeof r === "number" && r <= 25) ? r : null;
     };
-    const isRanked = c => rankOf(c) != null;
     // ESPN tags championship/bowl/tournament-final games with a notes headline
     // (e.g. "MAC Championship", "Big Ten Tournament - Final", "College Football
     // Playoff Quarterfinal at the Rose Bowl") and leaves it empty for every
     // ordinary game, even marquee rivalries — a ranking-independent "this game
-    // has real stakes" signal Spotlight can use alongside isMyGame/isRanked.
+    // has real stakes" signal.
     // The exception is the NBA Cup's group stage ("NBA Cup - Group Play"):
     // a full slate of ordinary regular-season games two nights a week, so its
     // note tags the card but isn't stakes. The knockout rounds still are.
@@ -812,11 +686,6 @@
     const broadcastEntry = broadcastList.find(b => b.market === "national") || broadcastList[0];
     const broadcast = (broadcastEntry && Array.isArray(broadcastEntry.names) && broadcastEntry.names.length)
       ? broadcastEntry.names.join("/") : null;
-    // ESPN marks postseason events with season.type 3 ("post-season") at the
-    // event level, regardless of sport — the one reliable signal that a game
-    // is an actual playoff game, as opposed to a regular-season game that
-    // merely has playoff *implications* (see playoffImplicationDistance).
-    const isPlayoff = !!(ev.season && ev.season.type === 3);
     // Football only: ESPN's live situation names the team with the ball by
     // team id, plus a down-and-distance line ("2nd & 10 at OSU 44").
     const situation = (state === "in" && leagueKey.indexOf("football/") === 0 && comp.situation) || {};
@@ -845,7 +714,6 @@
       boxScoreEventId: leagueKey === "baseball/mlb" && state === "post" ? ev.id : null,
       state,
       period: status.period || 0,
-      isPlayoff,
       isPostseason: isPostseasonEvent(ev),
       away: sideOf(away),
       home: sideOf(home),
@@ -860,8 +728,6 @@
       playTeams,
       lineScore: parseBaseballLineScore(comp, state, leagueKey),
       isMyGame: isMyTeam(away.team.displayName) || isMyTeam(home.team.displayName),
-      ranked: isRanked(away) || isRanked(home),
-      marqueeCount: (isMarqueeClub(away.team.displayName) ? 1 : 0) + (isMarqueeClub(home.team.displayName) ? 1 : 0),
       stakes,
       note,
       broadcast,
@@ -1227,19 +1093,19 @@
     return card;
   }
 
-  // ---- Turn it on: live games that are late and close -------------------
-  // Rules shared with the dashboard's strip (close-games.js). Follows the league
-  // filter, and hides itself when nothing qualifies.
-  const MAX_TURN_ON_GAMES = 6;
-  const TURN_ON_STALE_MS = 2 * 60 * 1000;   // a league that stopped answering says nothing about right now
-  function renderTurnItOn() {
-    const section = $("#turnOn");
+  // ---- Spotlight: live games that are late and close -------------------
+  // Rules shared with the dashboard's strip (close-games.js): followed teams first,
+  // then the tightest. Follows the league filter, and hides when nothing qualifies.
+  const MAX_SPOTLIGHT_GAMES = 6;
+  const SPOTLIGHT_STALE_MS = 2 * 60 * 1000;   // a league that stopped answering says nothing about right now
+  function renderSpotlight() {
+    const section = $("#spotlight");
     if (!section || !window.CloseGames) return;
     if (viewDate) { section.hidden = true; return; }
     const byId = new Map();
     const candidates = [];
     filteredLeagues().forEach(league => {
-      if (Date.now() - (gamesFetchedAt.get(league.key) || 0) > TURN_ON_STALE_MS) return;
+      if (Date.now() - (gamesFetchedAt.get(league.key) || 0) > SPOTLIGHT_STALE_MS) return;
       (gamesByLeague.get(league.key) || []).forEach(g => {
         byId.set(g.eventId, { g, label: g.competition || league.label });
         candidates.push({ event: g.raw, league: window.CloseGames.leagueFor(g.leagueKey), mine: g.isMyGame });
@@ -1247,285 +1113,9 @@
     });
     const close = window.CloseGames.pick(candidates).map(c => byId.get(c.event.id));
     section.hidden = !close.length;
-    const more = close.length - MAX_TURN_ON_GAMES;
-    $("#turnOnMore").textContent = more > 0 ? "+" + more + " more below" : "";
-    $("#turnOnGames").replaceChildren(...close.slice(0, MAX_TURN_ON_GAMES).map(({ g, label }) => turnOnRow(g, label)));
-  }
-
-  function turnOnRow(g, label) {
-    const row = el("a", "turnon-game" + (g.isMyGame ? " turnon-game--me" : ""));
-    row.href = gameHref(g);
-    row.dataset.eventId = g.eventId;
-    const team = side => {
-      const t = el("span", "turnon-team", esc(side.abbr));
-      t.title = side.name;
-      t.style.background = side.color;
-      t.style.color = window.Scoreboard.inkOn(side.color);
-      return t;
-    };
-    const teams = el("span", "turnon-teams");
-    teams.append(team(g.away), el("b", "turnon-score", esc(g.away.score)), el("b", "turnon-score", esc(g.home.score)), team(g.home));
-    const meta = el("span", "turnon-meta");
-    meta.append(el("b", "turnon-tv", esc(g.broadcast || label)), el("span", "turnon-when", esc(statusLabel(g) + (g.broadcast ? " · " + label : ""))));
-    row.append(teams, meta);
-    return row;
-  }
-
-  // ---- Spotlight: live games + my-team games, across every league -------
-  function renderSpotlight() {
-    const section = $("#spotlight");
-    const grid = $("#spotlightGrid");
-    if (!section || !grid) return;
-    if (activeFilter !== "all" || viewDate) {
-      section.hidden = true;
-      if (spotlightCycleTimer) { clearInterval(spotlightCycleTimer); spotlightCycleTimer = null; }
-      return;
-    }
-    section.hidden = false;
-    // Some leagues' scoreboard endpoints return more than just today's slate
-    // (e.g. NFL returns the full week) — Spotlight is "what's happening
-    // today," so scope every entry to today's date in Eastern regardless of
-    // league, live state, or followed-team status.
-    const todayET = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-    // Playoff/qualification pools are rebuilt once per league per render
-    // (not per game) — cheap, and standings may not have loaded yet for a
-    // given league, in which case playoffImplicationDistance() just returns
-    // null for it until renderSpotlight() re-runs after that league's
-    // standings arrive.
-    const poolsCache = new Map();
-    const poolsFor = league => {
-      if (!poolsCache.has(league.key)) {
-        poolsCache.set(league.key, buildPlayoffPools(league, standingsRawByLeague.get(league.key)));
-      }
-      return poolsCache.get(league.key);
-    };
-    let entries = [];
-    const cycleGames = [];
-    gamesByLeague.forEach((games, key) => {
-      const league = LEAGUES.find(l => l.key === key);
-      games.forEach(g => {
-        if (g.dateET !== todayET) return;
-        const liveCounts = g.state === "in";
-        const stakesCounts = g.stakes && g.state !== "post";
-        const implicationDistance = league ? playoffImplicationDistance(league, g, poolsFor(league)) : null;
-        // A ranked college team playing boosts the game everywhere below (sort
-        // order, live sub-cap overflow), and is also its own reason to be
-        // "big" for a game that isn't live — surfacing ranked pre-game and
-        // final matchups too, not just live ones.
-        const rankBoosted = !!(g.ranked && league && league.spotlightRankBoost);
-        const rankedCounts = !liveCounts && rankBoosted;
-        const rankScore = (g.away.rank || 26) + (g.home.rank || 26);
-        // A marquee club playing is soccer's equivalent of rankedCounts for
-        // college — a reason to show the game whether or not it's live, since
-        // a traditional big club drawing a crowd isn't conditional on being
-        // in progress the way a plain live game is.
-        const marqueeCounts = g.marqueeCount > 0;
-        const kickoffSoon = g.kickoffMs != null && g.kickoffMs - Date.now() <= PREGAME_SPOTLIGHT_WINDOW_MS;
-        // A followed team's game that's already over, or still more than an
-        // hour from kickoff, doesn't hold its own Spotlight slot — it rotates
-        // through the cycling card at the end instead. Live and imminent
-        // (within the hour) followed-team games are unaffected and fall
-        // through to the normal handling below.
-        if (g.isMyGame && g.state !== "in" && !(g.state === "pre" && kickoffSoon)) {
-          cycleGames.push({ g, label: g.competition || (league ? league.label : "") });
-          return;
-        }
-        // None of the non-live reasons (followed team, stakes, ranked team,
-        // playoff implications) justify a slot before the game is imminent —
-        // a game hours from kickoff is just noise on a busy slate, whichever
-        // reason it qualifies under. Once it's live, or already over, or
-        // within the window, it counts normally.
-        const pregameImminent = g.state !== "pre" || kickoffSoon;
-        const pregameCounts = g.state === "pre" && kickoffSoon && !!(league && league.spotlightPregame);
-        const big = liveCounts || pregameCounts || (pregameImminent && (g.isMyGame || stakesCounts || rankedCounts || marqueeCounts || implicationDistance != null));
-        if (!big) return;
-        // "Implication-only" / "ranked-only" / "marquee-only" / "live-only" =
-        // the sole reason this game qualified is standings implications / a
-        // ranked team / a big club / just being in progress — not a followed
-        // team, not a championship/bowl game. Those other reasons already
-        // guarantee a slot, so only these entries are subject to a sub-cap (a
-        // ranked Saturday, a Saturday stacked with marquee kickoffs, or a
-        // Saturday with a lot of live games nobody follows, can otherwise
-        // flood Spotlight). A live marquee game routes into marqueeOnly, not
-        // liveOnly, so it isn't bumped by the closest-score tiebreak the way
-        // an ordinary live game is — a marquee blowout still holds its slot.
-        const implicationOnly = !liveCounts && !g.isMyGame && !stakesCounts && !rankedCounts && !marqueeCounts && implicationDistance != null;
-        const rankedOnly = rankedCounts && !g.isMyGame && !stakesCounts && implicationDistance == null;
-        const marqueeOnly = marqueeCounts && !g.isMyGame && !stakesCounts && implicationDistance == null;
-        const liveOnly = liveCounts && !g.isMyGame && !stakesCounts && !marqueeCounts && implicationDistance == null;
-        const scoreMargin = Math.abs((Number(g.away.score) || 0) - (Number(g.home.score) || 0));
-        // A real MLB playoff game is exempt from MLB's normal (lowest)
-        // ranking — it ties with soccer instead of sitting below it, the
-        // same exception the old hardcoded isNonPlayoffBaseball check made.
-        const spotlightRank = key === "baseball/mlb" && g.isPlayoff
-          ? SPOTLIGHT_RANK.SOCCER
-          : (league && league.spotlightRank != null ? league.spotlightRank : SPOTLIGHT_RANK.SOCCER);
-        const spotlightExempt = !!(league && league.spotlightExempt);
-        entries.push({ g, label: g.competition || (league ? league.label : ""), leagueKey: key, stakesCounts, rankedCounts, rankBoosted, rankedOnly, marqueeOnly, marqueeCount: g.marqueeCount, liveOnly, rankScore, scoreMargin, implicationDistance, implicationOnly, spotlightRank, spotlightExempt });
-      });
-    });
-
-    // A league flagged spotlightExempt (NFL today) is exempt from every
-    // sub-cap below and from MAX_SPOTLIGHT_GAMES itself (see the
-    // isMyGame-style exemption further down) — it should never lose a
-    // Spotlight slot to a tighter soccer scoreline or a crowded budget.
-    const implicationOnly = entries.filter(e => e.implicationOnly && !e.spotlightExempt);
-    if (implicationOnly.length > MAX_IMPLICATION_SPOTLIGHT_GAMES) {
-      implicationOnly.sort((a, b) => a.implicationDistance - b.implicationDistance);
-      const keep = new Set(implicationOnly.slice(0, MAX_IMPLICATION_SPOTLIGHT_GAMES));
-      entries = entries.filter(e => !e.implicationOnly || e.spotlightExempt || keep.has(e));
-    }
-    const rankedOnly = entries.filter(e => e.rankedOnly);
-    if (rankedOnly.length > MAX_RANKED_SPOTLIGHT_GAMES) {
-      rankedOnly.sort((a, b) => a.rankScore - b.rankScore);
-      const keep = new Set(rankedOnly.slice(0, MAX_RANKED_SPOTLIGHT_GAMES));
-      entries = entries.filter(e => !e.rankedOnly || keep.has(e));
-    }
-    const marqueeOnly = entries.filter(e => e.marqueeOnly);
-    if (marqueeOnly.length > MAX_MARQUEE_SPOTLIGHT_GAMES) {
-      marqueeOnly.sort((a, b) => b.marqueeCount - a.marqueeCount || a.scoreMargin - b.scoreMargin);
-      const keep = new Set(marqueeOnly.slice(0, MAX_MARQUEE_SPOTLIGHT_GAMES));
-      entries = entries.filter(e => !e.marqueeOnly || keep.has(e));
-    }
-    // NCAAF gets its own live-only budget, separate from every other live
-    // sport's shared one — Saturday college football runs a full slate of
-    // simultaneous ranked matchups, and sharing one small closest-score cap
-    // with soccer (also often live in bulk on Saturdays, and decided by much
-    // narrower margins) meant close soccer scorelines could crowd every CFB
-    // game out of Spotlight. Exempt leagues (NFL) skip this sub-cap step
-    // entirely. Both budgets keep ranked college matchups first (lowest
-    // combined rank — an unranked game scores 52, so it never beats one with
-    // a ranked team), then the closest scores.
-    const byRankThenMargin = (a, b) => a.rankScore - b.rankScore || a.scoreMargin - b.scoreMargin;
-    const liveOnly = entries.filter(e => e.liveOnly && !e.spotlightExempt);
-    const ncaafLiveOnly = liveOnly.filter(e => e.leagueKey === "football/college-football");
-    const otherLiveOnly = liveOnly.filter(e => e.leagueKey !== "football/college-football");
-    if (ncaafLiveOnly.length > MAX_NCAAF_LIVE_ONLY_SPOTLIGHT_GAMES) {
-      ncaafLiveOnly.sort(byRankThenMargin);
-      const keep = new Set(ncaafLiveOnly.slice(0, MAX_NCAAF_LIVE_ONLY_SPOTLIGHT_GAMES));
-      entries = entries.filter(e => !(e.liveOnly && e.leagueKey === "football/college-football") || keep.has(e));
-    }
-    if (otherLiveOnly.length > MAX_LIVE_ONLY_SPOTLIGHT_GAMES) {
-      otherLiveOnly.sort(byRankThenMargin);
-      const keep = new Set(otherLiveOnly.slice(0, MAX_LIVE_ONLY_SPOTLIGHT_GAMES));
-      entries = entries.filter(e => !(e.liveOnly && !e.spotlightExempt && e.leagueKey !== "football/college-football") || keep.has(e));
-    }
-
-    // Live games first — regardless of followed-team status — then followed
-    // teams, then by state (upcoming < final). Within the same tier, leagues
-    // are ordered by spotlightRank (see SPOTLIGHT_RANK / the LEAGUES config
-    // above) — lower ranks first, so e.g. NFL/college beat soccer, which
-    // beats an ordinary regular-season MLB game (a real MLB playoff game is
-    // exempt from that last demotion — see the spotlightRank computed above).
-    // Beyond that: a stakes game (championship/bowl/tournament final)
-    // outranks a ranked-team matchup, which outranks a plain implication
-    // game. Ranked matchups are ordered by combined rank (lowest = most
-    // marquee, e.g. a Top-5 game beats an unranked-vs-#24 game), and
-    // implication games by how tight the race actually is — tightest first —
-    // so whichever entries survive the sub-caps above are also shown in a
-    // sensible order rather than league/game insertion order.
-    const stateOrder = s => s === "in" ? 0 : s === "pre" ? 1 : 2;
-    entries.sort((a, b) => {
-      // A spotlightExempt league (NFL) supersedes literally everything
-      // else — checked before live state, followed-team status, or anything
-      // below, so any of its games (live, upcoming, or final) sort ahead of
-      // every non-exempt game.
-      const exA = a.spotlightExempt ? 0 : 1, exB = b.spotlightExempt ? 0 : 1;
-      if (exA !== exB) return exA - exB;
-      const liveA = a.g.state === "in" ? 0 : 1, liveB = b.g.state === "in" ? 0 : 1;
-      if (liveA !== liveB) return liveA - liveB;
-      const myA = a.g.isMyGame ? 0 : 1, myB = b.g.isMyGame ? 0 : 1;
-      if (myA !== myB) return myA - myB;
-      const sa = stateOrder(a.g.state), sb = stateOrder(b.g.state);
-      if (sa !== sb) return sa - sb;
-      if (a.spotlightRank !== b.spotlightRank) return a.spotlightRank - b.spotlightRank;
-      // Rank-boosted (college, live or not) and marqueeOnly (soccer) never
-      // compete directly here — they only ever tie at this step against
-      // another entry with the same spotlightRank, and the two belong to
-      // different tiers (20 vs 30) — so tier 1 can safely pick whichever
-      // comparator applies.
-      const reasonRank = e => e.stakesCounts ? 0 : (e.rankBoosted || e.marqueeOnly) ? 1 : e.implicationDistance != null ? 2 : 3;
-      const ra = reasonRank(a), rb = reasonRank(b);
-      if (ra !== rb) return ra - rb;
-      if (ra === 1) return a.rankBoosted ? a.rankScore - b.rankScore : b.marqueeCount - a.marqueeCount;
-      if (ra === 2) return a.implicationDistance - b.implicationDistance;
-      return 0;
-    });
-
-    grid.innerHTML = "";
-    spotlightCycleGames = cycleGames;
-    if (!entries.length && !spotlightCycleGames.length) {
-      grid.appendChild(el("div", "spotlight-empty", "Nothing live and no games today for the teams you follow."));
-      if (spotlightCycleTimer) { clearInterval(spotlightCycleTimer); spotlightCycleTimer = null; }
-      return;
-    }
-    // The cycling card counts against MAX_SPOTLIGHT_GAMES too — it's still
-    // one grid slot, so showing it shouldn't push the total to 10.
-    const cycleCardSlot = spotlightCycleGames.length ? 1 : 0;
-    if (entries.length) {
-      // Followed-team games and spotlightExempt leagues (NFL) are both
-      // exempt from MAX_SPOTLIGHT_GAMES: it exists to stop a busy slate of
-      // *other* games from flooding the section, not to bump a followed
-      // team — or a full Sunday NFL slate — off Spotlight once enough games
-      // elsewhere fill the budget. Everything else fills whatever room is left.
-      const mine = entries.filter(e => e.g.isMyGame || e.spotlightExempt);
-      const others = entries.filter(e => !e.g.isMyGame && !e.spotlightExempt)
-        .slice(0, Math.max(0, MAX_SPOTLIGHT_GAMES - mine.length - cycleCardSlot));
-      mine.concat(others).sort((a, b) => entries.indexOf(a) - entries.indexOf(b))
-        .forEach(({ g, label }) => grid.appendChild(gameCard(g, label)));
-    }
-    // The cycling card always renders last, so it lands in the final grid
-    // slot (bottom-right in the normal 2-column layout).
-    if (!spotlightCycleGames.length) {
-      if (spotlightCycleTimer) { clearInterval(spotlightCycleTimer); spotlightCycleTimer = null; }
-      return;
-    }
-    grid.appendChild(spotlightCycleCard());
-    if (!spotlightCycleTimer) {
-      spotlightCycleTimer = setInterval(() => {
-        if (!spotlightCycleGames.length) return;
-        const existing = document.getElementById("spotlightCycleCard");
-        if (!existing) return;
-        // Fade the current card out, then swap content and fade the next one
-        // in — a hard replaceWith() was an instant cut between two unrelated
-        // games, which read as a glitch rather than a deliberate rotation.
-        existing.style.opacity = "0";
-        setTimeout(() => {
-          if (!spotlightCycleGames.length) return;
-          // The 5s live-score refresh can rebuild the whole grid while this
-          // fade is in flight; re-check rather than trust the closed-over node.
-          const stillThere = document.getElementById("spotlightCycleCard");
-          if (!stillThere) return;
-          spotlightCycleIndex = (spotlightCycleIndex + 1) % spotlightCycleGames.length;
-          const next = spotlightCycleCard();
-          next.style.opacity = "0";
-          stillThere.replaceWith(next);
-          // Setting opacity 0 then 1 back-to-back gets batched into one style
-          // recalc with no paint in between, so the transition has nothing to
-          // animate from — force layout to commit the 0 state first.
-          void next.offsetWidth;
-          next.style.opacity = "1";
-        }, SPOTLIGHT_CYCLE_FADE_MS);
-      }, SPOTLIGHT_CYCLE_INTERVAL_MS);
-    }
-  }
-
-  // Builds the one card shown for the current position in spotlightCycleGames
-  // — a normal game card with a small kicker/counter header spliced in front,
-  // reusing gameCard() so a cycled game looks like any other Spotlight entry.
-  function spotlightCycleCard() {
-    spotlightCycleIndex = spotlightCycleIndex % spotlightCycleGames.length;
-    const { g, label } = spotlightCycleGames[spotlightCycleIndex];
-    const card = gameCard(g, label);
-    card.id = "spotlightCycleCard";
-    card.classList.add("spotlight-cycle");
-    const head = el("div", "spotlight-cycle-head");
-    head.appendChild(el("span", "spotlight-cycle-kicker", "MORE FROM YOUR TEAMS"));
-    if (spotlightCycleGames.length > 1) {
-      head.appendChild(el("span", "spotlight-cycle-counter", (spotlightCycleIndex + 1) + " / " + spotlightCycleGames.length));
-    }
-    card.insertBefore(head, card.firstChild);
-    return card;
+    const more = close.length - MAX_SPOTLIGHT_GAMES;
+    $("#spotlightMore").textContent = more > 0 ? "+" + more + " more below" : "";
+    $("#spotlightGrid").replaceChildren(...close.slice(0, MAX_SPOTLIGHT_GAMES).map(({ g, label }) => gameCard(g, label)));
   }
 
   // ---- Standings -------------------------------------------------------
@@ -1737,129 +1327,6 @@
     return soloBox;
   }
 
-  // ---- Playoff / qualification implications (Spotlight "biggest games") --
-  // "In the mix" = within IMPLICATION_THRESHOLD rank positions of a cutoff
-  // line (playoff/continental-qualification from the top, relegation from
-  // the bottom) — a rank-distance proxy for games/points back that works
-  // identically whether the league sorts by win-pct or by points, so one
-  // formula covers every league. Standings load non-blocking and separately
-  // from the scoreboard (see loadStandings), so this only has an answer once
-  // a league's standings have actually arrived; renderSpotlight() re-runs
-  // each time a league's standings resolve so it can pick that up.
-  const IMPLICATION_THRESHOLD = 3;
-  const standingsRawByLeague = new Map();
-
-  function sortedPool(entries, league) {
-    if (!entries.length) return [];
-    const g = statGetter({ entries });
-    // Same "points" caveat as standingsRowsTable (see isPointsTable).
-    const usePts = isPointsTable(league) && g.points(entries[0]) !== "";
-    return entries.slice().sort((a, b) => {
-      if (usePts) {
-        const pa = parseInt(g.points(a) || "0", 10), pb = parseInt(g.points(b) || "0", 10);
-        if (pa !== pb) return pb - pa;
-      }
-      const pcta = parseFloat(g.pct(a) || "0"), pctb = parseFloat(g.pct(b) || "0");
-      if (pcta !== pctb) return pctb - pcta;
-      return parseInt(g.wins(b) || "0", 10) - parseInt(g.wins(a) || "0", 10);
-    });
-  }
-
-  // Builds the pool(s) a league's playoff/qualification cutoff is actually
-  // drawn against — independent of how the standings TABLE renders. E.g. MLB's
-  // wild card race spans all three divisions in a league, so the pool is
-  // AL/NL, not each division's own table.
-  function buildPlayoffPools(league, rawData) {
-    if (!league.playoffPoolMode || !rawData) return null;
-    const pools = new Map(); // groupKey -> deduped raw entries
-    const addTo = (key, entries) => {
-      if (!pools.has(key)) pools.set(key, []);
-      const list = pools.get(key);
-      const seen = new Set(list.map(e => e.team && (e.team.id || e.team.displayName)));
-      entries.forEach(e => {
-        const id = e.team && (e.team.id || e.team.displayName);
-        if (id && seen.has(id)) return;
-        if (id) seen.add(id);
-        list.push(e);
-      });
-    };
-
-    if (league.playoffPoolMode === "whole") {
-      findStandingsBlock({ standings: "overall" }, rawData).forEach(b => addTo("", b.entries));
-    } else if (league.playoffPoolMode === "confDirect") {
-      // MLS/USL: the conference is the top level already (no division layer
-      // beneath it). findStandingsBlock() would merge these into one table
-      // for an "overall" league, so walk manually and keep them separate —
-      // and skip the many "...Playoffs - ..." bracket nodes ESPN also
-      // returns alongside the real regular-season conference tables.
-      const found = [];
-      (function walk(node, depth) {
-        if (!node || depth > 5) return;
-        if (Array.isArray(node)) { node.forEach(n => walk(n, depth + 1)); return; }
-        if (typeof node !== "object") return;
-        if (node.standings && Array.isArray(node.standings.entries) && node.standings.entries.length && node.name) {
-          found.push({ name: node.name, entries: node.standings.entries });
-        }
-        if (Array.isArray(node.children)) node.children.forEach(c => walk(c, depth + 1));
-        if (Array.isArray(node.standings)) node.standings.forEach(s => walk(s, depth + 1));
-      })(rawData, 0);
-      found.filter(b => /^(Eastern|Western) Conference$/.test(b.name))
-        .forEach(b => addTo(b.name, b.entries));
-    } else if (league.playoffPoolMode === "confFromDiv") {
-      // MLB/NFL: pool by conference (division blocks' parentName), not by division.
-      findStandingsBlock({ standings: "division" }, rawData).forEach(b => addTo(b.parentName || "", b.entries));
-    }
-
-    const result = new Map();
-    pools.forEach((entries, key) => result.set(key, sortedPool(entries, league)));
-    return result;
-  }
-
-  // Early in a season, 1-2 games played bunches every team near the top of
-  // the table by sheer small-sample noise — that's not a real "close to the
-  // cutoff" signal, just an artifact of how little data exists yet. Require
-  // a team to have played at least this many games before its rank distance
-  // means anything.
-  const MIN_GAMES_FOR_IMPLICATIONS = 5;
-
-  function teamRank(pools, teamName) {
-    if (!pools) return null;
-    for (const list of pools.values()) {
-      const idx = list.findIndex(e => e.team && e.team.displayName === teamName);
-      if (idx < 0) continue;
-      const g = statGetter({ entries: list });
-      const e = list[idx];
-      const gamesPlayed = ["wins", "losses", "ties", "otl"].reduce((n, k) => n + (parseInt(g[k](e) || "0", 10)), 0);
-      return { rank: idx + 1, poolSize: list.length, gamesPlayed };
-    }
-    return null;
-  }
-
-  // Returns the closest rank-distance to a cutoff line across both teams and
-  // every implication zone (0 = sitting exactly on the cutoff), or null if
-  // neither team is implicated at all. The distance lets Spotlight rank
-  // implicated games by how tight the race actually is, rather than treating
-  // every implicated game as equally "big" — see MAX_IMPLICATION_SPOTLIGHT_GAMES.
-  function playoffImplicationDistance(league, game, pools) {
-    if (!pools || !league.implicationZones || !league.implicationZones.length) return null;
-    // "Upcoming" implies not-yet-decided; live games are already covered by
-    // the state === "in" check in renderSpotlight, so this only needs to add
-    // scheduled games — a game that's already final has no more implications
-    // left to play out today.
-    if (game.state === "post") return null;
-    let best = null;
-    [game.away.name, game.home.name].forEach(name => {
-      const info = teamRank(pools, name);
-      if (!info || info.gamesPlayed < MIN_GAMES_FOR_IMPLICATIONS) return;
-      league.implicationZones.forEach(z => {
-        const cutoffRank = z.fromTop ? z.count : (info.poolSize - z.count + 1);
-        const distance = Math.abs(info.rank - cutoffRank);
-        if (distance <= IMPLICATION_THRESHOLD && (best == null || distance < best)) best = distance;
-      });
-    });
-    return best;
-  }
-
   async function loadStandings(league) {
     // Best-effort league standings via the /apis/v2/ standings endpoint
     // (needs ?season). Each call is timeout-wrapped so a hung/blocked host can
@@ -1879,7 +1346,6 @@
         clearTimeout(to);
         if (!r.ok) continue;
         const d = await r.json();
-        standingsRawByLeague.set(league.key, d);
         const tbl = standingsTable(league, d);
         if (tbl) return tbl;
       } catch (e) { /* try next */ }
@@ -2374,9 +1840,6 @@
             el("div", "standings-head", esc(league.label + " Standings")),
             tbl);
         }
-        // Standings for this league just became available (or were attempted) —
-        // re-check Spotlight's playoff-implications boost, which depends on them.
-        renderSpotlight();
       }).catch(() => {});
     if (inPostseason) {
       loadBracket(league, games).then(bracket => {
@@ -2620,7 +2083,6 @@
     renderedFilter = null;   // the board is about something else now: skeletons first
     syncDayNav();
     renderSpotlight();
-    renderTurnItOn();
     render();
   }
 
@@ -2744,7 +2206,6 @@
         board.replaceChildren(el("div", "error", "Couldn't load any league. Check your connection and refresh."));
       }
       renderSpotlight();
-      renderTurnItOn();
     } else if ($("#nflOdds")) {
       await refreshNflGamesForOdds();
     }
@@ -2781,7 +2242,7 @@
         activeFilter = key;
         try { localStorage.setItem(FILTER_STORAGE_KEY, key); } catch (e) { /* private mode, etc. */ }
         [...nav.children].forEach(c => c.setAttribute("aria-pressed", c === b ? "true" : "false"));
-        renderTurnItOn();
+        renderSpotlight();
         renderExpertPicks();
         loadExpertPicks();
         renderPicksBoard();
@@ -3980,11 +3441,10 @@
         return true;
       }));
       if (results.some(result => result.status === "fulfilled" && result.value)) {
-        renderSpotlight();
         orderFilters();
         stamp();
       }
-      renderTurnItOn();   // even when nothing loaded: old games drop off
+      renderSpotlight();   // even when nothing loaded: old games drop off
     } finally {
       scoresRefreshInFlight = false;
       if (fullRefreshPending) {
