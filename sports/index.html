@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" href="/favicon-32.png" sizes="32x32">
 <link rel="icon" type="image/png" href="/favicon-48.png" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/sports.css?v=93">
+<link rel="stylesheet" href="/sports.css?v=94">
 </head>
 <body>
 <article class="paper">
@@ -34,6 +34,11 @@
     <button class="refresh-btn" id="refreshBtn" type="button">↻ Refresh now</button>
   </div>
 
+  <section class="turnon" id="turnOn" aria-label="Close games to turn on" hidden>
+    <h2>Turn it on <small id="turnOnMore"></small></h2>
+    <div class="turnon-games" id="turnOnGames"></div>
+  </section>
+
   <section class="spotlight" id="spotlight" aria-label="Live and important games">
     <header class="spotlight-head">
       <div>
@@ -53,6 +58,7 @@
 </article>
 <script src="/stat-line.js?v=1"></script>
 <script src="/scoreboard.js?v=1"></script>
-<script src="/sports.js?v=108"></script>
+<script src="/close-games.js?v=1"></script>
+<script src="/sports.js?v=109"></script>
 </body>
 </html>

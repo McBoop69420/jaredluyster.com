@@ -935,6 +935,7 @@
 
     return {
       eventId: ev.id,
+      raw: ev,   // ESPN's own event, for CloseGames
       leagueKey,
       leagueLabel: label || null,
       boxScoreEventId: leagueKey === "baseball/mlb" && state === "post" ? ev.id : null,
@@ -1321,6 +1322,49 @@
     if (g.boxScoreEventId) extra.appendChild(detailedBoxScoreDetails(g.boxScoreEventId));
     if (extra.childNodes.length) card.appendChild(extra);
     return card;
+  }
+
+  // ---- Turn it on: live games that are late and close -------------------
+  // Rules shared with the dashboard's strip (close-games.js). Follows the league
+  // filter, and hides itself when nothing qualifies.
+  const MAX_TURN_ON_GAMES = 6;
+  const TURN_ON_STALE_MS = 2 * 60 * 1000;   // a league that stopped answering says nothing about right now
+  function renderTurnItOn() {
+    const section = $("#turnOn");
+    if (!section || !window.CloseGames) return;
+    const byId = new Map();
+    const candidates = [];
+    filteredLeagues().forEach(league => {
+      if (Date.now() - (gamesFetchedAt.get(league.key) || 0) > TURN_ON_STALE_MS) return;
+      (gamesByLeague.get(league.key) || []).forEach(g => {
+        byId.set(g.eventId, { g, label: g.competition || league.label });
+        candidates.push({ event: g.raw, league: window.CloseGames.leagueFor(g.leagueKey), mine: g.isMyGame });
+      });
+    });
+    const close = window.CloseGames.pick(candidates).map(c => byId.get(c.event.id));
+    section.hidden = !close.length;
+    const more = close.length - MAX_TURN_ON_GAMES;
+    $("#turnOnMore").textContent = more > 0 ? "+" + more + " more below" : "";
+    $("#turnOnGames").replaceChildren(...close.slice(0, MAX_TURN_ON_GAMES).map(({ g, label }) => turnOnRow(g, label)));
+  }
+
+  function turnOnRow(g, label) {
+    const row = el(g.gameLink ? "a" : "div", "turnon-game" + (g.isMyGame ? " turnon-game--me" : ""));
+    if (g.gameLink) { row.href = g.gameLink; row.target = "_blank"; row.rel = "noopener"; }
+    row.dataset.eventId = g.eventId;
+    const team = side => {
+      const t = el("span", "turnon-team", esc(side.abbr));
+      t.title = side.name;
+      t.style.background = side.color;
+      t.style.color = window.Scoreboard.inkOn(side.color);
+      return t;
+    };
+    const teams = el("span", "turnon-teams");
+    teams.append(team(g.away), el("b", "turnon-score", esc(g.away.score)), el("b", "turnon-score", esc(g.home.score)), team(g.home));
+    const meta = el("span", "turnon-meta");
+    meta.append(el("b", "turnon-tv", esc(g.broadcast || label)), el("span", "turnon-when", esc(statusLabel(g) + (g.broadcast ? " · " + label : ""))));
+    row.append(teams, meta);
+    return row;
   }
 
   // ---- Spotlight: live games + my-team games, across every league -------
@@ -2665,6 +2709,7 @@
         board.replaceChildren(el("div", "error", "Couldn't load any league. Check your connection and refresh."));
       }
       renderSpotlight();
+      renderTurnItOn();
     } else if ($("#nflOdds")) {
       await refreshNflGamesForOdds();
     }
@@ -2701,6 +2746,7 @@
         activeFilter = key;
         try { localStorage.setItem(FILTER_STORAGE_KEY, key); } catch (e) { /* private mode, etc. */ }
         [...nav.children].forEach(c => c.setAttribute("aria-pressed", c === b ? "true" : "false"));
+        renderTurnItOn();
         renderExpertPicks();
         loadExpertPicks();
         renderPicksBoard();
@@ -3899,6 +3945,7 @@
         orderFilters();
         stamp();
       }
+      renderTurnItOn();   // even when nothing loaded: old games drop off
     } finally {
       scoresRefreshInFlight = false;
       if (fullRefreshPending) {

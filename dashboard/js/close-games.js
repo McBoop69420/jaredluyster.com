@@ -1,5 +1,7 @@
 // Which live games are worth turning on: late, and still close. Used by the
-// board's "Turn it on" strip (js/board.js); tested in tests/dashboard-close-games.test.mjs.
+// "Turn it on" strips on the dashboard (dashboard/js/board.js) and Sports (sports/sports.js).
+// The two sites deploy apart, so each has its own copy: dashboard/js/close-games.js and
+// sports/close-games.js. Change both; tests/dashboard-close-games.test.mjs checks they match.
 (function (root) {
   "use strict";
 
@@ -41,6 +43,22 @@
     "USL Super League": SOCCER
   };
 
+  // ESPN's league path ("football/nfl") to a name in RULES. Every soccer competition plays
+  // by the same rule. Null for a league with none.
+  const BY_KEY = {
+    "football/nfl": "NFL",
+    "football/college-football": "NCAAF",
+    "basketball/nba": "NBA",
+    "basketball/wnba": "WNBA",
+    "basketball/mens-college-basketball": "NCAAB",
+    "basketball/womens-college-basketball": "NCAAW",
+    "hockey/nhl": "NHL",
+    "baseball/mlb": "MLB"
+  };
+  function leagueFor(key) {
+    return /^soccer\//.test(key || "") ? "World Cup" : BY_KEY[key] || null;
+  }
+
   function margin(event) {
     const scores = (event?.competitions?.[0]?.competitors || []).map((c) => parseInt(c.score, 10));
     return scores.length === 2 && scores.every(Number.isFinite) ? Math.abs(scores[0] - scores[1]) : null;
@@ -81,7 +99,7 @@
     }).sort(rank);
   }
 
-  const api = { RULES, isClose, pick };
+  const api = { RULES, leagueFor, isClose, pick };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.CloseGames = api;
 })(typeof self !== "undefined" ? self : this);

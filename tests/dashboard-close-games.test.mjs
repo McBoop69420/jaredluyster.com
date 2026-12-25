@@ -3,9 +3,10 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
-const { isClose, pick } = createRequire(import.meta.url)("../dashboard/js/close-games.js");
+const { isClose, leagueFor, pick } = createRequire(import.meta.url)("../dashboard/js/close-games.js");
 
 const game = (away, home, period, clock = 0, state = "in", id = "1", detail = "") => ({
   id,
@@ -40,4 +41,17 @@ test("followed teams first, then the tightest, each game once", () => {
   const tied = { event: game(21, 21, 4, 0, "in", "tied"), league: "NFL" };
   const mine = { event: game(14, 21, 4, 0, "in", "mine"), league: "NFL", mine: true };
   assert.deepEqual(pick([wide, tied, mine, tied]).map((g) => g.event.id), ["mine", "tied", "wide"]);
+});
+
+test("ESPN league paths find their rule", () => {
+  assert.equal(leagueFor("football/nfl"), "NFL");
+  assert.equal(leagueFor("basketball/mens-college-basketball"), "NCAAB");
+  assert.equal(isClose(game(1, 1, 2, 75 * 60), leagueFor("soccer/mex.1")), true);
+  assert.equal(leagueFor("golf/pga"), null);
+  assert.equal(isClose(game(1, 1, 9), leagueFor("golf/pga")), false);
+});
+
+test("Sports and the dashboard use the same rules file", () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+  assert.equal(read("../sports/close-games.js"), read("../dashboard/js/close-games.js"));
 });
