@@ -184,6 +184,10 @@
   //   dated todo   -> drawn on its day, and once that day has passed on today:
   //                   unlike an event, an unticked todo is still owed.
   //   undated todo -> only in the "To do" strip.
+  // Switched off: no "+ Add todo", and neither todos.json nor page-made todos are
+  // drawn. Bills and comic reminders share the chips, ticks and strip below and stay
+  // on. Todos already saved in a browser are left there; true brings them all back.
+  const TODOS_ENABLED = false;
   const TODO_DONE_KEY = "calendar.todos.done";
   const TODO_UNDO_MS = 6000;
   const TODO_EXIT_MS = 320;   // matches the .cal-todo--done transition in calendar.css
@@ -219,6 +223,7 @@
   }
 
   async function loadTodos() {
+    if (!TODOS_ENABLED) { todosLoaded = true; pruneTodoDone(); return; }   // comic ticks still get pruned
     try {
       const res = await fetch("/todos.json?v=" + Date.now(), { cache: "no-store" });
       // A todos.json that isn't deployed yet comes back as the site's HTML
@@ -539,7 +544,7 @@
       overdue: !!t.date && t.date < todayStr,
       repeat: "",
     }));
-    const fromPage = localTodos.map(t => ({
+    const fromPage = (TODOS_ENABLED ? localTodos : []).map(t => ({
       type: "todo", title: t.title, todoKey: "L:" + t.id,   // repo keys are "date|title", so never clash
       due: t.due,
       date: t.due && t.due < todayStr ? todayStr : t.due,
@@ -1820,7 +1825,7 @@
             (matchHtml || eventTitleHtml(ev)) + '</span>';
         }).join('') +
       '<div class="daily-link-row"><button type="button" class="add-todo-btn" data-add-event>+ Add event</button>' +
-      '<button type="button" class="add-todo-btn" data-add-todo>+ Add todo</button>' +
+      (TODOS_ENABLED ? '<button type="button" class="add-todo-btn" data-add-todo>+ Add todo</button>' : '') +
       '<a class="daily-link" href="https://news.jaredluyster.com/">News &rarr;</a>' +
       '<a class="daily-link" href="https://social.jaredluyster.com/">Create social/LinkedIn post &rarr;</a></div></div>';
     // What's owed now: overdue, due today, or undated. Anything later only sits on its
@@ -1835,7 +1840,7 @@
       .sort((a, b) => (a.overdue ? 0 : a.date ? 1 : 2) - (b.overdue ? 0 : b.date ? 1 : 2) ||
         (a.date || "").localeCompare(b.date || ""));
     if (stripTodos.length) {
-      html += '<div class="cal-todo-strip"><span class="cal-todo-label">To do</span>' +
+      html += '<div class="cal-todo-strip"><span class="cal-todo-label">' + (TODOS_ENABLED ? "To do" : "Reminders") + '</span>' +
         stripTodos.map(ev => todoChipHtml(ev, todoWhen(ev))).join('') + '</div>';
     }
     if (!selectedDate || selectedDate < dateStr(start) || selectedDate > dateStr(last)) selectedDate = todayStr;
@@ -2067,7 +2072,7 @@
     if (undoBar) undoBar.addEventListener("click", e => {
       if (e.target.closest && e.target.closest("[data-undo]")) undoLast();
     });
-    initTodoSheet();
+    if (TODOS_ENABLED) initTodoSheet();
     initEventSheet();
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) { refresh(); refreshLiveGames(); requestWakeLock(); }
