@@ -28,6 +28,10 @@ const SUBDOMAIN_ROOTS: Record<string, string> = {
   dashboard: "/dashboard",
 };
 
+// Tools that are switched off: their subdomain and their folder both answer 404. The files stay
+// in the repo, so removing a name here brings that tool back.
+const DISABLED_TOOLS = new Set(["redzone"]);
+
 // Assets that live at the repo root and are shared by the tools. A tool page links these
 // as ../shared-theme.css, which resolves to /shared-theme.css — and on a subdomain the
 // rewrite below would send that into the tool's own folder, where it does not exist.
@@ -79,6 +83,10 @@ export const onRequest = async (context: {
     path.includes("/tests/")
   ) {
     return new Response("Not found", { status: 404 });
+  }
+
+  if (DISABLED_TOOLS.has(url.hostname.split(".")[0].toLowerCase()) || DISABLED_TOOLS.has(path.split("/")[1])) {
+    return new Response("This page is switched off.", { status: 404 });
   }
 
   // A WebSocket upgrade must reach its Function untouched. Rebuilding the Request below

@@ -35,7 +35,7 @@ Tunnel; `radio/` here is only the player page), `bcs.jaredluyster.com` (`bcs-web
 | fhcondos. | `fhcondos/` | `functions/fhcondos/api` → R2 |
 | dvr. | `dvr/` | `functions/dvr/api` → R2 (YouTube queue; Plex is switched off) |
 | dashboard. | `dashboard/` | `functions/dashboard/api` → Open-Meteo, NWS, RainViewer, ESPN, NPR (public, keyless, no storage) |
-| redzone. | `redzone/` | `functions/redzone/api` (bet store not configured; answers 503) |
+| redzone. | `redzone/` | Switched off: `DISABLED_TOOLS` in `functions/_middleware.ts` makes it answer 404. Keep `functions/redzone/_lib/access.ts`, the other private APIs use it |
 | qr., rebuild., wintergreen., radio. | same names | none |
 
 Private APIs check the Cloudflare Access JWT themselves (`functions/redzone/_lib/access.ts`) and
