@@ -8,7 +8,7 @@ const T = require("../sports/teams.js");
 const Brief = require("../sports/brief-core.js");
 
 const ev = (id, date, state, mine, theirs, o = {}) => ({
-  id, date, timeValid: o.timeValid, seasonType: { type: o.type || 2 }, links: [{ href: "https://www.espn.com/g/" + id, rel: ["summary"] }],
+  id, date, timeValid: o.timeValid, seasonType: { type: o.type || 2 },
   competitions: [{ status: { type: { state, name: o.name || "" } }, competitors: [
     { homeAway: "home", team: { id: "4", displayName: "Us" }, winner: o.won, score: mine == null ? undefined : { displayValue: String(mine) } },
     { homeAway: "away", team: { id: "9", displayName: "Them" }, winner: o.lost, score: theirs == null ? undefined : String(theirs) },

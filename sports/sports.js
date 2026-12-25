@@ -633,102 +633,6 @@
     return result;
   }
 
-  // ---- Where to watch (mirrors the calendar subdomain's same logic) -----
-  // ESPN's own Gamecast page for this event — an official, legal source for
-  // where/how to watch (broadcast network, streaming partner) rather than us
-  // guessing or linking to any particular streaming service ourselves. ESPN
-  // tags this same page differently depending on state, verified directly
-  // against the API: "summary" for pre/post games, "live" (sometimes also
-  // "gamecast") for in-progress ones — missing "live" would silently drop
-  // the link for exactly the games where watching it matters most.
-  function gameLinkUrl(ev) {
-    const links = Array.isArray(ev.links) ? ev.links : [];
-    const l = links.find(x => x && typeof x.href === "string" && /^https?:\/\//.test(x.href) &&
-      Array.isArray(x.rel) && !x.rel.includes("app") &&
-      (x.rel.includes("summary") || x.rel.includes("live") || x.rel.includes("gamecast")));
-    return l ? l.href : null;
-  }
-
-  function broadcastNetworks(comp) {
-    const bc = Array.isArray(comp.broadcasts) ? comp.broadcasts : [];
-    const names = [];
-    bc.forEach(b => {
-      if (Array.isArray(b.names)) names.push(...b.names);
-      else if (b.media && b.media.shortName) names.push(b.media.shortName);
-    });
-    return names.map(n => String(n || "").trim().toUpperCase()).filter(Boolean);
-  }
-
-  // Where a given broadcast network's own live stream actually lives —
-  // verified directly (not guessed) against each site: FOX/FS1/FS2/BTN are
-  // all bundled into the FOX One app, CBS/CBSSN into Paramount+, the ESPN
-  // family (incl. conference networks ESPN produces) into ESPN's watch hub.
-  const WATCH_LINK_BY_NETWORK = {
-    FOX: "https://www.foxone.com/", FS1: "https://www.foxone.com/",
-    FS2: "https://www.foxone.com/", BTN: "https://www.foxone.com/",
-    CBS: "https://www.paramountplus.com/live-tv/", CBSSN: "https://www.paramountplus.com/live-tv/",
-    ABC: "https://abc.com/watch-live",
-    ESPN: "https://www.espn.com/watch/", ESPN2: "https://www.espn.com/watch/",
-    ESPNU: "https://www.espn.com/watch/", ESPNEWS: "https://www.espn.com/watch/",
-    "ESPN+": "https://www.espn.com/watch/",
-    SECN: "https://www.espn.com/watch/", "SECN+": "https://www.espn.com/watch/",
-    "SEC NETWORK": "https://www.espn.com/watch/",
-    ACCN: "https://www.espn.com/watch/", ACCNX: "https://www.espn.com/watch/",
-    "ACC NETWORK": "https://www.espn.com/watch/",
-    "LONGHORN NETWORK": "https://www.espn.com/watch/",
-    NBC: "https://www.peacocktv.com/channels/nbc-local",
-    PEACOCK: "https://www.peacocktv.com/channels/nbc-local",
-  };
-
-  // Only for the leagues asked for so far: NFL sticks to exactly the two
-  // services actually named (FOX One / Paramount+) rather than assuming
-  // every NFL broadcaster should get mapped; NCAAF is fully general since
-  // it airs across far more networks. Everything else keeps falling back
-  // to gameLinkUrl()'s ESPN Gamecast page.
-  function watchLinkFor(label, comp) {
-    const networks = broadcastNetworks(comp);
-    if (label === "NFL") {
-      if (networks.includes("FOX")) return WATCH_LINK_BY_NETWORK.FOX;
-      if (networks.includes("CBS")) return WATCH_LINK_BY_NETWORK.CBS;
-      return null;
-    }
-    if (label === "NCAAF") {
-      const hit = networks.find(n => WATCH_LINK_BY_NETWORK[n]);
-      return hit ? WATCH_LINK_BY_NETWORK[hit] : null;
-    }
-    return null;
-  }
-
-  const MLB_STATS_TEAM_ID = 113; // Cincinnati Reds — MLB Stats API's own id, distinct from ESPN's "17"
-  // date (YYYY-MM-DD, ET) -> gamePk. Cached indefinitely (a date's gamePk
-  // never changes) so the 5s live-score poll doesn't re-hit MLB's API.
-  const mlbGamePkCache = new Map();
-
-  // MLB.tv is the actual place to watch regardless of the (often regional/
-  // blacked-out) network ESPN reports, but linking straight to a specific
-  // game's web player needs MLB's own gamePk, which ESPN doesn't carry —
-  // hence this separate lookup against MLB's public Stats API, same as the
-  // calendar subdomain.
-  async function fetchMlbGamePks(dates) {
-    const missing = dates.filter(d => !mlbGamePkCache.has(d));
-    if (!missing.length) return;
-    const minDate = missing.reduce((a, b) => (a < b ? a : b));
-    const maxDate = missing.reduce((a, b) => (a > b ? a : b));
-    try {
-      const ctrl = new AbortController();
-      const timeout = setTimeout(() => ctrl.abort(), 8000);
-      const url = "https://statsapi.mlb.com/api/v1/schedule?sportId=1&teamId=" + MLB_STATS_TEAM_ID +
-        "&startDate=" + minDate + "&endDate=" + maxDate;
-      const res = await fetch(url, { cache: "no-store", signal: ctrl.signal });
-      clearTimeout(timeout);
-      if (!res.ok) return;
-      const data = await res.json();
-      (data.dates || []).forEach(d => {
-        (d.games || []).forEach(g => { if (g.gamePk) mlbGamePkCache.set(d.date, g.gamePk); });
-      });
-    } catch (e) { /* ESPN Gamecast fallback still applies */ }
-  }
-
   // ---- Basketball: the last few plays on a live card -------------------
   // The scoreboard only carries the single latest play, so these come from
   // each game's own summary feed. That's a request per game (and a full D-I
@@ -961,7 +865,6 @@
       stakes,
       note,
       broadcast,
-      gameLink: watchLinkFor(label, comp) || gameLinkUrl(ev),
     };
   }
 
@@ -1207,18 +1110,18 @@
   // A game as a compact scoreboard card: one row per team with a dot-matrix
   // score, a blue strip with the story of the game, and a paper strip for
   // details.
+  // The game's own page here (game.js). International: the real ESPN competition.
+  const gameHref = g => "/game/?game=" + (g.competitionKey || g.leagueKey) + "/" + g.eventId;
+
   function gameCard(g, leagueLabel) {
-    // Where to watch only matters before/during a game — once it's final,
-    // nobody's tuning in, and the box score below needs its own clickable
-    // <details> (which can't nest inside an <a>).
-    const linkable = !!g.gameLink && g.state !== "post";
     const stateCls = g.state === "in" ? " game--live" : g.state === "post" ? " game--final" : " game--pre";
-    const card = el(linkable ? "a" : "div", "game sb" + stateCls + (g.isMyGame ? " game--me" : ""));
-    if (linkable) {
-      card.href = g.gameLink;
-      card.target = "_blank";
-      card.rel = "noopener";
-    }
+    const card = el("div", "game sb" + stateCls + (g.isMyGame ? " game--me" : ""));
+    // The link covers the card instead of wrapping it: a box score's own
+    // <details> can't be clickable inside an <a>.
+    const link = el("a", "sb-open");
+    link.href = gameHref(g);
+    link.setAttribute("aria-label", g.away.name + " at " + g.home.name + ", game details");
+    card.appendChild(link);
     // Game details kept on the card for scripts and styles that need them.
     card.dataset.eventId = g.eventId;
     card.dataset.league = g.competitionKey || g.leagueKey; // International: the real ESPN competition
@@ -1350,8 +1253,8 @@
   }
 
   function turnOnRow(g, label) {
-    const row = el(g.gameLink ? "a" : "div", "turnon-game" + (g.isMyGame ? " turnon-game--me" : ""));
-    if (g.gameLink) { row.href = g.gameLink; row.target = "_blank"; row.rel = "noopener"; }
+    const row = el("a", "turnon-game" + (g.isMyGame ? " turnon-game--me" : ""));
+    row.href = gameHref(g);
     row.dataset.eventId = g.eventId;
     const team = side => {
       const t = el("span", "turnon-team", esc(side.abbr));
@@ -2408,17 +2311,6 @@
       const data = await response.json();
       rawEventsByLeague.set(league.key, data.events || []);
       const games = (data.events || []).map(event => parseEvent(event, league.key, league.label)).filter(Boolean);
-      if (league.key === "baseball/mlb") {
-        const myDates = games.filter(g => g.isMyGame && g.dateET).map(g => g.dateET);
-        if (myDates.length) {
-          await fetchMlbGamePks(myDates);
-          games.forEach(g => {
-            if (g.isMyGame && mlbGamePkCache.has(g.dateET)) {
-              g.gameLink = "https://www.mlb.com/tv/g" + mlbGamePkCache.get(g.dateET) + "/";
-            }
-          });
-        }
-      }
       return games;
     } catch (e) {
       return null;

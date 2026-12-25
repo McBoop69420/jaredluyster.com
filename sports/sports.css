@@ -662,3 +662,55 @@ a.tm-row:hover,a.tm-row:focus-visible{background:var(--highlight)}
   .tm .stand{min-width:0}
   .tm .stand .team-name{font-size:12px}
 }
+
+/* A game card's link covers the whole card; anything clickable on the card sits above it. */
+.sb-open{position:absolute;inset:0;z-index:1;border-bottom:0}
+.sb-open:hover{background:transparent}
+.game.sb:has(>.sb-open:hover),.game.sb:has(>.sb-open:focus-visible){outline:3px solid var(--sb-gold);outline-offset:2px}
+.sb-open:focus-visible{outline:0}
+.game.sb .player-box-details{position:relative;z-index:2}
+
+/* Game page (/game/). Shares the team pages' rows and headings. */
+.gm-board{grid-template-columns:minmax(0,640px);justify-content:center}
+.gm-board .sb-name{white-space:normal}
+.gm-watch{display:inline-block;text-decoration:none}
+.gm-scroll{overflow-x:auto;margin:0 0 14px;background:#f8f4ea;border:2px solid var(--ink)}
+.gm-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.gm-table th,.gm-table td{padding:7px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid #d8ceb4;font-weight:400}
+.gm-table thead th{font-size:12px;font-weight:700;color:#5f574c;border-bottom:2px solid var(--ink)}
+.gm-table .gm-l{text-align:left;font-weight:700;position:sticky;left:0;background:#f8f4ea}
+.gm-table small,.gm small{color:#5f574c;font-weight:400}
+.gm-table .gm-b,.gm-total td,.gm-total th{font-weight:700}
+.gm-line{font-size:15px}
+.gm>.gm-scroll{max-width:640px;margin:22px auto 0}
+.gm-compare td{width:30%;font-weight:700}
+.gm-compare td:first-child,.gm-compare thead .gm-l{text-align:left;position:static}
+.gm-compare tbody th{text-align:center;white-space:normal;color:#5f574c}
+.gm-recap{max-width:640px;margin:22px auto 0;font-size:16px;line-height:1.45}
+.gm-recap p{margin:6px 0 0;font-size:15px}
+.gm h4{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font-size:16px}
+.gm-small{margin:0 0 14px;font-size:13px;color:#5f574c}
+.gm-when{flex:none;width:86px;font-size:13px;color:#5f574c}
+.gm-grow{flex:1;min-width:0;font-size:14px;line-height:1.35}
+.gm-kind{padding:1px 6px;font-size:12px;background:#5f574c;color:#fff}
+.gm .gm-kind{font-size:12px}
+.gm-kind--goal{background:#1f6b3a}
+.gm-kind--red{background:#a32a22}
+.gm-kind--yellow{background:var(--sb-gold);color:var(--ink)}
+.gm-scored{background:var(--highlight)}
+.gm-leaders,.gm-two ul,.gm-pens{list-style:none;margin:0;padding:0}
+.gm-leaders li{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;padding:10px 0;border-bottom:1px solid #c2b799}
+.gm-leaders h4{grid-column:1/-1;margin:0;font-size:13px;color:#5f574c}
+.gm-leaders div{display:flex;flex-direction:column;min-width:0;font-size:14px;line-height:1.3}
+.gm-info{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:0;font-size:14px;line-height:1.4}
+.gm-info dt{color:#5f574c}
+.gm-info dd{margin:0;font-weight:600}
+.gm-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:0 34px}
+.gm-two h4{margin-top:0}
+.gm-two ul{margin-bottom:14px}
+.gm-two li{padding:5px 0;font-size:14px;border-bottom:1px solid #d3c8ab}
+.gm-two li>span:first-child{display:inline-block;width:2em;color:#5f574c}
+.gm-two .tm-res{display:inline-grid;width:22px;height:22px;margin-right:4px}
+.gm-pens li{padding:6px 0;font-size:14px}
+.gm-more summary{cursor:pointer;padding:10px 0;font-size:15px;font-weight:700}
+@media(max-width:620px){.gm-when{width:66px;font-size:12px}}

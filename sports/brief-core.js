@@ -201,7 +201,6 @@
     };
     const a = side(away), h = side(home);
     const note = (comp.notes && comp.notes[0] && comp.notes[0].headline) || "";
-    const link = (ev.links || []).find(l => (l.rel || []).indexOf("summary") >= 0 || (l.rel || []).indexOf("desktop") >= 0);
     const mine = isMine(league, a.name) || isMine(league, h.name);
     const stakes = !!((ev.season && ev.season.type === 3) || (/champion|final|playoff|bowl|cup/i.test(note) && !/group play/i.test(note)));
     const ranked = a.rank != null || h.rank != null;
@@ -220,7 +219,7 @@
       return {
         id: league.key + ":" + ev.id, league: lg, away: a, home: h, note, preview: true, live,
         when, startMs: new Date(ev.date).getTime(), line, tv: nets && nets.names ? nets.names.join("/") : "",
-        url: link && link.href, mine,
+        mine,
         why: whyPreview(league, a, h, { stakes, note, ranked, closeLine, live, spreadText: odds && odds.details ? odds.details : "" }),
         weight: (mine ? 100 : 0) + (stakes ? 30 : 0) + (both ? 25 : ranked ? 12 : 0) + (closeLine ? 8 : 0) + (live ? 5 : 0),
       };
@@ -238,7 +237,7 @@
       id: league.key + ":" + ev.id, league: lg, away: a, home: h, note, detail,
       why: whyItMattered(league, forWhy(away, a), forWhy(home, h), detail),
       recap: hl && (hl.shortLinkText || hl.description) ? { title: hl.shortLinkText || "", body: hl.description || "" } : null,
-      url: link && link.href, mine,
+      mine,
       weight: (mine ? 100 : 0) + interest(a, h, stakes, ranked, detail, !!hl),
     };
   }

@@ -92,7 +92,6 @@
       }
     }
     const tv = (comp.broadcasts || []).map(x => (x.media && x.media.shortName) || (x.names || []).join("/")).filter(Boolean);
-    const link = (ev.links || []).find(l => /^https?:\/\//.test(l.href || "") && !(l.rel || []).includes("app"));
     const seasonType = ev.seasonType && Number(ev.seasonType.type);
     return {
       id: String(ev.id), ms: Date.parse(ev.date), tbd: ev.timeValid === false || comp.timeValid === false,
@@ -100,7 +99,7 @@
       me: a, opp: b, tv: [...new Set(tv)].slice(0, 2).join(", "), venue: (comp.venue && comp.venue.fullName) || "",
       note: (comp.notes && comp.notes[0] && comp.notes[0].headline) || "",
       competition: (ev.league && (ev.league.shortName || ev.league.name)) || "", compSlug: (ev.league && ev.league.slug) || "",
-      preseason: seasonType === 1, url: link ? link.href : "",
+      preseason: seasonType === 1,
     };
   }
 
@@ -236,7 +235,8 @@
   }
 
   // A game as a Games-page scoreboard card.
-  function card(g, label) {
+  const gameHref = (key, g) => "/game/?game=" + (isSoccer(key) && g.compSlug ? "soccer/" + g.compSlug : key) + "/" + g.id;
+  function card(g, label, key) {
     const status = g.state === "in" ? (g.detail || "Live") : g.state === "post" ? "Final" : dayName(g.ms) + " · " + time(g);
     const cls = g.state === "in" ? "live" : g.state === "post" ? "final" : "pre";
     const rows = (g.home ? [g.opp, g.me] : [g.me, g.opp]).map(t => {
@@ -248,29 +248,28 @@
         '<div class="sb-well" role="img" aria-label="' + esc(t.name + ": " + (show ? t.score : "no score yet")) + '">' + SB.ledSvg(show ? t.score : "--", Math.max(2, t.score.length)) + "</div></div>";
     }).join("");
     const foot = [g.tv ? "On " + g.tv : "", g.venue].filter(Boolean).join(" · ") || g.competition;
-    const tag = g.url ? "a" : "div";
-    return "<" + tag + ' class="game sb game--' + cls + '"' + (g.url ? ' href="' + esc(g.url) + '" target="_blank" rel="noopener"' : "") + ">" +
+    return '<a class="game sb game--' + cls + '" href="' + esc(gameHref(key, g)) + '">' +
       '<div class="sb-top"><div class="sb-status">' + (g.state === "in" ? '<span class="sb-dot"></span>' : "") + esc(status) + "</div>" +
       '<div class="sb-meta"><span class="sb-league">' + esc(g.competition || label) + "</span></div></div>" + rows +
-      '<div class="sb-blue"><div class="sb-foot"><span class="sb-result">' + esc(foot) + "</span></div></div></" + tag + ">";
+      '<div class="sb-blue"><div class="sb-foot"><span class="sb-result">' + esc(foot) + "</span></div></div></a>";
   }
 
   const WORD = { W: "Win", L: "Loss", D: "Draw" };
-  function row(g, soccer) {
-    const tag = g.url ? "a" : "div";
+  function row(g, key) {
+    const soccer = isSoccer(key);
     const extra = [soccer ? g.competition : g.preseason ? "Preseason" : "", g.note, g.state === "pre" ? g.tv : ""].filter(Boolean).join(" · ");
     const end = g.off ? '<span class="tm-time">' + esc(g.detail || "Off") + "</span>"
       : g.state === "post"
         ? '<span class="tm-score">' + esc(g.me.score) + "–" + esc(g.opp.score) + "</span>" +
           (g.result ? '<b class="tm-res tm-res--' + g.result + '" aria-label="' + WORD[g.result] + '">' + (g.result === "D" && !soccer ? "T" : g.result) + "</b>" : "")
         : '<span class="tm-time">' + esc(g.state === "in" ? g.detail || "Live" : time(g)) + "</span>";
-    return "<li><" + tag + ' class="tm-row"' + (g.url ? ' href="' + esc(g.url) + '" target="_blank" rel="noopener"' : "") + ">" +
+    return '<li><a class="tm-row" href="' + esc(gameHref(key, g)) + '">' +
       '<span class="tm-date">' + esc(dayName(g.ms)) + "</span>" +
       '<span class="tm-opp"><span class="tm-where">' + where(g) + "</span>" + logoImg(g.opp, "tm-logo-s") +
       '<span class="tm-names"><b>' + (g.opp.rank ? "#" + g.opp.rank + " " : "") + esc(g.opp.name) + "</b>" + (extra ? "<small>" + esc(extra) + "</small>" : "") + "</span></span>" +
-      '<span class="tm-end">' + end + "</span></" + tag + "></li>";
+      '<span class="tm-end">' + end + "</span></a></li>";
   }
-  const list = (games, soccer) => '<ul class="tm-list">' + games.map(g => row(g, soccer)).join("") + "</ul>";
+  const list = (games, key) => '<ul class="tm-list">' + games.map(g => row(g, key)).join("") + "</ul>";
   const head = (title, small) => '<div class="league-head"><h3 class="league-name">' + esc(title) + "</h3>" +
     (small ? '<span class="tm-chip">' + esc(small) + "</span>" : "") + "</div>";
 
@@ -300,7 +299,7 @@
   let showAllUpcoming = false, showAllResults = false;
 
   function teamHtml(key, info, sched, stand) {
-    const soccer = isSoccer(key), label = LABELS[key] || "";
+    const label = LABELS[key] || "";
     const back = '<p class="tm-back"><a href="/teams/">&larr; All my teams</a></p>';
     const color = SB.teamColor({ color: info.color, alternateColor: info.alt });
     const s = split(sched.games);
@@ -310,16 +309,16 @@
       "<div><p>" + esc(label) + "</p><h2>" + esc(info.name) + "</h2>" + (facts.length ? "<p><b>" + facts.map(esc).join(" · ") + "</b></p>" : "") + "</div></header>";
     if (sched.partial) html += '<div class="error">Some games couldn\'t be loaded. Refresh to try again.</div>';
     html += head(s.live ? "On now" : "Next game");
-    html += s.next ? '<div class="games-grid tm-next">' + card(s.next, label) + "</div>" : '<p class="tm-none">Nothing on the schedule right now.</p>';
+    html += s.next ? '<div class="games-grid tm-next">' + card(s.next, label, key) + "</div>" : '<p class="tm-none">Nothing on the schedule right now.</p>';
     let results = head("Results", sched.lastSeason ? "Last season" : "");
     const recent = showAllResults ? s.results : s.results.slice(0, 5);
-    results += recent.length ? list(recent, soccer) : '<p class="tm-none">No results yet this season.</p>';
+    results += recent.length ? list(recent, key) : '<p class="tm-none">No results yet this season.</p>';
     if (s.results.length > 5) results += '<button class="refresh-btn tm-more" type="button" data-more="results">' + (showAllResults ? "Show the last 5" : "Show all " + s.results.length + " results") + "</button>";
     html += '<div class="tm-cols"><section>' + results + "</section>" +
       (stand ? "<section>" + head("Standings", stand.final ? "Final" : "") + standingsHtml(key, stand.table) + "</section>" : "") + "</div>";
     if (s.upcoming.length) {
       const shown = showAllUpcoming ? s.upcoming : s.upcoming.slice(0, FIRST_UPCOMING);
-      html += "<section>" + head("Coming up") + list(shown, soccer) +
+      html += "<section>" + head("Coming up") + list(shown, key) +
         (s.upcoming.length > FIRST_UPCOMING ? '<button class="refresh-btn tm-more" type="button" data-more="upcoming">' + (showAllUpcoming ? "Show fewer" : "Show all " + s.upcoming.length + " games") + "</button>" : "") + "</section>";
     }
     return html;

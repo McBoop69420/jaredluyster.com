@@ -58,7 +58,6 @@
     const sticker = g.mine ? ["My team", " sb-sticker--red"] : g.note ? [g.note, ""] : null;
     if (sticker) html += '<span class="sb-sticker' + sticker[1] + '">' + esc(sticker[0]) + "</span>";
 
-    const link = g.url ? ' <a href="' + esc(g.url) + '" target="_blank" rel="noopener">' + (g.preview ? "Game page" : "Full recap") + "</a>" : "";
     let story = "";
     if (g.preview) {
       if (g.why && !g.mine) story = "<b>Why it made the list:</b> " + esc(g.why);
@@ -69,8 +68,9 @@
       story = (g.recap.title ? "<b>" + esc(g.recap.title) + ".</b> " : "") +
         (g.recap.body ? esc(g.recap.body.replace(/^[—–-]\s*/, "")) : "");
     }
-    if (story || link) html += '<div class="sb-extra"><p class="brief-recap">' + story + link + "</p></div>";
-    return html + "</div>";
+    if (story) html += '<div class="sb-extra"><p class="brief-recap">' + story + "</p></div>";
+    // g.id is "football/nfl:401873145"; the link covers the card.
+    return html + '<a class="sb-open" href="/game/?game=' + esc(g.id.replace(":", "/")) + '" aria-label="' + esc(g.away.name + " at " + g.home.name + ", game details") + '"></a></div>';
   }
 
   // The blue strip: who won (or leads), else the betting line, else the channel.
