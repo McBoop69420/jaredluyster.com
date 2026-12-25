@@ -608,3 +608,57 @@ a.turnon-game:hover,a.turnon-game:focus-visible{background:#1f1f1f;color:#fff;bo
 .day-head{margin:0 0 22px}
 .day-head h2{margin:0;font-size:24px;line-height:1.15}
 .day-head p{margin:4px 0 0;font-size:14px;color:#5f574c}
+
+/* Team pages (/teams/), and links to them from standings tables. */
+.team-link,.tm .team-link{color:inherit;text-decoration:none;border-bottom:0}
+.team-link:hover .team-name,.team-link:focus-visible .team-name{text-decoration:underline}
+.tm{padding:22px 0 20px}
+.tm-back{margin:0 0 14px;font-size:14px;font-weight:700}
+.tm-back a{color:var(--ink)}
+.tm-head{display:flex;align-items:center;gap:18px;margin:0 0 26px;padding:14px 18px;background:var(--tc);color:var(--tk);border:3px solid var(--ink);box-shadow:6px 6px 0 var(--ink)}
+.tm-head h2{margin:2px 0 4px;font-size:30px;line-height:1.1}
+.tm-head p{margin:0;font-size:14px;line-height:1.35}
+.tm-logo,.tm-logo-m,.tm-logo-s{flex:none;object-fit:contain}
+.tm-logo{width:84px;height:84px;padding:8px;background:#fff;border:2px solid var(--ink)}
+.tm-logo-m{width:52px;height:52px}
+.tm-logo-s{width:28px;height:28px}
+.tm-badge{display:grid;place-items:center;background:#fff;color:var(--ink);font-size:12px;font-weight:700}
+.tm .league-head{margin-top:26px}
+.tm-chip{flex:none;padding:1px 9px;background:var(--sb-gold);color:var(--ink);border:2px solid var(--ink);font-size:12px;font-weight:700}
+.tm-next{grid-template-columns:minmax(0,480px)}
+.tm-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:0 34px;align-items:start}
+.tm-list,.tm-tiles{list-style:none;margin:0;padding:0}
+.tm-list{border:2px solid var(--ink);background:var(--card-stock);box-shadow:4px 4px 0 var(--ink)}
+.tm-list li+li{border-top:1px solid #c2b799}
+.tm-row{display:flex;align-items:center;gap:12px;min-height:50px;padding:6px 12px;color:var(--ink);text-decoration:none;border-bottom:0}
+a.tm-row:hover,a.tm-row:focus-visible{background:var(--highlight)}
+.tm-date{flex:none;width:92px;font-size:13px;color:#5f574c}
+.tm-opp{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
+.tm-where{flex:none;width:1.4em;font-size:13px;color:#5f574c}
+.tm-names{min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.tm-names b{font-size:15px}
+.tm-names small{font-size:12px;color:#5f574c}
+.tm-end{flex:none;display:flex;align-items:center;gap:8px;text-align:right}
+.tm-score{font-family:var(--font-mono);font-size:16px;font-weight:700}
+.tm-time{font-size:13px;font-weight:600}
+.tm-res{display:grid;place-items:center;width:26px;height:26px;color:#fff;font-size:13px;background:#5f574c}
+.tm-res--W{background:#1f6b3a}
+.tm-res--L{background:#a32a22}
+.tm-more{margin-top:14px}
+.tm-none{margin:0;font-size:14px}
+.tm-note{margin:0 0 4px;font-size:14px;font-weight:700}
+.tm-stand{margin-top:6px}
+.tm-stand tr.stand-gap td{text-align:center;color:var(--muted);padding:0;line-height:1;letter-spacing:.2em}
+.tm-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:16px}
+.tm-tile{display:flex;align-items:center;gap:14px;height:100%;box-sizing:border-box;padding:12px 14px;background:var(--card-stock);color:var(--ink);text-decoration:none;border:2px solid var(--ink);border-left:10px solid var(--tc);box-shadow:4px 4px 0 var(--ink)}
+.tm-tile:hover,.tm-tile:focus-visible{background:var(--highlight)}
+.tm-tile-next{margin-top:4px;font-size:13px;font-weight:600}
+@media(max-width:620px){
+  .tm-head{gap:12px;padding:12px}
+  .tm-head h2{font-size:22px}
+  .tm-logo{width:60px;height:60px;padding:5px}
+  .tm-row{gap:8px;padding:6px 8px}
+  .tm-date{width:66px;font-size:12px}
+  .tm .stand{min-width:0}
+  .tm .stand .team-name{font-size:12px}
+}

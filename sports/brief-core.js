@@ -330,7 +330,7 @@
         const shown = k => (st[k] && st[k].displayValue != null ? String(st[k].displayValue) : "");
         const t = e.team || {};
         return {
-          name: t.displayName || "", short: t.shortDisplayName || t.displayName || "", abbr: t.abbreviation || "",
+          id: t.id ? String(t.id) : "", name: t.displayName || "", short: t.shortDisplayName || t.displayName || "", abbr: t.abbreviation || "",
           logo: (t.logos && t.logos[0] && t.logos[0].href) || t.logo || "",
           mine: isMine(league, t.displayName || ""),
           w: num("wins") || 0, l: num("losses") || 0, t: num("ties") || 0,
@@ -393,7 +393,7 @@
       return {
         name: g.name, notes, of: rows.length, ties,
         rows: keep.map(r => {
-          const o = { rank: r.rank, name: r.name, short: r.short, abbr: r.abbr, logo: r.logo, mine: r.mine, w: r.w, l: r.l };
+          const o = { rank: r.rank, id: r.id, name: r.name, short: r.short, abbr: r.abbr, logo: r.logo, mine: r.mine, w: r.w, l: r.l };
           if (soccer) Object.assign(o, { d: r.t, gp: r.gp, gd: r.gd, pts: r.pts });
           else Object.assign(o, { t: r.t, pct: r.pct, gb: r.gb, streak: r.streak });
           return o;
@@ -451,5 +451,5 @@
     };
   }
 
-  return { LEAGUES, TOP_N, etDate, addDays, parse, select, loadDay, inSeason, parseStandings, loadStandings, buildBrief };
+  return { LEAGUES, TOP_N, etDate, addDays, parse, select, loadDay, inSeason, parseStandings, loadLeagueStandings, loadStandings, buildBrief };
 });

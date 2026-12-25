@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="The teams I follow: next game, results, standings and schedule.">
+<title>My Teams — Sports</title>
+<link rel="preconnect" href="https://site.api.espn.com">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" type="image/png" href="/favicon-16.png" sizes="16x16">
+<link rel="icon" type="image/png" href="/favicon-32.png" sizes="32x32">
+<link rel="icon" type="image/png" href="/favicon-48.png" sizes="48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/sports.css?v=96">
+</head>
+<body>
+<article class="paper">
+  <header class="masthead">
+    <div class="toprule"></div>
+    <h1 class="ransom"><span class="sr-only">Sports</span><span class="ransom-letters" aria-hidden="true"><span>S</span><span>P</span><span>O</span><span>R</span><span>T</span><span>S</span></span></h1>
+    <nav class="section-tabs" aria-label="Section">
+      <a class="section-tab" href="/">Games</a>
+      <a class="section-tab" href="/brief/">Brief</a>
+      <a class="section-tab section-tab--active" href="/teams/" aria-current="page">Teams</a>
+      <a class="section-tab" href="/betting/">Betting</a>
+      <a class="section-tab" href="/models/">Models</a>
+    </nav>
+  </header>
+  <main id="out" class="tm" aria-live="off"><div class="skeleton"></div><div class="skeleton"></div></main>
+
+  <footer class="colophon">
+    <p>Live data from ESPN. Times shown in Eastern (ET).</p>
+  </footer>
+</article>
+<script src="/scoreboard.js?v=1"></script>
+<script src="/brief-core.js?v=6"></script>
+<script src="/teams.js?v=1"></script>
+</body>
+</html>

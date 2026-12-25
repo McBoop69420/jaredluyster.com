@@ -1762,7 +1762,13 @@
       const tr = el("tr", isMyTeam(e.team.displayName) ? "me" : "");
       tr.appendChild(el("td", "col-rank", String(i + 1)));
       const td = el("td", "col-team");
-      td.appendChild(teamCell({ name: e.team.displayName, abbr: e.team.abbreviation, logo: standingsTeamLogo(e.team) }));
+      const cell = teamCell({ name: e.team.displayName, abbr: e.team.abbreviation, logo: standingsTeamLogo(e.team) });
+      if (/^\d+$/.test(e.team.id || "")) {
+        const link = el("a", "team-link");
+        link.href = "/teams/?team=" + league.key + "/" + e.team.id;
+        link.appendChild(cell);
+        td.appendChild(link);
+      } else td.appendChild(cell);
       tr.appendChild(td);
       if (has("wins")) tr.appendChild(el("td", "", g.wins(e)));
       if (has("losses")) tr.appendChild(el("td", "", g.losses(e)));
