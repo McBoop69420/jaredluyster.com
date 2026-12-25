@@ -785,6 +785,7 @@
   function cardSticker(g) {
     if (g.isMyGame) return { text: "My team", tone: "red" };
     if (g.stakes && g.state !== "post") return { text: g.stakes, tone: "" };
+    if (window.Spotlight && window.Spotlight.isUpset(g)) return { text: "Upset watch", tone: "red" };
     if (g.state === "in" && g.period >= regulationPeriods(g.leagueKey) && g.leagueKey.indexOf("baseball/") !== 0) {
       const gap = Math.abs(Number(g.away.score) - Number(g.home.score));
       const tight = /^(hockey|soccer)\//.test(g.leagueKey) ? 1 : 3;
@@ -1093,29 +1094,21 @@
     return card;
   }
 
-  // ---- Spotlight: live games that are late and close -------------------
-  // Rules shared with the dashboard's strip (close-games.js): followed teams first,
-  // then the tightest. Follows the league filter, and hides when nothing qualifies.
-  const MAX_SPOTLIGHT_GAMES = 6;
+  // ---- Spotlight -------------------------------------------------------
+  // spotlight.js decides what goes in. Follows the league filter, and hides
+  // when nothing qualifies.
   const SPOTLIGHT_STALE_MS = 2 * 60 * 1000;   // a league that stopped answering says nothing about right now
   function renderSpotlight() {
     const section = $("#spotlight");
-    if (!section || !window.CloseGames) return;
+    if (!section || !window.Spotlight) return;
     if (viewDate) { section.hidden = true; return; }
-    const byId = new Map();
-    const candidates = [];
-    filteredLeagues().forEach(league => {
-      if (Date.now() - (gamesFetchedAt.get(league.key) || 0) > SPOTLIGHT_STALE_MS) return;
-      (gamesByLeague.get(league.key) || []).forEach(g => {
-        byId.set(g.eventId, { g, label: g.competition || league.label });
-        candidates.push({ event: g.raw, league: window.CloseGames.leagueFor(g.leagueKey), mine: g.isMyGame });
-      });
-    });
-    const close = window.CloseGames.pick(candidates).map(c => byId.get(c.event.id));
-    section.hidden = !close.length;
-    const more = close.length - MAX_SPOTLIGHT_GAMES;
+    const entries = filteredLeagues()
+      .filter(league => Date.now() - (gamesFetchedAt.get(league.key) || 0) <= SPOTLIGHT_STALE_MS)
+      .flatMap(league => (gamesByLeague.get(league.key) || []).map(g => ({ g, label: g.competition || league.label })));
+    const { games, more } = window.Spotlight.pick(entries, Date.now());
+    section.hidden = !games.length;
     $("#spotlightMore").textContent = more > 0 ? "+" + more + " more below" : "";
-    $("#spotlightGrid").replaceChildren(...close.slice(0, MAX_SPOTLIGHT_GAMES).map(({ g, label }) => gameCard(g, label)));
+    $("#spotlightGrid").replaceChildren(...games.map(({ g, label }) => gameCard(g, label)));
   }
 
   // ---- Standings -------------------------------------------------------

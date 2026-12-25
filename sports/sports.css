@@ -84,7 +84,7 @@ a:hover{background:var(--accent);color:var(--accent-ink)}
 .section-tab:hover{background:var(--highlight);transform:translate(1px,1px);box-shadow:2px 2px 0 var(--ink)}
 .section-tab--active{background:var(--accent);color:var(--accent-ink);border-color:var(--ink)}
 
-/* Spotlight: live games that are late and close, as full game cards above the leagues. */
+/* Spotlight: the games worth watching now, as full game cards above the leagues. */
 .spotlight{margin:0 0 22px;border:2px solid var(--ink);background:var(--highlight);padding:14px;box-shadow:6px 6px 0 var(--ink)}
 .spotlight-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;border-bottom:2px solid var(--ink);padding-bottom:7px;margin-bottom:10px}
 .spotlight-kicker{display:inline-flex;padding:4px 10px;background:var(--accent);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--paper);color:var(--accent-ink);font-family:var(--font-display);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
@@ -682,7 +682,7 @@ a.tm-row:hover,a.tm-row:focus-visible{background:var(--highlight)}
 .gm-more summary{cursor:pointer;padding:10px 0;font-size:15px;font-weight:700}
 @media(max-width:620px){.gm-when{width:66px;font-size:12px}}
 
-/* Spotlight only shows when a live game is late and close. */
+/* Spotlight hides when no game qualifies (spotlight.js). */
 .spotlight[hidden]{display:none}
 .spotlight-head small{order:1;font-size:13px;font-weight:600}
 .spotlight-head small:empty{display:none}
