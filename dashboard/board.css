@@ -363,7 +363,7 @@
 .board-day-cond {
   grid-area: cond;
   text-align: right;
-  font-size: 26px;
+  font-size: 22px;
   line-height: 1.1;
   color: #b9c6d8;
   white-space: nowrap;
