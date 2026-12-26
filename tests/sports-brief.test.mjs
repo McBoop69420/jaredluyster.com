@@ -113,6 +113,21 @@ test("standings: a long soccer table trims to the leader and the rows around my 
   assert.deepEqual(g.notes, ["Liverpool: 10th, 9 points behind Club0."]);
 });
 
+test("standings: soccer rows carry ESPN's Champions League places", () => {
+  const epl = Core.LEAGUES.find(l => l.label === "Premier League");
+  const teams = [];
+  for (let i = 0; i < 20; i++) teams.push(["Club" + i, { points: 40 - i, rank: i + 1 }]);
+  teams[3][0] = "Liverpool";
+  const data = table("Premier League", teams);
+  data.children[0].standings.entries.forEach((e, i) => {
+    if (i < 4) e.note = { description: "Champions League", rank: i + 1 };
+    else if (i === 4) e.note = { description: "Europa League", rank: 5 };
+  });
+  const g = Core.parseStandings(epl, data).groups[0];
+  assert.equal(g.ucl, 4);
+  assert.deepEqual(g.rows.map(r => !!r.ucl), [true, true, true, true, false, false]);
+});
+
 test("standings: a table without my team is left out", () => {
   const nba = Core.LEAGUES.find(l => l.label === "NBA");
   assert.equal(Core.parseStandings(nba, table("Eastern Conference", [["Boston Celtics", { wins: 1, losses: 0 }]])), null);

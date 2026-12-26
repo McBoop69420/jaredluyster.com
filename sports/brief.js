@@ -124,11 +124,13 @@
         : [r.w, r.l].concat(g.ties ? [r.t] : [], [pct(r.pct), r.gb, r.streak]);
       const gap = '<tr class="stand-gap"><td colspan="' + (cols.length + 2) + '">&middot;&middot;&middot;</td></tr>';
       let rows = "", last = 0;
-      g.rows.forEach(r => {
+      g.rows.forEach((r, i) => {
         if (r.rank > last + 1) rows += gap;
         last = r.rank;
         const logo = r.logo ? '<img class="team-logo" src="' + esc(r.logo) + '" alt="" loading="lazy">' : "";
-        rows += "<tr" + (r.mine ? ' class="me"' : "") + '><td class="col-rank">' + r.rank + "</td>" +
+        // The Champions League cut: a line under the last place that qualifies.
+        const cut = r.ucl && g.rows[i + 1] && !g.rows[i + 1].ucl;
+        rows += "<tr" + (r.mine || cut ? ' class="' + [r.mine ? "me" : "", cut ? "ucl-cut" : ""].join(" ").trim() + '"' : "") + '><td class="col-rank">' + r.rank + "</td>" +
           '<td class="col-team"><div class="team-cell">' + logo + '<span class="team-name" title="' + esc(r.name) + '">' + esc(r.short) + "</span></div></td>" +
           cells(r).map((v, i) => "<td" + opt(cols[i]) + ">" + esc(v == null ? "" : v) + "</td>").join("") + "</tr>";
       });
@@ -138,7 +140,8 @@
         (title !== t.league.label ? "<h4>" + esc(title) + "</h4>" : "") + "</div>" +
         '<p class="brief-stand-note">' + g.notes.map(esc).join("<br>") + "</p>" +
         '<div class="standings-division"><table class="stand"><tr><th class="col-rank">#</th><th class="col-team">Team</th>' +
-        cols.map(c => "<th" + opt(c) + ">" + c + "</th>").join("") + "</tr>" + rows + "</table></div></section>";
+        cols.map(c => "<th" + opt(c) + ">" + c + "</th>").join("") + "</tr>" + rows + "</table></div>" +
+        (g.ucl ? '<p class="stand-key"><i></i>Champions League places (top ' + g.ucl + ")</p>" : "") + "</section>";
     }));
     return html + "</div>";
   }
@@ -180,7 +183,7 @@
       if (!res.ok) return null;
       const snap = await res.json();
       // Version 2 snapshots predate standings; the page fetches those live.
-      return snap && snap.version >= 2 && snap.version <= 3 && snap.recapDate === iso && snap.recap && snap.preview ? snap : null;
+      return snap && snap.version >= 2 && snap.version <= 4 && (!snap.standings || snap.version === 4) && snap.recapDate === iso && snap.recap && snap.preview ? snap : null;
     } catch (e) {
       return null;
     }

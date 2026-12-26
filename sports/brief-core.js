@@ -335,6 +335,7 @@
           w: num("wins") || 0, l: num("losses") || 0, t: num("ties") || 0,
           pts: num("points"), gp: num("gamesPlayed"), gd: shown("pointDifferential"),
           pct: num("winPercent"), seed: num("playoffSeed"), streak: shown("streak"),
+          ucl: soccer && !!(e.note && /^champions league$/i.test(String(e.note.description || "").trim())),
           _rank: num("rank"), _gd: num("pointDifferential") || 0, _gf: num("pointsFor") || 0,
         };
       });
@@ -389,11 +390,14 @@
         });
         keep = rows.filter((r, i) => want.has(i));
       }
+      // ESPN tags the Champions League places on the table itself; keep the
+      // count for the key under the table, and the flag on each row for the cut line.
+      const ucl = rows.filter(r => r.ucl).length;
       return {
-        name: g.name, notes, of: rows.length, ties,
+        name: g.name, notes, of: rows.length, ties, ucl,
         rows: keep.map(r => {
           const o = { rank: r.rank, id: r.id, name: r.name, short: r.short, abbr: r.abbr, logo: r.logo, mine: r.mine, w: r.w, l: r.l };
-          if (soccer) Object.assign(o, { d: r.t, gp: r.gp, gd: r.gd, pts: r.pts });
+          if (soccer) Object.assign(o, { d: r.t, gp: r.gp, gd: r.gd, pts: r.pts, ucl: r.ucl });
           else Object.assign(o, { t: r.t, pct: r.pct, gb: r.gb, streak: r.streak });
           return o;
         }),
@@ -439,7 +443,7 @@
       withPreview ? loadStandings(today) : null,
     ]);
     return {
-      version: 3, // 2: teams carry short name, abbreviation and colors. 3: adds standings
+      version: 4, // 2: teams carry short name, abbreviation and colors. 3: adds standings. 4: soccer rows flag Champions League places
       generatedAt: new Date().toISOString(),
       recapDate,
       previewDate: withPreview ? today : null,
