@@ -507,10 +507,13 @@
   align-items: center;
   gap: 2.5cqw;
   padding: 0 4cqw;
-  font-size: min(22cqh, 11cqw);
+  font-size: min(18cqh, 9cqw);
 }
 
 .board-team + .board-team { border-top: 2px solid #2c2c2c; }
+
+/* A live card also holds the situation strip, so its rows are shorter. */
+.board-game.has-line .board-team { font-size: min(14cqh, 7cqw); }
 
 .board-team-logo {
   flex: none;
@@ -578,7 +581,7 @@
   border: 2px solid #262626;
 }
 
-.board-team-well svg { display: block; height: 1.6em; width: auto; }
+.board-team-well svg { display: block; height: 1.25em; width: auto; }
 .led-on { fill: #ff5a24; }
 .led-off { fill: #2b1b17; }
 
