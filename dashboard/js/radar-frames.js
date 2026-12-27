@@ -229,9 +229,32 @@ function prepareRadarView(view) {
   getRadarFrameList().then(() => useRadarView(view));
 }
 
+// Whether a small RGBA copy of a frame shows rain or snow: any near the middle
+// (the home city), or more than a few stray specks elsewhere. The feed draws
+// echoes too weak to be rain at the ground mostly see-through; those don't count.
+var RADAR_RAIN_MIN_ALPHA = 128;
+function radarPixelsShowRain(data, width, height) {
+  var wet = 0;
+  for (var y = 0; y < height; y++) {
+    for (var x = 0; x < width; x++) {
+      if (data[(y * width + x) * 4 + 3] < RADAR_RAIN_MIN_ALPHA) continue;
+      if (Math.hypot(x - width / 2, y - height / 2) < width / 16) return true;
+      wet++;
+    }
+  }
+  return wet > width * height * 0.002;
+}
+
+function radarFrameHasRain(bitmap, geometry, width, height) {
+  var small = new OffscreenCanvas(Math.round(width / 9), Math.round(height / 9));
+  var ctx = small.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(bitmap, geometry.left / 9, geometry.top / 9, geometry.drawWidth / 9, geometry.drawHeight / 9);
+  return radarPixelsShowRain(ctx.getImageData(0, 0, small.width, small.height).data, small.width, small.height);
+}
+
 // Plays a view's frames on canvas on the timing in radar-timing.js, counting
 // from startedAt (a performance.now() time). A frame not drawn yet is
-// skipped: the one on screen stays up. Calls onFrame(ts) when the frame on
+// skipped: the one on screen stays up. Calls onFrame(ts, bitmap, geometry) when the frame on
 // screen changes. Returns an interval id for clearInterval.
 //
 // A view left up for long (the board) moves to a newer frame list at the
@@ -263,7 +286,7 @@ function playRadarFrames(canvas, view, timestamps, startedAt, onFrame) {
     ctx.globalAlpha = RADAR_FRAME_ALPHA;
     ctx.drawImage(bitmap, geometry.left, geometry.top, geometry.drawWidth, geometry.drawHeight);
     shown = due;
-    if (onFrame) onFrame(timestamps[due]);
+    if (onFrame) onFrame(timestamps[due], bitmap, geometry);
   }
 
   tick();
@@ -281,5 +304,5 @@ if (typeof window !== "undefined") {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { radarViewGeometry, radarFrameListDue, radarFrameList };
+  module.exports = { radarViewGeometry, radarFrameListDue, radarFrameList, radarPixelsShowRain };
 }

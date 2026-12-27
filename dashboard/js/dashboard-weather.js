@@ -82,8 +82,13 @@ function getDashboardRadarCenter(mode) {
   };
 }
 
+// The zoom (Mapbox scale, a 512px world at zoom 0) at which the radar covers
+// the same ground as the map artwork behind it. Any other zoom puts the rain
+// in the wrong place, further off toward the edges.
 function getDashboardRadarZoom(mode) {
-  return mode === 'regional' ? 5.4 : 7;
+  const artPxPerDegree = dashboardXlMapWidth / (dashboardXlMapRight - dashboardXlMapLeft);
+  const enlarged = DASHBOARD_RADAR_WIDTH / getDashboardRadarCrop(mode).width;
+  return Math.log2((artPxPerDegree * enlarged * 360) / 512);
 }
 
 function getDashboardRadarCrop(mode) {
@@ -152,12 +157,7 @@ function formatDashboardRadarTimestamp(timestamp) {
     return '';
   }
 
-  return date.toLocaleTimeString('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: true
-  }).toUpperCase();
+  return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).split(/\s/)[0];
 }
 
 function ensureDashboardClock() {
@@ -494,8 +494,7 @@ function mountRadarView(container, mode, overlayImage) {
         </div>
       </div>
       <div class="dashboard-radar-timestamp">
-        <span class="dashboard-radar-timestamp-label">RADAR:</span>
-        <span class="dashboard-radar-timestamp-value">--</span>
+        <span class="dashboard-radar-timestamp-value">--</span><span class="dashboard-radar-dry" hidden> · No rain or snow nearby</span>
       </div>
     </div>
   `;
@@ -505,6 +504,13 @@ function mountRadarView(container, mode, overlayImage) {
   const $root = $(container);
   const setTimestamp = (timestamp) => {
     $root.find('.dashboard-radar-timestamp-value').text(formatDashboardRadarTimestamp(timestamp) || '--');
+  };
+  // Checked on the newest frame only, once, and kept up while the loop plays.
+  let checkedFrame = null;
+  const checkDry = (ts, bitmap, geometry) => {
+    if (ts === checkedFrame || ts !== radarFrameList.timestamps[radarFrameList.timestamps.length - 1]) return;
+    checkedFrame = ts;
+    container.querySelector('.dashboard-radar-dry').hidden = radarFrameHasRain(bitmap, geometry, DASHBOARD_RADAR_WIDTH, DASHBOARD_RADAR_HEIGHT);
   };
   let stopped = false;
   let animation = null;
@@ -536,7 +542,10 @@ function mountRadarView(container, mode, overlayImage) {
       return;
     }
     $root.find('.dashboard-tempunavailable').hide();
-    animation = playRadarFrames(canvas, getDashboardRadarView(radarMode), timestamps, startedAt, setTimestamp);
+    animation = playRadarFrames(canvas, getDashboardRadarView(radarMode), timestamps, startedAt, (ts, bitmap, geometry) => {
+      setTimestamp(ts);
+      checkDry(ts, bitmap, geometry);
+    });
   });
   return stop;
 }

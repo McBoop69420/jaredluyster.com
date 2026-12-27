@@ -327,9 +327,23 @@
   transform: translate(-50%, -50%) scale(calc(630 / 1620));
 }
 
+/* Only the banner and colour key at the top of the Weatherscan art. */
+.board-radar .dashboard-radar-overlay { clip-path: inset(0 0 50% 0); }
+
 .board-radar .dashboard-radar-timestamp {
-  font-size: 28px;
+  left: 16px;
+  bottom: 14px;
+  padding: 4px 14px;
+  font-size: 30px;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-shadow: none;
+  white-space: nowrap;
+  background: rgba(8, 15, 27, 0.87);
 }
+
+.board-radar .dashboard-radar-timestamp,
+.board-radar .dashboard-radar-timestamp * { font-family: 'Board Sans', Arial, sans-serif; }
 
 /* === 5-DAY FORECAST === */
 .board-day {
