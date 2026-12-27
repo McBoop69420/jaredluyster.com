@@ -354,6 +354,15 @@ function grabData() {
     var url = "" + twcBase() + "/v3/wx/forecast/daily/5day?geocode=" + locationConfig.mainCity.lat + "," + locationConfig.mainCity.lon + "&format=json&units=e&language=en-US&apiKey=" + api_key
     $.getJSON(url, function(data) {
       var daysDivs = ['one', "two", "three", "four", "five"]
+      // Every day the feed has, by date, for the board. Kept through a failed
+      // refresh: the board leaves out the days that have passed.
+      weatherData.extendedForecast.outlook = (data.validTimeLocal || []).map((date, i) => ({
+        date: String(date).slice(0, 10),
+        icon: (data.iconCode || [])[i],
+        high: (data.temperatureMax || [])[i],
+        low: (data.temperatureMin || [])[i],
+        precip: (data.precipChance || [])[i]
+      }))
       try {
         weatherData.extendedForecast.cityname = locationConfig.mainCity.displayname
         weatherData.extendedForecast.noReport = false

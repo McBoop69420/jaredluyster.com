@@ -24,6 +24,7 @@ var BOARD_LAYOUTS = { morning: 1, midday: 1, evening: 1 };   // the layout names
 var BOARD_NEWS_PER_FEED = 6;          // local and national each
 var BOARD_NEWS_REFRESH_MS = 5 * 60 * 1000;
 var BOARD_SCROLL_PX_PER_SEC = 30;    // how fast the sports and headlines tiles scroll
+var BOARD_MIN_CHANCE = 20;           // the 5-day shows a chance of rain or snow from here up
 var BOARD_HOURLY_REFRESH_MS = 10 * 60 * 1000;
 
 // The page is always the board (the slideshow and the cycling 4-box layout are gone).
@@ -182,15 +183,6 @@ function renderBoardCurrent() {
   `);
 }
 
-// Chance of precipitation, as a drop and a percentage. Low chances are dimmed
-// so the likely hours and days stand out.
-function boardPrecip(chance) {
-  if (!boardHas(chance)) return '';
-  const pct = Math.round(Number(chance));
-  if (!Number.isFinite(pct)) return '';
-  return `<span class="board-pop${pct < 20 ? ' is-low' : ''}"><i class="board-drop"></i>${pct}%</span>`;
-}
-
 var boardHourly = null;
 
 function renderBoardHourly() {
@@ -215,15 +207,18 @@ async function refreshBoardHourly() {
   renderBoardCurrent();   // tonight's low comes from the hourly forecast
 }
 
+// The five days after today: today is in the tiles above.
 function renderBoardForecast() {
-  const days = (weatherData?.extendedForecast?.days || []).filter((d) => boardHas(d.dayname));
+  const today = new Date().toLocaleDateString('en-CA');   // 2026-12-26
+  const days = (weatherData?.extendedForecast?.outlook || []).filter((d) => d.date > today && boardHas(d.high)).slice(0, 5);
   boardSet('.board-forecast .board-body', days.length
     ? days.map((d) => `
       <div class="board-day">
-        <div class="board-day-name">${boardEscape(d.dayname)}</div>
-        <div class="board-day-sky">${boardIcon(d.icon)}${boardPrecip(d.precip)}</div>
-        <div class="board-day-temps"><span class="board-hi">${boardEscape(d.high)}°</span><span class="board-lo">${boardEscape(d.low)}°</span></div>
-        <div class="board-day-cond">${boardEscape(d.cond)}</div>
+        <div>${new Date(`${d.date}T12:00`).toLocaleDateString('en-US', { weekday: 'short' })}</div>
+        ${boardIcon(d.icon)}
+        <div class="board-day-pop">${Number(d.precip) >= BOARD_MIN_CHANCE ? `${Math.round(d.precip)}%` : ''}</div>
+        <div class="board-day-temp">${boardEscape(d.high)}°</div>
+        <div class="board-day-temp is-low">${boardEscape(d.low)}°</div>
       </div>`).join('')
     : '<div class="board-empty">Loading forecast…</div>');
 }

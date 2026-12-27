@@ -253,31 +253,6 @@
 .board-current-details dt { color: #9fb0c6; }
 .board-current-details dd { margin: 0; font-weight: 700; }
 
-/* === CHANCE OF PRECIPITATION (5-day) === */
-.board-pop {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-family: 'Board Sans', Arial, sans-serif;
-  font-weight: 700;
-  font-size: 30px;
-  color: #7cc4ff;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.board-pop.is-low { color: #6f8197; }
-
-/* A raindrop: a square with three rounded corners, turned 45 degrees. */
-.board-drop {
-  width: 14px;
-  height: 14px;
-  background: currentColor;
-  border-radius: 0 50% 50% 50%;
-  transform: rotate(45deg);
-  margin-top: 5px;
-}
-
 /* === HOURLY FORECAST === */
 /* Drawn by js/hourly-chart.js on a 450x556 canvas, the size of the tile's inside. */
 .board-chart {
@@ -335,65 +310,32 @@
 .board-radar .dashboard-radar-timestamp * { font-family: 'Board Sans', Arial, sans-serif; }
 
 /* === 5-DAY FORECAST === */
-.board-day {
-  display: grid;
-  grid-template-columns: 120px 1fr auto;
-  grid-template-areas:
-    "name sky temps"
-    "name sky cond";
-  align-content: center;
-  align-items: center;
-  column-gap: 8px;
-  height: 82px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-}
+/* A column a day, from tomorrow. */
+.board-tile.board-forecast { padding: 20px 10px; }
 
-.board-day-name {
-  grid-area: name;
-  font-family: 'Board Sans', Arial, sans-serif;
-  font-weight: 700;
-  font-size: 44px;
-  text-transform: uppercase;
-}
-
-.board-day-sky {
-  grid-area: sky;
+.board-forecast .board-body {
   display: flex;
+  height: 100%;
+}
+
+.board-day {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
-}
-
-.board-day .board-icon {
-  width: 60px;
-  height: 60px;
-}
-
-.board-day .board-pop {
-  font-size: 28px;
-}
-
-.board-day-temps {
-  grid-area: temps;
-  font-size: 44px;
-  line-height: 1;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.board-hi { font-family: 'Board Sans', Arial, sans-serif;
-  font-weight: 700; }
-.board-lo { color: #8fb4e0; margin-left: 14px; }
-
-.board-day-cond {
-  grid-area: cond;
-  text-align: right;
-  font-size: 22px;
-  line-height: 1.1;
-  color: #b9c6d8;
+  justify-content: space-between;
+  font-weight: 700;
+  font-size: 38px;
+  line-height: 1.2;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
+
+.board-day + .board-day { border-left: 2px solid rgba(255, 255, 255, 0.08); }
+.board-day .board-icon { width: 84px; height: 84px; }
+.board-day-pop { height: 1.2em; font-size: 34px; color: #7cc4ff; }
+.board-day-temp { font-size: 41px; letter-spacing: -0.03em; margin-right: -0.25em; }   /* centred on the digits, not the degree sign */
+.board-day-temp.is-low { color: #8fb4e0; }
 
 /* === SPORTS === */
 /* The columns and rows are set by fitBoardGames to suit the number of games. */

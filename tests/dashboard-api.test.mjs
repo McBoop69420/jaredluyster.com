@@ -105,6 +105,8 @@ test("the daily forecast has ten dayparts and one hi/lo per day", async () => {
   assert.equal(body.temperatureMax[0], 39);
   assert.equal(body.temperatureMin[0], 30);
   assert.equal(body.daypart[0].precipType[0], "snow"); // WMO 73
+  assert.equal(body.iconCode.length, body.temperatureMax.length); // the sky for every day, not just the dayparts'
+  assert.equal(body.iconCode[0], body.daypart[0].iconCode[0]);
 });
 
 test("the hourly forecast starts at the current hour and is capped at 48", async () => {

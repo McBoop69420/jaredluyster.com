@@ -569,6 +569,8 @@ async function dailyForecast(params) {
     uvIndex: (d.uv_index_max || []).map((v) => int(v)),
     // Not in TWC's response: a whole-calendar-day chance (see above).
     precipChance: dailyPrecipChances(om),
+    // Nor is this: the sky for each whole day. The dayparts stop a day sooner.
+    iconCode: times.map((t, i) => wmoIcon(dayCodes[i], 1)),
     narrative: times.map((t, i) => `${wmoPhrase(dayCodes[i], 1)}.`),
     daypart: [build(1), build(0)],
     validTimeLocal: times,
