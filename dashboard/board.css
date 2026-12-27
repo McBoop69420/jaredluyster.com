@@ -253,7 +253,7 @@
 .board-current-details dt { color: #9fb0c6; }
 .board-current-details dd { margin: 0; font-weight: 700; }
 
-/* === CHANCE OF PRECIPITATION (hourly and 5-day) === */
+/* === CHANCE OF PRECIPITATION (5-day) === */
 .board-pop {
   display: inline-flex;
   align-items: center;
@@ -279,35 +279,24 @@
 }
 
 /* === HOURLY FORECAST === */
-.board-hour {
-  display: grid;
-  grid-template-columns: 152px 80px 1fr auto;
-  align-items: center;
-  height: 83px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-}
-
-.board-hour-time {
-  font-family: 'Board Sans', Arial, sans-serif;
+/* Drawn by js/hourly-chart.js on a 450x556 canvas, the size of the tile's inside. */
+.board-chart {
+  display: block;
+  width: 450px;
+  height: 556px;
+  overflow: visible;
   font-weight: 700;
-  font-size: 44px;
-  color: #ffd27a;
-  white-space: nowrap;
+  text-anchor: middle;
 }
 
-.board-hour .board-icon {
-  width: 68px;
-  height: 68px;
-}
-
-.board-hour-temp {
-  font-size: 56px;
-  font-variant-numeric: tabular-nums;
-}
-
-.board-hour .board-pop {
-  font-size: 32px;
-}
+.board-chart polyline { fill: none; stroke: #ffd27a; stroke-width: 8; stroke-linejoin: round; stroke-linecap: round; }
+.board-chart circle { fill: #ffd27a; }
+.board-chart line { stroke: #2b3a55; stroke-width: 3; }
+.board-chart rect { fill: #3f8fd6; }
+.board-chart .chart-temp { fill: #eef2f7; font-size: var(--temp-size); }
+.board-chart .chart-time { fill: #b9c6d8; font-size: 34px; }
+.board-chart .chart-chance { fill: #7cc4ff; font-size: 36px; }
+.board-chart .chart-dry { fill: #8292a8; font-size: 32px; }
 
 /* === RADAR === */
 .board-radar-tile {

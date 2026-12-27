@@ -25,7 +25,6 @@ var BOARD_NEWS_PER_FEED = 6;          // local and national each
 var BOARD_NEWS_REFRESH_MS = 5 * 60 * 1000;
 var BOARD_SCROLL_PX_PER_SEC = 30;    // how fast the sports and headlines tiles scroll
 var BOARD_HOURLY_REFRESH_MS = 10 * 60 * 1000;
-var BOARD_HOURLY_HOURS = 6;
 
 // The page is always the board (the slideshow and the cycling 4-box layout are gone).
 function isBoardMode() {
@@ -192,32 +191,11 @@ function boardPrecip(chance) {
   return `<span class="board-pop${pct < 20 ? ' is-low' : ''}"><i class="board-drop"></i>${pct}%</span>`;
 }
 
-// "2026-12-14T15:00" -> "3 PM". Read the hour from the string: it is the
-// forecast place's own clock, whatever zone this browser is in.
-function boardHourLabel(localIso) {
-  const hour = Number(String(localIso || '').slice(11, 13));
-  if (!Number.isFinite(hour)) return '';
-  return `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`;
-}
-
 var boardHourly = null;
 
 function renderBoardHourly() {
-  const h = boardHourly || {};
-  const count = Math.min(BOARD_HOURLY_HOURS, (h.validTimeLocal || []).length);
-  const hours = [];
-  for (let i = 0; i < count; i++) {
-    hours.push(`
-      <div class="board-hour">
-        <div class="board-hour-time">${i === 0 ? 'Now' : boardEscape(boardHourLabel(h.validTimeLocal[i]))}</div>
-        ${boardIcon(h.iconCode?.[i])}
-        <div class="board-hour-temp">${boardHas(h.temperature?.[i]) ? `${boardEscape(h.temperature[i])}°` : ''}</div>
-        ${boardPrecip(h.precipChance?.[i])}
-      </div>`);
-  }
-  boardSet('.board-hourly .board-body', hours.length
-    ? hours.join('')
-    : '<div class="board-empty">Loading hourly forecast…</div>');
+  boardSet('.board-hourly .board-body', HourlyChart.hourlyChart(boardHourly) ||
+    '<div class="board-empty">Loading hourly forecast…</div>');
 }
 
 async function refreshBoardHourly() {
