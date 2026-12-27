@@ -5,10 +5,10 @@
    is about a quarter of an arcminute, so type under ~35px is a smudge. Nothing
    here is smaller than 24px, and the things worth reading are 40-190px.
 
-   clock 200      | hourly 590 | sports
-   conditions 460 |            |
-   radar 420      | 5-day 490  | headlines
-        630            500          790
+   clock 200      | hourly 350   | sports
+   conditions 460 | 5-day 330    |
+   radar 420      | hiragana 400 | headlines
+        630             500           790
 
    Only the sports/headlines split changes with the time of day
    (#board[data-layout]): 480/600 morning, 540/540 midday, 700/380 evening.
@@ -32,6 +32,17 @@
   src: url('typefaces/inter.woff2') format('woff2');
 }
 
+/* The 46 hiragana, as they are written by hand (Klee One, typefaces/klee-one-OFL.txt).
+   The Pi may have no Japanese font of its own. */
+@font-face {
+  font-family: 'Board Kana';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('typefaces/klee-one-hiragana.woff2') format('woff2');
+  unicode-range: U+3042-3093;
+}
+
 .board-mode #board {
   display: block;
   position: absolute;
@@ -51,8 +62,9 @@
 .board-header     { left: 0; top: 0;     width: 630px; height: 200px; }
 .board-current    { left: 0; top: 200px; width: 630px; height: 460px; }
 .board-radar-tile { left: 0; top: 660px; width: 630px; height: 420px; }
-.board-hourly     { left: 630px; top: 0;     width: 500px; height: 590px; }
-.board-forecast   { left: 630px; top: 590px; width: 500px; height: 490px; }
+.board-hourly     { left: 630px; top: 0;     width: 500px; height: 350px; }
+.board-forecast   { left: 630px; top: 350px; width: 500px; height: 330px; }
+.board-hiragana   { left: 630px; top: 680px; width: 500px; height: 400px; }
 .board-sports     { left: 1130px; width: 790px; top: 0;     height: 540px; }
 .board-news       { left: 1130px; width: 790px; top: 540px; height: 540px; }
 
@@ -258,7 +270,7 @@
 .board-chart {
   display: block;
   width: 450px;
-  height: 556px;
+  height: 316px;
   overflow: visible;
   font-weight: 700;
   text-anchor: middle;
@@ -269,9 +281,9 @@
 .board-chart line { stroke: #2b3a55; stroke-width: 3; }
 .board-chart rect { fill: #3f8fd6; }
 .board-chart .chart-temp { fill: #eef2f7; font-size: var(--temp-size); }
-.board-chart .chart-time { fill: #b9c6d8; font-size: 34px; }
-.board-chart .chart-chance { fill: #7cc4ff; font-size: 36px; }
-.board-chart .chart-dry { fill: #8292a8; font-size: 32px; }
+.board-chart .chart-time { fill: #b9c6d8; font-size: 33px; }
+.board-chart .chart-chance { fill: #7cc4ff; font-size: 30px; }
+.board-chart .chart-dry { fill: #8292a8; font-size: 29px; }
 
 /* === RADAR === */
 .board-radar-tile {
@@ -311,7 +323,7 @@
 
 /* === 5-DAY FORECAST === */
 /* A column a day, from tomorrow. */
-.board-tile.board-forecast { padding: 20px 10px; }
+.board-tile.board-forecast { padding: 16px 10px; }
 
 .board-forecast .board-body {
   display: flex;
@@ -326,16 +338,65 @@
   align-items: center;
   justify-content: space-between;
   font-weight: 700;
-  font-size: 38px;
-  line-height: 1.2;
+  font-size: 36px;
+  line-height: 1.12;
   white-space: nowrap;
 }
 
 .board-day + .board-day { border-left: 2px solid rgba(255, 255, 255, 0.08); }
-.board-day .board-icon { width: 84px; height: 84px; }
-.board-day-pop { height: 1.2em; font-size: 34px; color: #7cc4ff; }
-.board-day-temp { font-size: 41px; letter-spacing: -0.03em; margin-right: -0.25em; }   /* centred on the digits, not the degree sign */
+.board-day .board-icon { width: 76px; height: 76px; }
+.board-day-pop { height: 1.12em; font-size: 31px; color: #7cc4ff; }
+.board-day-temp { font-size: 40px; letter-spacing: -0.03em; margin-right: -0.25em; }   /* centred on the digits, not the degree sign */
 .board-day-temp.is-low { color: #8fb4e0; }
+
+/* === HIRAGANA (js/hiragana.js picks the card) === */
+.board-tile.board-hiragana { padding: 10px 24px; }
+
+.board-kana-top { display: flex; justify-content: space-between; align-items: center; height: 72px; }
+.board-kana-top small { font-size: 27px; font-weight: 700; white-space: nowrap; color: #b9c6d8; }
+
+.board-kana {
+  box-sizing: border-box;
+  display: flex;
+  align-items: stretch;
+  height: 280px;
+  margin: 6px 6px 0 0;
+  font-weight: 700;
+  background: repeating-linear-gradient(0deg, rgba(70, 50, 20, 0.05) 0 1px, transparent 1px 3px), #f8f4ea;
+  border: 3px solid #f3ede0;
+  box-shadow: 6px 6px 0 #000;
+}
+
+/* The board makes all its text light; on the card it is ink. */
+#board .board-kana,
+#board .board-kana :is(div, b, span) { color: #131113; text-shadow: none; }
+
+.board-kana-sign {
+  flex: none;
+  width: 236px;
+  display: grid;
+  place-items: center;
+  font-family: 'Board Kana', sans-serif;
+  font-size: var(--kana);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.board-kana-answer {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 10px 0 14px;
+  border-left: 3px dashed #131113;
+}
+
+.board-kana-answer b { font-size: var(--sound); line-height: 1; }
+.board-kana-answer span { font-family: 'Board Sans', 'Board Kana', Arial, sans-serif; font-size: 29px; line-height: 1.18; }
+.board-kana-answer .is-meaning { font-size: 34px; }
+#board .board-kana-ask { align-self: center; font-size: 150px; line-height: 1; color: #6b1a2e; }
 
 /* === SPORTS === */
 /* Zine scoreboard, after sports.jaredluyster.com, a game to a line: a black
@@ -535,6 +596,7 @@
   transform: rotate(-1.1deg);
 }
 
+.board-hiragana,
 .board-sports,
 .board-news { --tag-h: 72px; }
 

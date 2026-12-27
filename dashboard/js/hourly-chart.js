@@ -5,7 +5,7 @@
   const LABEL_EVERY = 4;
   const MIN_CHANCE = 20;      // below this all night, say it is dry instead of drawing bars
   const MIN_SPAN = 12;        // degrees the line's height covers at least, so a flat night looks flat
-  const LEFT = 50, RIGHT = 400, TOP = 100, BOTTOM = 240, BASE = 496, BAR = 130;
+  const LEFT = 50, RIGHT = 400, TOP = 60, BOTTOM = 125, BASE = 268, BAR = 50;
 
   const isNumber = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
 
@@ -15,7 +15,7 @@
     return `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`;
   }
 
-  // Where each hour goes on the 450x556 chart, or null when there isn't enough forecast.
+  // Where each hour goes on the 450x316 chart, or null when there isn't enough forecast.
   function layout(hourly) {
     const times = hourly?.validTimeLocal || [];
     const hours = [];
@@ -35,13 +35,13 @@
     });
     // A label sits clear of the line over its own width: above it or below it,
     // whichever is nearer its point.
-    const size = temps.some((t) => String(t).length > 2) ? 46 : 54;
+    const size = temps.some((t) => String(t).length > 2) ? 44 : 48;
     const labels = [];
     for (let i = 0; i < hours.length; i += LABEL_EVERY) {
       const near = hours.slice(Math.max(0, i - 2), i + 3).map((h) => h.y);
       const above = Math.min(...near), below = Math.max(...near);
       const up = hours[i].y - above <= below - hours[i].y;
-      labels.push({ hour: hours[i], first: i === 0, y: up ? above - 26 : below + 24 + size * 0.73 });
+      labels.push({ hour: hours[i], first: i === 0, y: up ? above - 22 : below + 20 + size * 0.73 });
     }
     const wettest = hours.reduce((a, b) => (b.chance > a.chance ? b : a));
     return { hours, labels, size, wettest: wettest.chance >= MIN_CHANCE ? wettest : null };
@@ -54,13 +54,13 @@
     const text = (x, y, cls, words) => `<text x="${n(x)}" y="${n(y)}" class="${cls}">${words}</text>`;
     const bars = chart.wettest
       ? chart.hours.map((h) => `<rect x="${n(h.x - 11)}" y="${n(BASE - (h.chance / 100) * BAR)}" width="22" height="${n((h.chance / 100) * BAR)}"/>`).join('') +
-        text(chart.wettest.x, BASE - (chart.wettest.chance / 100) * BAR - 12, 'chart-chance', `${chart.wettest.chance}%`)
-      : text((LEFT + RIGHT) / 2, 440, 'chart-dry', 'No rain or snow expected');
-    return `<svg class="board-chart" viewBox="0 0 450 556" style="--temp-size:${chart.size}px">
+        text(chart.wettest.x, BASE - (chart.wettest.chance / 100) * BAR - 8, 'chart-chance', `${chart.wettest.chance}%`)
+      : text((LEFT + RIGHT) / 2, 243, 'chart-dry', 'No rain or snow expected');
+    return `<svg class="board-chart" viewBox="0 0 450 316" style="--temp-size:${chart.size}px">
       <polyline points="${chart.hours.map((h) => `${n(h.x)},${n(h.y)}`).join(' ')}"/>
       ${chart.labels.map((l) => `<circle cx="${n(l.hour.x)}" cy="${n(l.hour.y)}" r="11"/>` +
         text(l.hour.x, l.y, 'chart-temp', `${l.hour.temp}°`) +
-        text(l.hour.x, 546, 'chart-time', l.first ? 'Now' : hourLabel(l.hour.time))).join('')}
+        text(l.hour.x, 308, 'chart-time', l.first ? 'Now' : hourLabel(l.hour.time))).join('')}
       <line x1="30" x2="420" y1="${BASE}" y2="${BASE}"/>
       ${bars}
     </svg>`;
