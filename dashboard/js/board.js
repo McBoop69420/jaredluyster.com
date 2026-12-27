@@ -608,4 +608,6 @@ function initBoard() {
 
   refreshBoardHourly();
   setInterval(refreshBoardHourly, BOARD_HOURLY_REFRESH_MS);
+
+  SelfUpdate.start();
 }

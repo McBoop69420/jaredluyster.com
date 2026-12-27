@@ -41,6 +41,9 @@ radar tiles for a day), so a screen refreshing constantly costs the upstreams on
 - The site caches CSS and JS for a day (`_headers`), so `index.html` stamps its own scripts and
   stylesheets with `?v=...`. Change that stamp whenever you edit one of them, or visitors keep
   the old copy until the cache expires.
+- An open board checks its own page every 3 minutes and reloads when those stamps change
+  (`js/self-update.js`), so an edit with no new stamp isn't picked up. It holds off while the
+  fullscreen button is on, since a reload would drop out of full screen.
 
 ## High or low
 
