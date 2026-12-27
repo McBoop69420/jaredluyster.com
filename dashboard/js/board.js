@@ -446,8 +446,13 @@ function boardNewsTime(pubDate) {
   const date = new Date(pubDate);
   if (Number.isNaN(date.getTime())) return '';
   // A bare time would make yesterday's story look like today's.
-  return date.toDateString() === new Date().toDateString()
-    ? date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) {
+    return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  }
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  return date.toDateString() === yesterday.toDateString()
+    ? 'Yesterday'
     : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
@@ -503,12 +508,12 @@ function renderBoardNews() {
   const html = ['Local', 'National'].map((label) => {
     const items = (data?.[label.toLowerCase()]?.items || []).slice(0, BOARD_NEWS_PER_FEED);
     return items.length ? boardTag(label) + items.map((item) => `
-      <div class="board-story">
+      <div class="board-story"><div class="board-story-paper">
         <div class="board-story-meta"><b>${boardEscape(source(item))}</b><span>${boardEscape(boardNewsTime(item.pubDate))}</span></div>
         <div class="board-story-title">${boardEscape(title(item))}</div>
-      </div>`).join('') : '';
+      </div></div>`).join('') : '';
   }).join('');
-  boardSetScroll('.board-news .board-body', html || '<div class="board-empty">Loading news…</div>', 0);
+  boardSetScroll('.board-news .board-body', html || '<div class="board-empty">Loading news…</div>', 16);
   boardPinTag('.board-news', 'Headlines');
 }
 
