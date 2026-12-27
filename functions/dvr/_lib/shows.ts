@@ -1558,6 +1558,302 @@ export const SHOWS: Show[] = [
         "label": "#28",
         "title": "Original Johnny Appleseed Tree",
         "duration": 1860
+      },
+      {
+        "id": "RfJHAFrusGo",
+        "label": "#29",
+        "title": "Chop-O-Matic",
+        "duration": 2464
+      }
+    ]
+  },
+  {
+    "key": "dami-lee",
+    "title": "DamiLee",
+    "channel": "DamiLee",
+    "channelUrl": "https://www.youtube.com/@DamiLeeArch",
+    "episodes": [
+      {
+        "id": "2RWH0_-JVTc",
+        "label": "#1",
+        "title": "What Happens when Humans are gone? (Sketching Session)",
+        "duration": 628
+      },
+      {
+        "id": "N3KxgUxPhqI",
+        "label": "#2",
+        "title": "Can we REALLY build on Mars? [SPACE ARCHITECTURE]",
+        "duration": 1068
+      },
+      {
+        "id": "KfSvWkvyFeM",
+        "label": "#3",
+        "title": "My first solo architecture project",
+        "duration": 791
+      },
+      {
+        "id": "N709ZrxoIP0",
+        "label": "#4",
+        "title": "We tried to compete with AI... [AI vs. ARCHITECT]",
+        "duration": 860
+      },
+      {
+        "id": "msjonEYiiAE",
+        "label": "#5",
+        "title": "Was this renovation a $200M waste?",
+        "duration": 721
+      },
+      {
+        "id": "p93lMyCCYig",
+        "label": "#6",
+        "title": "CyberPunk Cities: Fiction or Reality?",
+        "duration": 1206
+      },
+      {
+        "id": "FRnKY-5TqOM",
+        "label": "#7",
+        "title": "Why Studio Ghibli movies CAN'T be made with AI.",
+        "duration": 961
+      },
+      {
+        "id": "d7XKX2WsEnA",
+        "label": "#8",
+        "title": "Can this house slow down time?",
+        "duration": 919
+      },
+      {
+        "id": "_KowHG5Wbgk",
+        "label": "#9",
+        "title": "Biomimicry: Hoax or Genius?",
+        "duration": 1030
+      },
+      {
+        "id": "qAFVdFtfoCk",
+        "label": "#10",
+        "title": "The Largest Sphere in the World",
+        "duration": 822
+      },
+      {
+        "id": "wsFOLf1WvNs",
+        "label": "#11",
+        "title": "Virtual Reality is Not What You Think",
+        "duration": 926
+      },
+      {
+        "id": "uUetPQdYJb0",
+        "label": "#12",
+        "title": "DUNE CITIES: Fiction or Reality?",
+        "duration": 1072
+      },
+      {
+        "id": "UVlBmdvIC6s",
+        "label": "#13",
+        "title": "SolarPunk Cities: Our Last Hope?",
+        "duration": 1115
+      },
+      {
+        "id": "RTjDetML6EE",
+        "label": "#14",
+        "title": "I Visited Japan's Most Mysterious Places...",
+        "duration": 920
+      },
+      {
+        "id": "IblQ79_r1WI",
+        "label": "#15",
+        "title": "HIVE CITIES: Reality or Fiction?",
+        "duration": 898
+      },
+      {
+        "id": "Yfo21u8bf-o",
+        "label": "#16",
+        "title": "The Most Disturbing Prison In The Universe",
+        "duration": 876
+      },
+      {
+        "id": "vJP7I_QMXY0",
+        "label": "#17",
+        "title": "The REAL Problem with Floating Cities",
+        "duration": 930
+      },
+      {
+        "id": "65oet5dWbz0",
+        "label": "#18",
+        "title": "Walking Cities: Reality or Absurdity?",
+        "duration": 957
+      },
+      {
+        "id": "qo21ufhx_mg",
+        "label": "#19",
+        "title": "Breaking Down the Top 5 Sci-Fi Prisons",
+        "duration": 1795
+      },
+      {
+        "id": "JlWCIY6gNIw",
+        "label": "#20",
+        "title": "Are we ready to live in a NUCLEAR SILO?",
+        "duration": 821
+      },
+      {
+        "id": "cMx5ajcWnMU",
+        "label": "#21",
+        "title": "Why This Cyberpunk City Feels So Different",
+        "duration": 978
+      },
+      {
+        "id": "EGpXZL5y2Cc",
+        "label": "#22",
+        "title": "Why “Great” American Cities Have a Toilet Problem...",
+        "duration": 1021
+      },
+      {
+        "id": "_ynSG5GLoQ0",
+        "label": "#23",
+        "title": "How This Manga Uses Liminal Space",
+        "duration": 859
+      },
+      {
+        "id": "hoNclh1K_zY",
+        "label": "#24",
+        "title": "The Densest City In The World Had a Strange Secret...",
+        "duration": 771
+      },
+      {
+        "id": "bvhHzaq5iKk",
+        "label": "#25",
+        "title": "AI vs. Architect: Round 2!",
+        "duration": 1120
+      },
+      {
+        "id": "P3lkZ-7pRAM",
+        "label": "#26",
+        "title": "The Hidden Secrets of DUNE's Darkest Planet",
+        "duration": 1041
+      },
+      {
+        "id": "LNO-2w_dlMk",
+        "label": "#27",
+        "title": "Why Batcave Architecture is the Ultimate Escape",
+        "duration": 738
+      },
+      {
+        "id": "-iLcOLvNfz0",
+        "label": "#28",
+        "title": "How This Humanoid Robot Is Changing Lives in Japan",
+        "duration": 1049
+      },
+      {
+        "id": "HLeU4BF2s4o",
+        "label": "#29",
+        "title": "Severance: Does Your Office Control You?",
+        "duration": 892
+      },
+      {
+        "id": "A3rLEii6kLQ",
+        "label": "#30",
+        "title": "Underground Cities: Surviving DUNE's Deadliest Planet",
+        "duration": 890
+      },
+      {
+        "id": "HjvIdnhjuqo",
+        "label": "#31",
+        "title": "Why Death Still Needs Space in Our Lives [Architecture of Death]",
+        "duration": 953
+      },
+      {
+        "id": "Hc2STwqiZ3E",
+        "label": "#32",
+        "title": "The Problem with The Brutalist (As an Architect)",
+        "duration": 1211
+      },
+      {
+        "id": "kwRSBcrpyj0",
+        "label": "#33",
+        "title": "What we have Wrong about Living on the Moon [SPACE ARCHITECTURE]",
+        "duration": 1372
+      },
+      {
+        "id": "qew_l4SjRyo",
+        "label": "#34",
+        "title": "Why The Most Dangerous Border on Earth needs a Wildlife Bridge",
+        "duration": 1230
+      },
+      {
+        "id": "mBcp3bIljK8",
+        "label": "#35",
+        "title": "The REAL Reason Miracle Houses Don't Burn Down",
+        "duration": 1097
+      },
+      {
+        "id": "8GbHWY0roOY",
+        "label": "#36",
+        "title": "Why Lord of the Rings Architecture Isn’t Just Fantasy.. It’s a Warning",
+        "duration": 1523
+      },
+      {
+        "id": "ndTtiggfVsA",
+        "label": "#37",
+        "title": "The Problem with Coruscant (Planet Cities Explained)",
+        "duration": 1688
+      },
+      {
+        "id": "K0sRNqfiwfw",
+        "label": "#38",
+        "title": "Why Minas Tirith was a War Machine (Lord Of The Rings Architecture Explained)",
+        "duration": 805
+      },
+      {
+        "id": "UJj58txYaTU",
+        "label": "#39",
+        "title": "The Colosseum Wasn't Built for Entertainment",
+        "duration": 1232
+      },
+      {
+        "id": "h5kWDOuY2Uo",
+        "label": "#40",
+        "title": "This New Pyramid Theory Explains the Missing Evidence",
+        "duration": 1160
+      },
+      {
+        "id": "BBb2gC0lByk",
+        "label": "#41",
+        "title": "Can Humans REALLY Leave Earth? [Interstellar Spaceship]",
+        "duration": 1722
+      },
+      {
+        "id": "YFk9U6UBQOE",
+        "label": "#42",
+        "title": "The Lost City of Atlantis has a Strange Secret",
+        "duration": 1126
+      },
+      {
+        "id": "ndtHxw6qgc4",
+        "label": "#43",
+        "title": "We Cut Atlantis in Half — Here's the Problem.",
+        "duration": 995
+      },
+      {
+        "id": "FnPo0eTIRJQ",
+        "label": "#44",
+        "title": "Why This Cyberpunk City is Dying",
+        "duration": 1716
+      },
+      {
+        "id": "TPTtcV3qJ4U",
+        "label": "#45",
+        "title": "Is Chongqing REALLY a Cyberpunk City?",
+        "duration": 1407
+      },
+      {
+        "id": "fyYo1jxj5Io",
+        "label": "#46",
+        "title": "The Greatest Empire was built on This Secret...",
+        "duration": 1400
+      },
+      {
+        "id": "oOXKLUpOsoM",
+        "label": "#47",
+        "title": "The Hut Behind the Deadly Race to the South Pole",
+        "duration": 1330
       }
     ]
   }

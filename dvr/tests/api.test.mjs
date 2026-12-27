@@ -409,6 +409,10 @@ test("show catalog: titles read right, ids unique", () => {
   const rq = SHOWS.find((s) => s.key === "road-quest").episodes;
   assert.equal(rq.length, 13);
   assert.deepEqual(rq.slice(0, 2).map((e) => e.label), ["Pilot", "Ep 1"], "the pilot comes first");
+  const dami = SHOWS.find((s) => s.key === "dami-lee").episodes;
+  assert.ok(dami.length >= 47);
+  assert.deepEqual([dami[0].id, dami[0].label], ["2RWH0_-JVTc", "#1"], "starts at What Happens when Humans are gone?");
+  assert.equal(dami[46].id, "oOXKLUpOsoM", "oldest first");
   for (const show of SHOWS) {
     const ids = show.episodes.map((e) => e.id);
     assert.equal(new Set(ids).size, ids.length, `${show.key}: an episode twice`);

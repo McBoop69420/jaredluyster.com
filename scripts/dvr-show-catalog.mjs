@@ -15,6 +15,8 @@ import { fileURLToPath } from "node:url";
 // `loop` makes the show start over from its first episode after the last, instead of waiting for
 // new ones.
 // `reverse` flips a playlist that lists its newest video first (a series still being posted).
+// `from` starts the show at that video id, leaving out everything before it (after any `reverse`).
+// `numbered` labels the episodes #1, #2... in order, for a channel whose titles carry no number.
 // `extras` are episodes in no playlist this script can read in full (a playlist page lists only
 // its first 100 videos) or that the show's playlist puts out of order, each placed after the
 // episode labelled `after` (or before the one labelled `before`). An extra can give its own `label`
@@ -87,6 +89,21 @@ const SHOWS = [
     // The numbered objects only: the playlist also holds the series trailer.
     keep: (title) => /^100 objects #\d+:/i.test(title),
     describe: describeObject,
+  },
+  {
+    key: "dami-lee",
+    title: "DamiLee",
+    channel: "DamiLee",
+    channelUrl: "https://www.youtube.com/@DamiLeeArch",
+    // The channel's own list of every upload but Shorts and live streams, newest first ("UULF" and
+    // the channel's id). The page lists the newest 100, so once `from` is older than that the script
+    // stops with an error rather than dropping the first ones.
+    playlists: ["UULFJ_2hNMxOzNjviJBiLWHMqg"],
+    reverse: true,
+    from: "2RWH0_-JVTc", // What Happens when Humans are gone? (Sketching Session)
+    numbered: true,
+    keep: () => true,
+    describe: (raw) => ({ label: "", name: raw.replace(/\s+/g, " ").trim() }),
   },
 ];
 
@@ -168,6 +185,11 @@ async function build(show) {
   for (const id of show.playlists) {
     const videos = await readPlaylist(id);
     if (show.reverse) videos.reverse();
+    if (show.from) {
+      const at = videos.findIndex((v) => v.id === show.from);
+      if (at < 0) throw new Error(`${show.key}: playlist ${id} doesn't list its first video, ${show.from}`);
+      videos.splice(0, at);
+    }
     let added = 0;
     for (const v of videos) {
       if (seen.has(v.id) || !show.keep(v.title)) continue;
@@ -189,6 +211,7 @@ async function build(show) {
     episodes.splice(x.before ? at : at + 1, 0, { id: x.id, label, title: name, duration: x.duration });
     seen.add(x.id);
   }
+  if (show.numbered) episodes.forEach((e, n) => { e.label = `#${n + 1}`; });
   for (const e of episodes) if (show.labels?.[e.id]) e.label = show.labels[e.id];
   return { key: show.key, title: show.title, channel: show.channel, channelUrl: show.channelUrl, ...(show.loop ? { loop: true } : {}), episodes };
 }
