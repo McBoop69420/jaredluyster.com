@@ -76,13 +76,13 @@ It does the same with Zaslow Show 2.0's full episodes ("FULL SHOW" or "PART ONE"
 on that show's own channel, read from its public feed; each one waits until 5:30 PM Eastern on the
 day it's uploaded), and with Pablo Torre Finds Out's (every
 upload but Shorts and trailers). Every channel here also puts its latest video in the queue the first time it's followed, however old, so a new one never starts empty. From William Osman, William Osman 2, Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback with Blake Griffin and College Football Happy Hour it
-takes every upload that isn't a Short.
+takes every upload that isn't a Short, and from DamiLee every one newer than the DamiLee show below.
 
 Shows on YouTube that the DVR follows one episode at a time (Taskmaster, Road Quest, 99% Invisible's 100 Objects and DamiLee) come from a
 catalog in the repo, `functions/dvr/_lib/shows.ts`. When a new series is posted, add its playlist
 to `scripts/dvr-show-catalog.mjs`, run `node scripts/dvr-show-catalog.mjs`, and push; a show you
-were caught up on picks up the new episodes by itself. DamiLee is the channel's uploads (no Shorts), oldest first from
-"What Happens when Humans are gone?"; run the script again to take in newer ones. A show with `loop: true` in that script (Taskmaster and Road Quest) start over from their first episode
+were caught up on picks up the new episodes by itself. DamiLee is a fixed list: the channel's uploads (no Shorts), oldest first, from
+"What Happens when Humans are gone?" to "The Hut Behind the Deadly Race to the South Pole". Newer ones go in the queue instead. A show with `loop: true` in that script (Taskmaster and Road Quest) start over from their first episode
 after the last, instead of waiting.
 
 ## Tests

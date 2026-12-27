@@ -410,7 +410,7 @@ test("show catalog: titles read right, ids unique", () => {
   assert.equal(rq.length, 13);
   assert.deepEqual(rq.slice(0, 2).map((e) => e.label), ["Pilot", "Ep 1"], "the pilot comes first");
   const dami = SHOWS.find((s) => s.key === "dami-lee").episodes;
-  assert.ok(dami.length >= 47);
+  assert.equal(dami.length, 47, "a fixed list: newer uploads go in the queue");
   assert.deepEqual([dami[0].id, dami[0].label], ["2RWH0_-JVTc", "#1"], "starts at What Happens when Humans are gone?");
   assert.equal(dami[46].id, "oOXKLUpOsoM", "oldest first");
   for (const show of SHOWS) {
@@ -505,6 +505,14 @@ test("a feed show always brings its latest video, however old, but not the older
   const feed = "<feed>" + entry("latestold01", "Newest", "2026-11-20T19:00:00+00:00") + entry("olderold001", "Older", "2026-11-01T19:00:00+00:00") + "</feed>";
   const show = FEED_SHOWS.find((s) => s.channel === "Johnny Harris");
   assert.deepEqual(parseFeed(feed, show).map((i) => i.id), ["latestold01"]);
+});
+
+test("DamiLee's new uploads join the queue, but not the ones already in the show, nor Shorts", () => {
+  const show = FEED_SHOWS.find((s) => s.channel === "DamiLee");
+  const last = entry("oOXKLUpOsoM", "The Hut", "2026-12-17T15:30:32+00:00");
+  const short = entry("damishort01", "A Short", "2026-12-29T15:00:00+00:00").replace("<title>", '<link href="https://www.youtube.com/shorts/damishort01"/><title>');
+  assert.deepEqual(parseFeed("<feed>" + last + "</feed>", show), []);
+  assert.deepEqual(parseFeed("<feed>" + short + entry("daminew0001", "New", "2026-12-28T15:00:00+00:00") + last + "</feed>", show).map((i) => i.id), ["daminew0001"]);
 });
 
 test("takes every upload but Shorts from the Osman channels, Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback and CFB Happy Hour", () => {

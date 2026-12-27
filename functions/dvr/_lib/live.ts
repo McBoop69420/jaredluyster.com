@@ -2,7 +2,7 @@
 // from the channel's public Streams tab, on air or finished (scheduled ones wait until they start),
 // and the full episodes of Zaslow Show 2.0 and every upload but Shorts and trailers from Pablo Torre Finds Out, uploads read from each show's
 // own channel's public feed, plus every upload but Shorts from William Osman, William Osman 2,
-// Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback with Blake Griffin and College Football Happy Hour. Shows from December 14, 2026 on join the queue, and so does each channel's latest video however old. New videos only (the queue's
+// Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback with Blake Griffin and College Football Happy Hour, and DamiLee's uploads newer than the DamiLee show in shows.ts. Shows from December 14, 2026 on join the queue, and so does each channel's latest video however old (not DamiLee's: the show has it). New videos only (the queue's
 // `imported` ids), so one you remove stays removed.
 //
 // Helpers only (no onRequest*), so Pages doesn't turn it into a route.
@@ -15,8 +15,9 @@ const FULL_SHOW = /dan le batard show|\bDLS\b/i;
 const SINCE = Date.UTC(2026, 11, 14); // earlier shows aren't wanted
 // Shows read from their channel's feed. `episode` picks the full episodes out of the uploads by title;
 // Shorts are never taken. `notBefore` ("HH:MM", Eastern) keeps an episode out until then on the day
-// it's uploaded.
-type FeedShow = { channel: string; channelUrl: string; channelId: string; episode: RegExp; notBefore?: string };
+// it's uploaded. `after` (an upload time) takes only uploads newer than that, for a channel whose
+// earlier videos are already a show in shows.ts.
+type FeedShow = { channel: string; channelUrl: string; channelId: string; episode: RegExp; notBefore?: string; after?: string };
 export const ZASLOW: FeedShow = {
   channel: "Zaslow Show 2.0",
   channelUrl: "https://www.youtube.com/@zaslowshow",
@@ -50,6 +51,8 @@ export const FEED_SHOWS: FeedShow[] = [
   everyVideo("Johnny Harris", "johnnyharris", "UCmGSJVG3mCRXVOP4yZrU1Dw"),
   everyVideo("The Stepback with Blake Griffin", "stepbackwithblakegriffin", "UCAjJRR7HCCzjZNHUuOFSWQA"),
   everyVideo("College Football Happy Hour", "CFBHappyHour", "UCkSjoxrftpsD-dC3NbLYUrw"),
+  // Videos up to this upload time, the last one's in the dami-lee show, are watched there.
+  { ...everyVideo("DamiLee", "DamiLeeArch", "UCJ_2hNMxOzNjviJBiLWHMqg"), after: "2026-12-17T15:30:32Z" },
 ];
 const XML_ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&apos;": "'" };
 export const LIVE_CHECK_MS = 5 * 60 * 1000;
@@ -96,6 +99,7 @@ export function parseFeed(xml: string, show: FeedShow, now = new Date()): Playli
     const published = Date.parse(entry.match(/<published>([^<]+)<\/published>/)?.[1] ?? "");
     // Shorts are clips, whatever they're titled.
     if (entry.includes("youtube.com/shorts/") || !isVideoId(id) || !title || !show.episode.test(title) || !(published > 0)) continue;
+    if (show.after && published <= Date.parse(show.after)) continue;
     if (show.notBefore && eastern.format(now) < `${eastern.format(published).slice(0, 10)} ${show.notBefore}`) continue;
     found.push({ item: { id, title, channel: show.channel, channelUrl: show.channelUrl, embeddable: true, addedAt: "", duration: 0 }, published });
   }

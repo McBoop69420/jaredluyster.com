@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 // new ones.
 // `reverse` flips a playlist that lists its newest video first (a series still being posted).
 // `from` starts the show at that video id, leaving out everything before it (after any `reverse`).
+// `to` ends the show at that video id, so later uploads stay out of it.
 // `numbered` labels the episodes #1, #2... in order, for a channel whose titles carry no number.
 // `extras` are episodes in no playlist this script can read in full (a playlist page lists only
 // its first 100 videos) or that the show's playlist puts out of order, each placed after the
@@ -101,6 +102,7 @@ const SHOWS = [
     playlists: ["UULFJ_2hNMxOzNjviJBiLWHMqg"],
     reverse: true,
     from: "2RWH0_-JVTc", // What Happens when Humans are gone? (Sketching Session)
+    to: "oOXKLUpOsoM", // The Hut Behind the Deadly Race to the South Pole; newer ones go to the queue (live.ts)
     numbered: true,
     keep: () => true,
     describe: (raw) => ({ label: "", name: raw.replace(/\s+/g, " ").trim() }),
@@ -189,6 +191,11 @@ async function build(show) {
       const at = videos.findIndex((v) => v.id === show.from);
       if (at < 0) throw new Error(`${show.key}: playlist ${id} doesn't list its first video, ${show.from}`);
       videos.splice(0, at);
+    }
+    if (show.to) {
+      const at = videos.findIndex((v) => v.id === show.to);
+      if (at < 0) throw new Error(`${show.key}: playlist ${id} doesn't list its last video, ${show.to}`);
+      videos.splice(at + 1);
     }
     let added = 0;
     for (const v of videos) {
