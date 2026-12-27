@@ -338,266 +338,150 @@
 .board-day-temp.is-low { color: #8fb4e0; }
 
 /* === SPORTS === */
-/* The columns and rows are set by fitBoardGames to suit the number of games. */
+/* Zine scoreboard, after sports.jaredluyster.com, a game to a line: a black
+   strip with the teams' logos and torn colour bars, scores on a dot-matrix
+   sign, and a paper stub with a tilted status sticker. The Pi is tight, so
+   nothing here glows or moves on its own. */
 .board-sports { display: flex; flex-direction: column; }
 .board-sports h2 { flex: none; }
 
 .board-sports .board-body {
   flex: 1;
   min-height: 0;
+  padding: 0 8px 8px 0;
 }
-
-.board-sports .board-empty {
-  grid-column: 1 / -1;
-}
-
-/* Zine scoreboard, after sports.jaredluyster.com: a black card with a paper
-   header and a tilted status sticker, a torn bar in each team's colour, scores
-   on a dot-matrix sign, and a blue dot strip for the live situation. Pins,
-   tilt and glow are left off: the tile clips its edges and the Pi is tight. */
-.board-sports .board-body { padding: 0 8px 8px 0; }
 
 /* Close late games, pinned above the scroll (js/close-games.js says which). */
 .board-close:empty { display: none; }
-.board-close { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 0 8px 14px 0; }
+.board-close { flex: none; display: flex; flex-direction: column; gap: 13px; padding: 0 8px 14px 0; }
 
 .board-close h3 {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
+  height: 58px;
   margin: 0;
-  padding-left: 14px;
-  font-family: 'Board Sans', Arial, sans-serif;
-  font-weight: 700;
-  font-size: 30px;
-  letter-spacing: 3px;
-  text-transform: uppercase;
-  color: #ff5a4a;
-  border-left: 6px solid #e2361f;
 }
 
-.board-close h3 small { font-size: 24px; letter-spacing: 1px; color: #b9c6d8; }
+.board-close h3 small { font-size: 26px; font-weight: 700; color: #b9c6d8; }
+.board-close .board-tag span { background: #e2361f; }
 
-.board-close-game {
-  height: 84px;
+.board-strip {
+  box-sizing: border-box;
+  flex: none;
+  height: 82px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 14px;
+  gap: 8px;
+  padding-left: 8px;
   color: #fff;
-  background: #151515;
-  border: 3px solid #e2361f;
-  box-shadow: 6px 6px 0 #000;
-}
-
-.board-close-team {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  padding: 6px 10px;
-  font-family: 'Board Sans', Arial, sans-serif;
   font-weight: 700;
-  font-size: 40px;
   white-space: nowrap;
-  color: var(--tk);
-  background: var(--tc);
-}
-
-.board-close-team.is-away { text-align: right; }
-
-.board-close-score {
-  flex: none;
-  min-width: 78px;
-  font-family: 'Board Sans', Arial, sans-serif;
-  font-weight: 700;
-  font-size: 58px;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
-.board-close-meta {
-  flex: none;
-  width: 210px;
-  display: flex;
-  flex-direction: column;
-  text-align: right;
-  white-space: nowrap;
-  overflow: hidden;
-  font-size: 27px;
-  line-height: 1.15;
-  color: #b9c6d8;
-}
-
-.board-close-channel { font-size: 40px; color: #ffd166; overflow: hidden; text-overflow: ellipsis; }
-.board-close-channel.is-long { font-size: 28px; }
-
-/* A size container, so the type inside scales with the card. The tile scrolls,
-   so every card is the same height. */
-.board-game {
-  height: 210px;
-  flex: none;
-  container-type: size;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  color: #fff;
   background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 5px), #151515;
   border: 3px solid #f3ede0;
   box-shadow: 6px 6px 0 #000;
 }
 
-.board-game.is-live { box-shadow: 6px 6px 0 #d63b2f; }
+.board-strip.is-live { box-shadow: 6px 6px 0 #d63b2f; }
+.board-strip.is-close { border-color: #ff5a4a; box-shadow: 6px 6px 0 #8f1d10; }
 
-.board-game-meta {
-  flex: none;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  padding: 0.7cqh 4cqw;
-  font-size: min(14cqh, 6cqw);
-  color: #131113;
-  background: repeating-linear-gradient(0deg, rgba(70, 50, 20, 0.05) 0 1px, transparent 1px 3px), #f8f4ea;
-  border-bottom: 3px solid #131113;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.board-game-status {
-  padding: 0 0.7em;
-  color: #fff;
-  background: #2f3f66;
-  border: 2px solid #131113;
-  box-shadow: 3px 3px 0 #131113;
-  letter-spacing: 1px;
-  line-height: 1.5;
-  transform: rotate(-2deg);
-}
-
-.board-game.is-live .board-game-status { background: #e2361f; }
-.board-game.is-final .board-game-status { background: #6b1a2e; }
-
-.board-game-channel {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: bold;
-}
-
-/* "SEC Network" and the like are set smaller to fit beside the time. */
-.board-game-channel.is-long { font-size: 0.75em; }
-
-.board-team {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  gap: 2.5cqw;
-  padding: 0 4cqw;
-  font-size: min(18cqh, 9cqw);
-}
-
-.board-team + .board-team { border-top: 2px solid #2c2c2c; }
-
-/* A live card also holds the situation strip, so its rows are shorter. */
-.board-game.has-line .board-team { font-size: min(14cqh, 7cqw); }
-
-.board-team-logo {
+.board-strip-logo {
+  box-sizing: border-box;
   flex: none;
   display: grid;
   place-items: center;
-  width: 1.7em;
-  height: 1.7em;
+  width: 52px;
+  height: 52px;
   background: #fff;
   border: 2px solid #131113;
   border-radius: 50%;
   overflow: hidden;
 }
 
-.board-team-logo img { width: 78%; height: 78%; object-fit: contain; }
+.board-strip-logo img { width: 78%; height: 78%; object-fit: contain; }
 
-.board-team-name {
-  flex: 1;
+/* The team's colour, torn on the side by the score. */
+.board-strip-bar {
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 0.5em;
-  min-width: 0;
-}
-
-/* The team's colour, cut with a ragged right edge. */
-.board-team-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.3em;
-  flex: 1;
-  min-width: 0;
+  justify-content: space-between;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 56px;
+  padding: 0 13px;
   overflow: hidden;
-  padding: 0.25em 1em 0.25em 0.6em;
+  font-size: 33px;
+  letter-spacing: 0.5px;
   color: var(--tk);
   background: var(--tc);
-  font-family: 'Board Sans', Arial, sans-serif;
-  font-weight: 700;
-  letter-spacing: 1px;
-  line-height: 1.15;
-  white-space: nowrap;
-  clip-path: polygon(0 0, 100% 3%, calc(100% - 9px) 30%, 100% 52%, calc(100% - 10px) 76%, 100% 100%, 0 97%);
 }
 
-.board-team-rank {
-  flex: none;
-  align-self: flex-start;
-  margin-left: -0.1em;
-  font-size: 0.62em;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  color: var(--tk);
-  opacity: 0.9;
-}
+.board-strip-bar.is-away { clip-path: polygon(0 0, 100% 3%, calc(100% - 9px) 30%, 100% 52%, calc(100% - 10px) 76%, 100% 100%, 0 100%); }
+/* Pushed right by its margin, not justified: what doesn't fit has to spill to
+   the right, where fitBoardStrips can measure it. */
+.board-strip-bar.is-home { justify-content: flex-start; clip-path: polygon(9px 0, 100% 0, 100% 100%, 0 100%, 10px 74%, 0 50%, 9px 27%); }
+.board-strip-bar.is-home b { margin-left: auto; }
+.board-strip-bar sup { margin-left: 3px; font-size: 0.6em; line-height: 1; vertical-align: 0.6em; letter-spacing: 0; }
+.board-strip-bar small { font-size: 26px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.board-strip.is-wide .board-strip-bar { padding: 0 9px; font-size: 30px; letter-spacing: 0; }
 
-.board-team-record {
+.board-strip-well {
   flex: none;
-  margin-left: auto;
-  font-variant-numeric: tabular-nums;
-  font-size: 0.65em;
-  opacity: 0.85;
-}
-
-.board-team-well {
-  flex: none;
-  padding: 0.2em 0.4em;
+  padding: 6px 8px;
   background: #070707;
   border: 2px solid #262626;
 }
 
-.board-team-well svg { display: block; height: 1.25em; width: auto; }
-.led-on { fill: #ff5a24; }
-.led-off { fill: #2b1b17; }
+.board-strip-well svg { display: block; height: 46px; width: auto; }
+.board-strip.is-wide .board-strip-well { padding: 6px 5px; }
+.board-strip.is-wide .board-strip-well svg { height: 37px; }
+.board-strip-well.is-loser svg { opacity: 0.5; }
 
-.board-team.is-loser .board-team-well,
-.board-team.is-loser .board-team-logo { opacity: 0.5; }
+/* Fattened dots, or the digits are too faint from across the room. */
+.led-on { fill: #ff7a35; stroke: #ff7a35; stroke-width: 2.6; }
+.led-off { fill: #241713; }
 
-/* The live situation, on the blue dot strip. */
-.board-game-line {
+.board-strip-stub {
   flex: none;
-  padding: 0.7cqh 4cqw;
-  font-size: min(13cqh, 5.5cqw);
-  font-weight: bold;
-  color: #fff;
-  background: #123aa8 radial-gradient(rgba(0, 0, 0, 0.28) 1.3px, transparent 1.8px) 0 0 / 7px 7px;
-  border-top: 3px solid #131113;
-  white-space: nowrap;
+  align-self: stretch;
+  box-sizing: border-box;
+  width: 165px;
+  padding: 0 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: #131113;
+  background: repeating-linear-gradient(0deg, rgba(70, 50, 20, 0.05) 0 1px, transparent 1px 3px), #f8f4ea;
+  border-left: 3px dashed #131113;
+}
+
+.board-strip-status {
+  box-sizing: border-box;
+  max-width: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
+  padding: 0 9px;
+  font-size: 24px;
+  line-height: 1.35;
+  text-transform: uppercase;
+  color: #fff;
+  background: #2f3f66;
+  border: 2px solid #131113;
+  box-shadow: 3px 3px 0 #131113;
+  transform: rotate(-2deg);
 }
 
-/* Small cards drop the live situation and the records first. */
-@container (max-height: 169px) {
-  .board-game-line { display: none; }
-}
+.board-strip.is-live .board-strip-status { background: #e2361f; }
+.board-strip.is-final .board-strip-status { background: #6b1a2e; }
 
-@container (max-width: 359px) {
-  .board-team-record { display: none; }
+.board-strip-note {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 26px;
+  line-height: 1.1;
 }
 
 /* === SCROLLING TILES (sports and headlines; boardSetScroll in js/board.js) === */

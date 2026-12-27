@@ -251,62 +251,38 @@ function boardChannel(competition) {
   return BOARD_CHANNEL_SHORT[name] || name;
 }
 
-// What's happening in a live game, where the feed says: down and distance in
-// football, outs and runners in baseball.
-function boardSituation(competition) {
-  const s = competition?.situation;
-  if (!s) return '';
-  if (s.downDistanceText) return s.downDistanceText;
-  if (!Number.isFinite(s.outs)) return '';
-  const bases = [s.onFirst && '1st', s.onSecond && '2nd', s.onThird && '3rd'].filter(Boolean);
-  return `${s.outs} out${s.outs === 1 ? '' : 's'} · ${bases.length ? `on ${bases.join(', ')}` : 'bases empty'}`;
-}
-
-function boardGameRow(event) {
+// A game on one line: a black strip with the teams' torn bars either side of
+// the scoreboard, and a paper stub with the status and channel.
+function boardGameRow(event, isClose) {
   const competition = event?.competitions?.[0];
   const competitors = competition?.competitors || [];
   const away = competitors.find((c) => c.homeAway === 'away');
   const home = competitors.find((c) => c.homeAway === 'home');
   if (!away || !home) return '';
   const state = event?.status?.type?.state || '';
-  const showScore = state === 'in' || state === 'post';
   const decided = state === 'post' && (away.winner || home.winner);
   // Both scores take the same number of dot-matrix slots, so the signs match.
-  const slots = Math.max(2, ...[away, home].map((c) => String(c.score ?? '').length));
-  const team = (c) => {
+  const slots = Math.max(2, ...[away, home].map((c) => String(c.score ?? '').trim().length));
+  const logo = (c) => `<span class="board-strip-logo">${c.team?.logo ? `<img src="${boardEscape(boardTeamLogo(c.team.logo, 60))}" alt="">` : ''}</span>`;
+  const bar = (c, side) => {
     const rank = c.curatedRank?.current;
     // Records only before the game; once it starts the score is what matters.
-    const record = state === 'pre' ? (c.records || []).find((r) => r.type === 'total') || c.records?.[0] : null;
+    const record = state === 'pre' ? ((c.records || []).find((r) => r.type === 'total') || c.records?.[0])?.summary : '';
     const color = Scoreboard.teamColor(c.team);
-    const score = String(c.score ?? '').trim();
-    return `
-    <div class="board-team${decided && !c.winner ? ' is-loser' : ''}">
-      <span class="board-team-logo">${c.team?.logo ? `<img src="${boardEscape(boardTeamLogo(c.team.logo, 60))}" alt="">` : ''}</span>
-      <span class="board-team-name">
-        <span class="board-team-bar" style="--tc:${color};--tk:${Scoreboard.inkOn(color)}">
-          ${boardEscape(c.team?.abbreviation || c.team?.shortDisplayName || '')}${rank >= 1 && rank <= 25 ? `<small class="board-team-rank">${boardEscape(rank)}</small>` : ''}
-          ${record?.summary ? `<small class="board-team-record">${boardEscape(record.summary)}</small>` : ''}
-        </span>
-      </span>
-      ${showScore && /^\d+$/.test(score) ? `<span class="board-team-well">${Scoreboard.ledSvg(score, slots)}</span>` : ''}
-    </div>`;
+    const name = `<b>${boardEscape(c.team?.abbreviation || c.team?.shortDisplayName || '')}${rank >= 1 && rank <= 25 ? `<sup>${boardEscape(rank)}</sup>` : ''}</b>`;
+    const small = record ? `<small>${boardEscape(record)}</small>` : '';
+    return `<span class="board-strip-bar is-${side}" style="--tc:${color};--tk:${Scoreboard.inkOn(color)}">${side === 'away' ? name + small : small + name}</span>`;
   };
-  const date = new Date(event.date);
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  let when = event?.status?.type?.shortDetail || '';
-  if (state === 'pre' && event.date && !/postponed|canceled|delayed/i.test(when)) {
-    when = date.toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
-  } else if (state === 'post' && date.toDateString() === yesterday.toDateString()) {
-    when = `${when} · Yesterday`;
-  }
-  const channel = state === 'post' ? '' : boardChannel(competition);
-  const line = state === 'in' ? boardSituation(competition) : '';
+  const score = (c) => {
+    const value = String(c.score ?? '').trim();
+    return state !== 'pre' && /^\d+$/.test(value)
+      ? `<span class="board-strip-well${decided && !c.winner ? ' is-loser' : ''}">${Scoreboard.ledSvg(value, slots)}</span>` : '';
+  };
+  const { kind, status, note } = GameStub.stub(event, boardChannel(competition));
   return `
-    <div class="board-game ${state === 'in' ? 'is-live' : state === 'post' ? 'is-final' : ''}${line ? ' has-line' : ''}">
-      <div class="board-game-meta"><span class="board-game-status">${state === 'in' ? 'LIVE · ' : ''}${boardEscape(when)}</span><span class="board-game-channel${channel.length > 6 ? ' is-long' : ''}">${boardEscape(channel)}</span></div>
-      ${team(away)}${team(home)}
-      ${line ? `<div class="board-game-line">${boardEscape(line)}</div>` : ''}
+    <div class="board-strip is-${kind}${isClose ? ' is-close' : ''}${slots > 2 ? ' is-wide' : ''}">
+      ${logo(away)}${bar(away, 'away')}${score(away)}${score(home)}${bar(home, 'home')}${logo(home)}
+      <span class="board-strip-stub"><span class="board-strip-status">${boardEscape(status)}</span>${note ? `<span class="board-strip-note">${boardEscape(note)}</span>` : ''}</span>
     </div>`;
 }
 
@@ -375,28 +351,6 @@ function boardCloseGames() {
       ({ event, league: l.league, mine: boardIsFollowed(event, l.league, followed) })))));
 }
 
-function boardCloseRow({ event, league }) {
-  const competition = event.competitions[0];
-  const side = (homeAway) => competition.competitors.find((c) => c.homeAway === homeAway) || competition.competitors[0];
-  const away = side('away');
-  const home = side('home');
-  const team = (c, name) => {
-    const color = Scoreboard.teamColor(c.team);
-    return `<span class="board-close-team is-${name}" style="--tc:${color};--tk:${Scoreboard.inkOn(color)}">${boardEscape(c.team?.abbreviation || c.team?.shortDisplayName || '')}</span>`;
-  };
-  // Plain digits: the dot-matrix sign is too faint to read at this height.
-  const score = (c) => `<span class="board-close-score">${boardEscape(c.score)}</span>`;
-  const channel = boardChannel(competition);
-  return `
-    <div class="board-close-game">
-      ${team(away, 'away')}${score(away)}${score(home)}${team(home, 'home')}
-      <span class="board-close-meta">
-        <b class="board-close-channel${channel.length > 6 ? ' is-long' : ''}">${boardEscape(channel || league)}</b>
-        <span>${boardEscape(event.status?.type?.shortDetail || 'LIVE')}</span>
-      </span>
-    </div>`;
-}
-
 // The strip is only there when something is close. Returns the games it shows,
 // so the scrolling list below can leave them out.
 function renderBoardClose() {
@@ -404,8 +358,9 @@ function renderBoardClose() {
   const shown = all.slice(0, BOARD_CLOSE_MAX[boardLayout()]);
   const more = all.length - shown.length;
   boardSet('.board-close', shown.length
-    ? `<h3>Turn it on${more ? `<small>+${more} more below</small>` : ''}</h3>${shown.map(boardCloseRow).join('')}`
+    ? `<h3>${boardTag('Turn it on')}${more ? `<small>+${more} more below</small>` : ''}</h3>${shown.map((g) => boardGameRow(g.event, true)).join('')}`
     : '');
+  fitBoardStrips('.board-close');
   return new Set(shown.map((g) => g.event.id));
 }
 
@@ -429,7 +384,7 @@ function renderBoardSports() {
     // Not "board-empty" when a game is pinned, or boardSetScroll would keep the old list.
     ? `<div class="board-empty">${none}</div>`
     : '<div></div>'),
-  18, fitBoardBars);
+  13, () => fitBoardStrips('.board-sports .board-body'));
   boardPinTag('.board-sports', 'Sports');
 }
 
@@ -473,15 +428,17 @@ function boardPinTag(tile, fallback) {
   scroll?.ready.then(() => { push.startTime = scroll.startTime; }).catch(() => {});
 }
 
-// A team's bar has to hold its abbreviation, rank and record. When they don't
-// fit, the record goes first, then the type shrinks a little. The rank is a
-// small superscript and always stays.
-function fitBoardBars() {
-  document.querySelectorAll('.board-sports .board-team-bar').forEach((bar) => {
-    const over = () => bar.scrollWidth > bar.clientWidth + 1;
-    const record = bar.querySelector('.board-team-record');
-    if (record && over()) record.style.display = 'none';
-    for (let size = 95; over() && size >= 60; size -= 5) bar.style.fontSize = `${size}%`;
+// A team's bar has to hold its abbreviation, rank and record, and the stub its
+// status and channel. When a bar is too full the record goes first; then the
+// type shrinks until it fits.
+function fitBoardStrips(where) {
+  document.querySelectorAll(`${where} :is(.board-strip-bar, .board-strip-status, .board-strip-note)`).forEach((el) => {
+    const over = () => el.scrollWidth > el.clientWidth + 1;
+    if (!over()) return;
+    const record = el.querySelector('small');
+    if (record) record.style.display = 'none';
+    const full = parseFloat(getComputedStyle(el).fontSize);
+    for (let size = 95; over() && size >= 60; size -= 5) el.style.fontSize = `${full * size / 100}px`;
   });
 }
 
