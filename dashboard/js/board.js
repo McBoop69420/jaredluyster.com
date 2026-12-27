@@ -442,19 +442,18 @@ function fitBoardStrips(where) {
   });
 }
 
-// The hiragana flash card: a character or word with a question mark, then its
-// sound, and a word's meaning. boardSet only touches the page when the card turns.
+// The hiragana flash card: a character or word beside its sound, and a
+// word's meaning. It teaches and never quizzes, so nothing is held back.
+// boardSet only touches the page when the card turns.
 function renderBoardHiragana() {
-  const { kana, sound, meaning, asking, label } = Hiragana.card();
+  const { kana, sound, meaning, label } = Hiragana.card();
   const kanaSize = { 1: 205, 2: 112 }[kana.length] || 75;
   const soundSize = (meaning ? { 2: 92, 3: 78, 4: 56, 5: 52 } : { 1: 150, 2: 105, 3: 92 })[sound.length] || 44;
   boardSet('.board-hiragana .board-body', `
     <div class="board-kana-top">${boardTag('Hiragana')}<small>${label}</small></div>
     <div class="board-kana" style="--kana:${kanaSize}px;--sound:${soundSize}px">
       <div class="board-kana-sign">${kana}</div>
-      <div class="board-kana-answer">${asking
-        ? '<div class="board-kana-ask">?</div>'
-        : `<b>${sound}</b>${meaning ? `<span>${boardEscape(meaning)}</span>` : ''}`}</div>
+      <div class="board-kana-answer"><b>${sound}</b>${meaning ? `<span>${boardEscape(meaning)}</span>` : ''}</div>
     </div>`);
 }
 

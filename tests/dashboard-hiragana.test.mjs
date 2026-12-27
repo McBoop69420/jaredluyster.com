@@ -27,7 +27,7 @@ test("a new row each Sunday, and the first one until then", () => {
   assert.equal(card(sunday(10)).label, "All 46");
 });
 
-test("nothing is asked before it is taught, and the week's row comes most often", () => {
+test("nothing is used before it is taught, and the week's row comes most often", () => {
   for (let week = 0; week < 10; week++) {
     const row = ROWS[week].map(([kana]) => kana);
     const taught = ROWS.slice(0, week).flat().map(([kana]) => kana);
@@ -50,10 +50,9 @@ test("no card twice running, and every one comes round in the end", () => {
   assert.equal(new Set(cards(12).filter((c) => c.kind === "fresh").map((c) => c.kana)).size, 46);
 });
 
-test("the question comes first, then the answer to the same card", () => {
+test("the sound is there the whole time a card is up", () => {
   const start = Math.ceil(sunday(3).getTime() / CARD_MS) * CARD_MS;
-  const ask = card(new Date(start)), answer = card(new Date(start + CARD_MS - 1));
-  assert.equal(ask.asking, true);
-  assert.equal(answer.asking, false);
-  assert.equal(ask.kana, answer.kana);
+  const first = card(new Date(start)), last = card(new Date(start + CARD_MS - 1));
+  assert.ok(first.sound);
+  assert.deepEqual(first, last);
 });

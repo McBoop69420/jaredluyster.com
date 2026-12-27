@@ -1,5 +1,5 @@
-// The board's hiragana flash cards: which card is up at a given moment, and
-// whether its answer is showing. Used by js/board.js.
+// The board's hiragana flash cards: which card is up at a given moment.
+// Used by js/board.js.
 //
 // The plan goes by the calendar: a new row each Sunday from START, ten weeks for
 // all 46. Of every five cards three are this week's characters, one is an older
@@ -8,7 +8,6 @@
 (function (root) {
   const START = [2026, 11, 27];   // a Sunday; month from 0
   const CARD_MS = 15 * 1000;
-  const ASK_MS = 8 * 1000;
 
   // Each row: character, sound.
   const ROWS = [
@@ -83,14 +82,13 @@
     const plan = ['fresh', older.length ? 'older' : 'fresh', 'fresh', words.length ? 'word' : 'fresh', 'fresh'];
     const freshPerSet = plan.filter((kind) => kind === 'fresh').length;
     const freshIndex = set * freshPerSet + plan.slice(0, place).filter((kind) => kind === 'fresh').length;
-    const asking = now.getTime() % CARD_MS < ASK_MS;
     const label = done ? 'All 46' : `Week ${week + 1}/${ROWS.length}`;
     if (plan[place] === 'word') {
       const [word, meaning] = deal(words, set);
-      return { kind: 'word', kana: word, sound: sounds(word), meaning, asking, label };
+      return { kind: 'word', kana: word, sound: sounds(word), meaning, label };
     }
     const [kana, sound] = plan[place] === 'older' ? deal(older, set) : deal(fresh, freshIndex);
-    return { kind: plan[place], kana, sound, meaning: '', asking, label };
+    return { kind: plan[place], kana, sound, meaning: '', label };
   }
 
   const api = { ROWS, WORDS, CARD_MS, sounds, weekOf, card };

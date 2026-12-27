@@ -397,7 +397,6 @@
 
 .board-kana-answer b { font-size: var(--sound); line-height: 1; }
 .board-kana-answer span { font-size: 34px; line-height: 1.18; }
-#board .board-kana-ask { font-size: 150px; line-height: 1; color: #6b1a2e; }
 
 /* === SPORTS === */
 /* Zine scoreboard, after sports.jaredluyster.com, a game to a line: a black
