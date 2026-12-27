@@ -146,9 +146,9 @@ function renderBoardHeader() {
 
 function renderBoardClock() {
   const now = new Date();
-  const [time, period] = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).split(/\s/);
-  boardSet('.board-time', `${time}<span class="board-ampm">${period || ''}</span>`);
-  boardSet('.board-date', now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }));
+  const part = (options) => now.toLocaleDateString('en-US', options);
+  boardSet('.board-time', now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).split(/\s/)[0]);
+  boardSet('.board-date', `${part({ weekday: 'short' })}<span>${part({ month: 'short', day: 'numeric' })}</span>`);
 }
 
 function renderBoardCurrent() {

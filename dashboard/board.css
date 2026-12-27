@@ -70,45 +70,44 @@
   border-bottom: 2px solid rgba(255, 255, 255, 0.08);
 }
 
+/* The time on the left, the day and date stacked on the right. */
 .board-clock {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
+  justify-content: space-between;
   height: 100%;
+  padding: 0 28px 0 24px;
+  box-sizing: border-box;
+  font-weight: 700;
   white-space: nowrap;
 }
 
 .board-time {
-  font-family: 'Board Sans', Arial, sans-serif;
-  font-weight: 700;
-  font-size: 150px;
+  margin-left: -6px;
+  font-size: 148px;
   line-height: 0.85;
+  letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
 }
 
-.board-ampm {
+.board-date {
   font-size: 60px;
-  color: #b9c6d8;
-  margin-left: 14px;
+  line-height: 1.1;
+  text-align: right;
 }
 
-.board-date {
-  font-family: 'Board Sans', Arial, sans-serif;
-  font-weight: 700;
-  font-size: 38px;
-  line-height: 1;
-  text-transform: uppercase;
-  color: #b9c6d8;
+.board-date span {
+  display: block;
+  font-size: 42px;
+  color: #8fb4e0;
 }
 
 .board-alert { display: none; }
 
-.board-header.has-alert .board-clock { height: 136px; gap: 4px; }
-.board-header.has-alert .board-time { font-size: 96px; }
-.board-header.has-alert .board-ampm { font-size: 40px; }
-.board-header.has-alert .board-date { font-size: 28px; }
+.board-header.has-alert .board-clock { height: 134px; }
+.board-header.has-alert .board-time { font-size: 128px; }
+.board-header.has-alert .board-date { font-size: 52px; }
+.board-header.has-alert .board-date span { font-size: 38px; }
 
 .board-header.has-alert .board-alert {
   display: flex;
