@@ -1054,6 +1054,29 @@ function selectLocalNewsItems(items = [], context = {}, limit = 8) {
 // Listings that match a city search but aren't news.
 const LOCAL_NEWS_NOISE = /\bobituar(y|ies)\b|\bfuneral (home|service)|\bMaxPreps\b/i;
 
+// The stations' own feeds, by "city, state", for when Google News gives nothing:
+// it often won't answer Cloudflare's servers.
+const LOCAL_STATIONS = {
+  'lexington, ky': [
+    { id: 'lex18', name: 'LEX 18', url: 'https://www.lex18.com/news/covering-kentucky.rss' },
+    { id: 'wkyt',  name: 'WKYT',   url: 'https://www.wkyt.com/arc/outboundfeeds/rss/category/news/?outputType=xml' },
+    { id: 'fox56', name: 'FOX 56', url: 'https://fox56news.com/news/local/feed/' },
+  ],
+};
+
+// The latest few from each station, so one that posts a lot doesn't fill the list.
+async function fetchStationNews(stations) {
+  const results = await fetchRssFeeds(stations, {
+    itemsPerFeed: 20,
+    transform: (feed, items) => items
+      .filter((item) => !LOCAL_NEWS_NOISE.test(item.title))
+      .sort(newestFirst)
+      .slice(0, 3)
+      .map((item) => ({ ...item, source: feed.name }))
+  });
+  return Object.values(results).flatMap((feed) => feed.items).sort(newestFirst).slice(0, 8);
+}
+
 export async function produceNews(snapshot) {
   const query = snapshot.query || {};
   const localNewsContext = buildLocalNewsContext({
@@ -1095,5 +1118,9 @@ export async function produceNews(snapshot) {
   });
   if (results.top.items.length) results.national = results.top;
   delete results.top;
+  const stations = LOCAL_STATIONS[`${query.city}, ${query.state}`.toLowerCase()];
+  if (stations && !results.local?.items.length) {
+    results.local = { name: `${localNewsContext.city} Local News`, items: await fetchStationNews(stations) };
+  }
   return results;
 }

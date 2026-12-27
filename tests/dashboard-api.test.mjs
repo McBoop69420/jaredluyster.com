@@ -185,6 +185,28 @@ test("national news is Google's top stories, newest first", async () => {
   assert.equal(news.top, undefined);
 });
 
+test("local news comes from the stations when Google gives none, and only then", async () => {
+  const item = (title, hour) =>
+    `<item><title>${title}</title><pubDate>Mon, 21 Dec 2026 ${hour}:00:00 GMT</pubDate></item>`;
+  const stations = [
+    ["lex18.com", () => new Response(`<rss>${["08", "14", "12", "10"].map((h) => item(`Lex ${h}`, h)).join("")}</rss>`)],
+    ["wkyt.com", () => new Response(`<rss>${item("Wkyt", "13")}${item("Smith obituary", "15")}</rss>`)],
+    ["fox56news.com", () => new Response("boom", { status: 500 })],
+    ["feeds.npr.org", () => new Response("<rss></rss>")],
+  ];
+  const query = { city: "Lexington", state: "KY", stateFull: "Kentucky" };
+  espn.__setFetchForTests(fakeFetch([["news.google.com", () => new Response("no", { status: 503 })], ...stations]));
+  const backup = await espn.produceNews({ query });
+  assert.deepEqual(backup.local.items.map((i) => [i.title, i.source]),
+    [["Lex 14", "LEX 18"], ["Wkyt", "WKYT"], ["Lex 12", "LEX 18"], ["Lex 10", "LEX 18"]]);
+  const elsewhere = await espn.produceNews({ query: { city: "Dayton", state: "OH", stateFull: "Ohio" } });
+  assert.deepEqual(elsewhere.local.items, []);
+
+  espn.__setFetchForTests(fakeFetch([["news.google.com", () => new Response(`<rss>${item("From Google", "09")}</rss>`)], ...stations]));
+  const google = await espn.produceNews({ query });
+  assert.deepEqual(google.local.items.map((i) => i.title), ["From Google"]);
+});
+
 test("a league that answers HTTP 400 is parked and not asked again", async () => {
   const fetchSpy = fakeFetch([["scoreboard", () => new Response("no", { status: 400 })]]);
   espn.__setFetchForTests(fetchSpy);
