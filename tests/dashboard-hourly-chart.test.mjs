@@ -34,7 +34,7 @@ test("no temperature label touches the line or leaves the chart", () => {
     const { hours, labels, size } = layout(forecast(temps));
     for (const l of labels) {
       const top = l.y - size * 0.73;
-      assert.ok(top > 0 && l.y <= 181, `${name} ${l.hour.temp} fits`);
+      assert.ok(top > 34 && l.y <= 223, `${name} ${l.hour.temp} fits`);
       for (const h of hours.filter((h) => Math.abs(h.x - l.hour.x) < 59)) {
         assert.ok(h.y > l.y + 8 || h.y < top - 8, `${name} ${l.hour.temp} clear of the line`);
       }

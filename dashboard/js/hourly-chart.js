@@ -1,11 +1,11 @@
 // The board's hourly forecast: the next 12 hours as a temperature line, with
-// the chance of rain or snow as bars under it. Used by js/board.js.
+// the times above it and the chance of rain or snow as bars under it. Used by js/board.js.
 (function (root) {
   const HOURS = 12;
   const LABEL_EVERY = 4;
   const MIN_CHANCE = 20;      // below this all night, say it is dry instead of drawing bars
   const MIN_SPAN = 12;        // degrees the line's height covers at least, so a flat night looks flat
-  const LEFT = 50, RIGHT = 400, TOP = 60, BOTTOM = 125, BASE = 268, BAR = 50;
+  const LEFT = 50, RIGHT = 400, TOP = 102, BOTTOM = 167, BASE = 310, BAR = 50;
 
   const isNumber = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
 
@@ -53,15 +53,14 @@
     const n = (v) => Math.round(v * 10) / 10;
     const text = (x, y, cls, words) => `<text x="${n(x)}" y="${n(y)}" class="${cls}">${words}</text>`;
     const bars = chart.wettest
-      ? chart.hours.map((h) => `<rect x="${n(h.x - 11)}" y="${n(BASE - (h.chance / 100) * BAR)}" width="22" height="${n((h.chance / 100) * BAR)}"/>`).join('') +
+      ? `<line x1="30" x2="420" y1="${BASE}" y2="${BASE}"/>` + chart.hours.map((h) => `<rect x="${n(h.x - 11)}" y="${n(BASE - (h.chance / 100) * BAR)}" width="22" height="${n((h.chance / 100) * BAR)}"/>`).join('') +
         text(chart.wettest.x, BASE - (chart.wettest.chance / 100) * BAR - 8, 'chart-chance', `${chart.wettest.chance}%`)
-      : text((LEFT + RIGHT) / 2, 243, 'chart-dry', 'No rain or snow expected');
+      : text((LEFT + RIGHT) / 2, 288, 'chart-dry', 'No rain or snow expected');
     return `<svg class="board-chart" viewBox="0 0 450 316" style="--temp-size:${chart.size}px">
       <polyline points="${chart.hours.map((h) => `${n(h.x)},${n(h.y)}`).join(' ')}"/>
       ${chart.labels.map((l) => `<circle cx="${n(l.hour.x)}" cy="${n(l.hour.y)}" r="11"/>` +
         text(l.hour.x, l.y, 'chart-temp', `${l.hour.temp}°`) +
-        text(l.hour.x, 308, 'chart-time', l.first ? 'Now' : hourLabel(l.hour.time))).join('')}
-      <line x1="30" x2="420" y1="${BASE}" y2="${BASE}"/>
+        text(l.hour.x, 26, 'chart-time', l.first ? 'Now' : hourLabel(l.hour.time))).join('')}
       ${bars}
     </svg>`;
   }
