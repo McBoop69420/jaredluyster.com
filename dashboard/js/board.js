@@ -157,17 +157,26 @@ function renderBoardCurrent() {
     boardSet('.board-current .board-body', '<div class="board-empty">Loading conditions…</div>');
     return;
   }
+  const next = NextExtreme.nextExtreme({
+    hour: new Date().getHours(),
+    temp: cc.temp,
+    high: weatherData?.extendedForecast?.days?.[0]?.high,
+    hourly: boardHourly
+  });
   const details = [
+    ['Feels like', boardHas(cc.feels) ? `${cc.feels}°` : ''],
     ['Humidity', cc.humidity],
     ['Wind', cc.wind],
-    ['Gusts', cc.gusts]
+    ['Pressure', cc.pressure]
   ].filter(([, v]) => boardHas(v));
+  // Three characters (100°, -12°) are set smaller, to leave room for the high or low.
+  const wide = String(cc.temp).length > 2 ? ' is-wide' : '';
   boardSet('.board-current .board-body', `
     <div class="board-current-main">
-      ${boardIcon(cc.icon)}
-      <div class="board-current-temp">${boardEscape(cc.temp)}°</div>
+      <div class="board-current-temp${wide}">${boardEscape(cc.temp)}°</div>
+      ${next ? `<div class="board-current-next is-${next.label.toLowerCase()}"><span>${next.label}</span>${next.temp}°</div>` : ''}
     </div>
-    <div class="board-current-cond">${boardEscape(cc.cond)}</div>
+    <div class="board-current-cond">${boardIcon(cc.icon)}<span>${boardEscape(cc.cond)}</span></div>
     <dl class="board-current-details">
       ${details.map(([k, v]) => `<div><dt>${k}</dt><dd>${boardEscape(v)}</dd></div>`).join('')}
     </dl>
@@ -225,6 +234,7 @@ async function refreshBoardHourly() {
     console.warn('[Board] hourly forecast refresh failed:', error);
   }
   renderBoardHourly();
+  renderBoardCurrent();   // tonight's low comes from the hourly forecast
 }
 
 function renderBoardForecast() {

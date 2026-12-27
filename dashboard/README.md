@@ -42,6 +42,11 @@ radar tiles for a day), so a screen refreshing constantly costs the upstreams on
   stylesheets with `?v=...`. Change that stamp whenever you edit one of them, or visitors keep
   the old copy until the cache expires.
 
+## High or low
+
+Beside the current temperature the board shows the day's high from 5 AM to 4 PM, then the overnight low
+(the coldest hour before 9 AM, from the hourly forecast). The rule is in `js/next-extreme.js`.
+
 ## Close games
 
 Live games that are late and close are pinned at the top of the Sports tile under "Turn it on", with

@@ -223,6 +223,7 @@ function grabData() {
         weatherData.currentConditions.icon = data.iconCode
         weatherData.currentConditions.pressure = data.pressureAltimeter.toFixed(2)
         weatherData.currentConditions.temp = data.temperature
+        weatherData.currentConditions.feels = data.temperatureFeelsLike
         weatherData.currentConditions.wind = ((data.windDirectionCardinal == "CALM" || data.windSpeed == 0) ? "Calm" : data.windDirectionCardinal + " " + data.windSpeed)
         weatherData.currentConditions.windspeed = data.windSpeed
         weatherData.currentConditions.noReport = false
@@ -234,6 +235,7 @@ function grabData() {
         weatherData.currentConditions.icon = 44
         weatherData.currentConditions.pressure = ""
         weatherData.currentConditions.temp = ""
+        weatherData.currentConditions.feels = ""
         weatherData.currentConditions.wind = ""
         weatherData.currentConditions.windspeed = ""
         weatherData.currentConditions.noReport = true
@@ -246,6 +248,7 @@ function grabData() {
       weatherData.currentConditions.icon = 44
       weatherData.currentConditions.pressure = ""
       weatherData.currentConditions.temp = ""
+      weatherData.currentConditions.feels = ""
       weatherData.currentConditions.wind = ""
       weatherData.currentConditions.windspeed = ""
       weatherData.currentConditions.noReport = true

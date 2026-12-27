@@ -170,66 +170,88 @@
 }
 
 /* === CURRENT CONDITIONS === */
-/* The temperature leads; the condition and the details sit under it. */
+/* The temperature leads, with the high or the low beside it, whichever is still
+   to come (js/next-extreme.js). The sky and the details sit under it. */
 .board-current .board-body {
-  display: grid;
-  grid-template-columns: 1fr;
-  align-content: center;
-  row-gap: 4px;
-  height: 380px;
-}
-
-.board-current .board-empty {
-  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
 }
 
 .board-current-main {
   display: flex;
   align-items: center;
-  gap: 14px;
-}
-
-.board-current-main .board-icon {
-  width: 150px;
-  height: 150px;
+  justify-content: space-between;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .board-current-temp {
-  font-family: 'Board Sans', Arial, sans-serif;
-  font-weight: 700;
-  font-size: 190px;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
+  margin-left: -9px;
+  font-size: 215px;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
 }
 
+.board-current-temp.is-wide { font-size: 180px; }
+
+.board-current-next {
+  font-size: 88px;
+  line-height: 1;
+  text-align: right;
+}
+
+.board-current-next span {
+  display: block;
+  font-size: 36px;
+  font-weight: 500;
+  color: #9fb0c6;
+}
+
+.board-current-next.is-low { color: #8fb4e0; }
+
 .board-current-cond {
-  font-size: 58px;
-  line-height: 1.1;
-  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 6px;
+  font-weight: 700;
+  font-size: 52px;
+  line-height: 1.05;
+}
+
+.board-current-cond .board-icon {
+  flex: none;
+  width: 84px;
+  height: 84px;
+}
+
+.board-current-cond span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .board-current-details {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px 32px;
-  margin: 8px 0 0;
+  gap: 6px 32px;
+  margin: 10px 0 0;
+  font-size: 34px;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .board-current-details div {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  font-size: 36px;
-  gap: 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  padding-bottom: 4px;
-  white-space: nowrap;
+  gap: 10px;
 }
 
 .board-current-details dt { color: #9fb0c6; }
-.board-current-details dd { margin: 0; }
+.board-current-details dd { margin: 0; font-weight: 700; }
 
 /* === CHANCE OF PRECIPITATION (hourly and 5-day) === */
 .board-pop {
