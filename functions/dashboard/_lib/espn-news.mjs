@@ -1054,8 +1054,9 @@ function selectLocalNewsItems(items = [], context = {}, limit = 8) {
 // Listings that match a city search but aren't news.
 const LOCAL_NEWS_NOISE = /\bobituar(y|ies)\b|\bfuneral (home|service)|\bMaxPreps\b/i;
 
-// The stations' own feeds, by "city, state", for when Google News gives nothing:
-// it often won't answer Cloudflare's servers.
+// The stations' own feeds, by "city, state". They come first: they are fresher
+// than a Google News search, which often won't answer Cloudflare's servers.
+// Google stands in when they give nothing, and for cities not listed here.
 const LOCAL_STATIONS = {
   'lexington, ky': [
     { id: 'lex18', name: 'LEX 18', url: 'https://www.lex18.com/news/covering-kentucky.rss' },
@@ -1096,31 +1097,34 @@ export async function produceNews(snapshot) {
     { id: 'business',   name: 'Business',            url: 'https://feeds.npr.org/1006/rss.xml' },
   ];
 
-  if (localNewsContext.city) {
-    feeds.push({
-      id: 'local',
-      name: `${localNewsContext.city} Local News`,
-      url: buildGoogleNewsSearchUrl(buildLocalNewsSearchQuery(localNewsContext)),
-    });
-  }
+  const localName = `${localNewsContext.city} Local News`;
+  const googleLocal = {
+    id: 'local',
+    name: localName,
+    url: buildGoogleNewsSearchUrl(buildLocalNewsSearchQuery(localNewsContext)),
+  };
+  const stations = LOCAL_STATIONS[`${query.city}, ${query.state}`.toLowerCase()];
+  if (localNewsContext.city && !stations) feeds.push(googleLocal);
 
   // NPR's feed can sit for hours on the morning's stories, so national is Google
   // News' top stories, newest first; NPR stands in when Google gives nothing.
   feeds.push({ id: 'top', name: 'National Headlines', url: GOOGLE_NEWS_TOP_URL });
 
-  const results = await fetchRssFeeds(feeds, {
+  const options = {
     itemsPerFeed: (feed) => feed.id === 'local' ? 60 : feed.id === 'top' ? 40 : 8,
     transform: (feed, items) => feed.id === 'local'
       // Score picks which stories are local enough; show those newest first.
       ? selectLocalNewsItems(items.filter((item) => !LOCAL_NEWS_NOISE.test(item.title)), localNewsContext, 8)
         .sort(newestFirst)
       : feed.id === 'top' ? items.sort(newestFirst).slice(0, 8) : items
-  });
+  };
+  const [results, stationItems] = await Promise.all([
+    fetchRssFeeds(feeds, options),
+    stations ? fetchStationNews(stations) : [],
+  ]);
   if (results.top.items.length) results.national = results.top;
   delete results.top;
-  const stations = LOCAL_STATIONS[`${query.city}, ${query.state}`.toLowerCase()];
-  if (stations && !results.local?.items.length) {
-    results.local = { name: `${localNewsContext.city} Local News`, items: await fetchStationNews(stations) };
-  }
+  if (stationItems.length) results.local = { name: localName, items: stationItems };
+  else if (stations) Object.assign(results, await fetchRssFeeds([googleLocal], options));
   return results;
 }
