@@ -387,16 +387,17 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
   gap: 12px;
-  padding: 0 10px 0 14px;
+  padding: 0 10px;
+  text-align: center;
   border-left: 3px dashed #131113;
 }
 
 .board-kana-answer b { font-size: var(--sound); line-height: 1; }
-.board-kana-answer span { font-family: 'Board Sans', 'Board Kana', Arial, sans-serif; font-size: 29px; line-height: 1.18; }
-.board-kana-answer .is-meaning { font-size: 34px; }
-#board .board-kana-ask { align-self: center; font-size: 150px; line-height: 1; color: #6b1a2e; }
+.board-kana-answer span { font-size: 34px; line-height: 1.18; }
+#board .board-kana-ask { font-size: 150px; line-height: 1; color: #6b1a2e; }
 
 /* === SPORTS === */
 /* Zine scoreboard, after sports.jaredluyster.com, a game to a line: a black

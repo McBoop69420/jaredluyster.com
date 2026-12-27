@@ -10,18 +10,18 @@
   const CARD_MS = 15 * 1000;
   const ASK_MS = 8 * 1000;
 
-  // Each row: character, sound, memory hint.
+  // Each row: character, sound.
   const ROWS = [
-    [['あ', 'a', 'Says AH. Find the A in it'], ['い', 'i', 'Two EELs side by side'], ['う', 'u', 'Says OO. A U on its side'], ['え', 'e', 'Says EH, as in bEd'], ['お', 'o', 'Says OH. A gOlf ball by a flag']],
-    [['か', 'ka', 'A KArate kick'], ['き', 'ki', 'Looks like a KEY'], ['く', 'ku', 'A CUckoo’s open beak'], ['け', 'ke', 'KElp in the sea'], ['こ', 'ko', 'Two KOi swimming']],
-    [['さ', 'sa', 'A SAlsa dancer'], ['し', 'shi', 'SHE has long hair'], ['す', 'su', 'A SUper curly straw'], ['せ', 'se', 'A mouth that SAYs it'], ['そ', 'so', 'SEWing a zigzag']],
-    [['た', 'ta', 'Spells t and a'], ['ち', 'chi', 'A CHEEsy grin'], ['つ', 'tsu', 'A TSUnami wave'], ['て', 'te', 'A dog’s TAIL'], ['と', 'to', 'A thorn in a TOE']],
-    [['な', 'na', 'A KNOT in a rope'], ['に', 'ni', 'A NEEdle and thread'], ['ぬ', 'nu', 'NOOdles with a loop'], ['ね', 'ne', 'NEko, a cat with a curly tail'], ['の', 'no', 'A NO sign']],
-    [['は', 'ha', 'Spells H and a'], ['ひ', 'hi', 'A big smile: HEE hee'], ['ふ', 'fu', 'Mount FUji'], ['へ', 'he', 'Points up to HEaven'], ['ほ', 'ho', 'は in a hat: HO HO']],
-    [['ま', 'ma', 'MAma’s curly hair'], ['み', 'mi', 'Looks like 21. Who, ME?'], ['む', 'mu', 'A cow says MOO'], ['め', 'me', 'It also means eye'], ['も', 'mo', 'A hook to catch MOre fish']],
-    [['や', 'ya', 'A YAk with horns'], ['ゆ', 'yu', 'YOUr pet fish'], ['よ', 'yo', 'A YO-yo on a finger']],
-    [['ら', 'ra', 'A RAbbit sitting up'], ['り', 'ri', 'Two REEds'], ['る', 'ru', 'A ROUte with a loop'], ['れ', 're', 'Kneeling to REst'], ['ろ', 'ro', 'A ROad with no loop']],
-    [['わ', 'wa', 'ね lost its tail: WAH!'], ['を', 'o', 'Says OH. Marks the object'], ['ん', 'n', 'Looks like an n']]
+    [['あ', 'a'], ['い', 'i'], ['う', 'u'], ['え', 'e'], ['お', 'o']],
+    [['か', 'ka'], ['き', 'ki'], ['く', 'ku'], ['け', 'ke'], ['こ', 'ko']],
+    [['さ', 'sa'], ['し', 'shi'], ['す', 'su'], ['せ', 'se'], ['そ', 'so']],
+    [['た', 'ta'], ['ち', 'chi'], ['つ', 'tsu'], ['て', 'te'], ['と', 'to']],
+    [['な', 'na'], ['に', 'ni'], ['ぬ', 'nu'], ['ね', 'ne'], ['の', 'no']],
+    [['は', 'ha'], ['ひ', 'hi'], ['ふ', 'fu'], ['へ', 'he'], ['ほ', 'ho']],
+    [['ま', 'ma'], ['み', 'mi'], ['む', 'mu'], ['め', 'me'], ['も', 'mo']],
+    [['や', 'ya'], ['ゆ', 'yu'], ['よ', 'yo']],
+    [['ら', 'ra'], ['り', 'ri'], ['る', 'ru'], ['れ', 're'], ['ろ', 'ro']],
+    [['わ', 'wa'], ['を', 'o'], ['ん', 'n']]
   ];
 
   const WORDS = [
@@ -87,10 +87,10 @@
     const label = done ? 'All 46' : `Week ${week + 1}/${ROWS.length}`;
     if (plan[place] === 'word') {
       const [word, meaning] = deal(words, set);
-      return { kind: 'word', kana: word, sound: sounds(word), hint: meaning, asking, label };
+      return { kind: 'word', kana: word, sound: sounds(word), meaning, asking, label };
     }
-    const [kana, sound, hint] = plan[place] === 'older' ? deal(older, set) : deal(fresh, freshIndex);
-    return { kind: plan[place], kana, sound, hint, asking, label };
+    const [kana, sound] = plan[place] === 'older' ? deal(older, set) : deal(fresh, freshIndex);
+    return { kind: plan[place], kana, sound, meaning: '', asking, label };
   }
 
   const api = { ROWS, WORDS, CARD_MS, sounds, weekOf, card };
