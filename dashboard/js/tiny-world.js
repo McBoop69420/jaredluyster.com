@@ -89,7 +89,7 @@
       const soon = dryAt === 'soon';
       const caption = !ahead.known ? name : dryAt ? `${name} ending ${when(dryAt)}` : `${name} for hours yet`;
       if (weather === 'snow') return awake(dryAt ? 'snowman' : 'shovel', caption);
-      return awake(weather === 'rain' && soon ? 'puddles' : 'umbrella', caption);
+      return awake(weather === 'rain' && soon ? 'puddles' : 'spell', caption);
     }
     if (next) {
       return awake({ rain: 'laundry', snow: 'wood', storm: 'boards' }[next.kind],
@@ -314,6 +314,7 @@
     const colors = { h: s.team || '#4731c5', y: '#ffd450', s: '#ffb278', k: '#151520', w: '#ece4d0', r: s.team ? '#2c324d' : '#332295', b: '#271611' };
     const bob = frame % 16 < 8 ? 0 : 1;
     const wizard = (x) => sprite(WIZARD, x, 43 + Math.min(1, Math.floor(snow)), colors);
+    let shield = null;   // where the rain spell is, when it is up
     const wizardFacingLeft = (x) => sprite(WIZARD.map((row) => [...row].reverse().join('')), x, 43 + Math.min(1, Math.floor(snow)), colors);
 
     if (asleep) {
@@ -325,11 +326,23 @@
         for (let j = 1; j < size - 1; j++) box(x + size - 1 - j, y + j, 1, 1, '#b5c6fd');
         box(x, y + size - 1, size, 1, '#b5c6fd');
       }
-    } else if (s.activity === 'umbrella') {
+    } else if (s.activity === 'spell') {
+      // Rain that is staying: a spell that repels water. The rain below stops at the shield.
       const x = 42 + Math.round(Math.sin(frame / 30) * 4);
+      shield = { x: x + 5, y: 49, r: 13 };
+      for (let dy = -shield.r; dy <= 7; dy++) {
+        const half = Math.round(Math.sqrt(shield.r ** 2 - dy ** 2));
+        box(shield.x - half, shield.y + dy, half * 2 + 1, 1, 'rgba(150,225,255,0.2)');
+      }
       wizard(x);
-      box(x + 9, 40, 1, 13, '#c9bfa3');
-      [[5, 7], [2, 13], [0, 17]].forEach(([inset, width], j) => box(x + 1 + inset, 36 + j, width, 1, '#fb190c'));
+      // A raised hand, with the magic sparking off it.
+      box(x + 9, 47, 1, 6, colors.r);
+      box(x + 8, 51, 1, 2, colors.r);
+      box(x + 9, 46, 1, 1, colors.s);
+      const spark = frame % 8 < 4 ? '#ffd450' : '#f5f5f5';
+      box(x + 9, 43, 1, 1, spark);
+      if (frame % 8 < 4) box(x + 8, 44, 3, 1, spark);
+      else [[8, 43], [10, 43], [9, 44]].forEach(([dx, y]) => box(x + dx, y, 1, 1, spark));
     } else if (s.activity === 'puddles') {
       // The rain is nearly over: jumping in what it left.
       const jump = [0, 2, 4, 5, 4, 2, 0, 0, 0, 0][frame % 10];
@@ -441,7 +454,21 @@
     if (wet) {
       for (let i = 0; i < [0, 20, 46, 80][s.amount]; i++) {
         const y = (i * 29 + frame * 4) % GROUND;
-        box((i * 17 + 3 - y * (0.1 + lean * 0.3) + W * 2) % W, y, 1, 3, 'rgba(160,200,255,0.75)');
+        const x = Math.round((i * 17 + 3 - y * (0.1 + lean * 0.3) + W * 2) % W);
+        if (shield && Math.hypot(x - shield.x, y + 2 - shield.y) <= shield.r + 1) continue;
+        box(x, y, 1, 3, 'rgba(160,200,255,0.75)');
+      }
+      if (shield) {
+        // The shield's edge shimmers, and drops bounce off the top of it.
+        for (let i = 0; i <= 44; i++) {
+          const a = Math.PI * (0.83 + i * 1.34 / 44);
+          box(shield.x + Math.cos(a) * shield.r, shield.y + Math.sin(a) * shield.r, 1, 1, (i + (frame >> 1)) % 9 < 2 ? '#f5f5f5' : '#6fdcff');
+        }
+        for (let i = 0; i < 7; i++) {
+          const age = (frame + i * 3) % 7, turn = Math.floor((frame + i * 3) / 7);
+          const a = Math.PI * (1.12 + ((i * 5 + turn * 3) % 11) * 0.076), out = shield.r + 1 + age * 0.8;
+          box(shield.x + Math.cos(a) * out, shield.y + Math.sin(a) * out + age * age * 0.12, 1, 1, '#d6f1ff');
+        }
       }
       // A flash every so often.
       if (s.weather === 'storm' && frame % 90 < 2) box(0, 0, W, H, 'rgba(235,240,255,0.55)');

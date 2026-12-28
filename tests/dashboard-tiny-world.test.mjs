@@ -79,8 +79,8 @@ test("rain that is unlikely or past 12 hours changes nothing", () => {
 test("in the wet, what it does next matters", () => {
   const all = (kind) => forecast(Object.fromEntries(Array.from({ length: 24 }, (_, i) => [i, kind])));
   const rain = { icon: 11, chance: 90 }, snow = { icon: 16, chance: 90, type: "snow" };
-  assert.deepEqual(does(16, { icon: 11, hourly: all(rain) }), ["umbrella", "Rain for hours yet"]);
-  assert.deepEqual(does(16, { icon: 11, hourly: forecast({ 0: rain, 1: rain }) }), ["umbrella", "Rain ending around 6 PM"]);
+  assert.deepEqual(does(16, { icon: 11, hourly: all(rain) }), ["spell", "Rain for hours yet"]);
+  assert.deepEqual(does(16, { icon: 11, hourly: forecast({ 0: rain, 1: rain }) }), ["spell", "Rain ending around 6 PM"]);
   assert.deepEqual(does(16, { icon: 11 }), ["puddles", "Rain ending soon"]);
   assert.deepEqual(does(16, { icon: 16, hourly: all(snow) }), ["shovel", "Snow for hours yet"]);
   assert.deepEqual(does(16, { icon: 16, hourly: forecast({ 0: snow }) }), ["snowman", "Snow ending around 5 PM"]);
