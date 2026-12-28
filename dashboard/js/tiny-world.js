@@ -1,7 +1,7 @@
 // The board's tiny world: a pixel wizard whose day follows the real one. The
 // sky, wind and weather match outside now; what the wizard does, and the caption,
-// come from the next 12 hours of forecast. A pennant in team colours goes up on
-// game days. The yard is one fixed place: what stands in it is always there, and
+// come from the next 12 hours of forecast. On game days they wear the team's
+// colour. The yard is one fixed place: what stands in it is always there, and
 // only the wizard and what they carry change. Drawn on a 100x66 canvas shown at 5x.
 // scene() decides what is happening; draw() paints one frame of it.
 (function (root) {
@@ -300,15 +300,6 @@
       box(x + 1, y + 1, 1, 1, cut);
       if (snow > 0) box(x, y, 3, 1, white);
     });
-
-    // Game day: a pennant in the team's colour.
-    if (s.team) {
-      box(2, 30, 1, 23, '#d7ceb5');
-      for (let i = 0; i < 10; i++) {
-        const half = Math.max(0, 3 - Math.floor(i / 3));
-        box(3 + i, 33 - half + Math.round(Math.sin((frame - i) / 2) * (i / 9)), 1, half * 2 + 1, s.team);
-      }
-    }
 
     // The wizard and what they're up to.
     const colors = { h: s.team || '#4731c5', y: '#ffd450', s: '#ffb278', k: '#151520', w: '#ece4d0', r: s.team ? '#2c324d' : '#332295', b: '#271611' };
