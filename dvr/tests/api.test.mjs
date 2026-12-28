@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { onRequest } from "../../functions/dvr/api/[[path]].ts";
 import { addVideo, applyPatch, emptyQueue, followShow, importPlaylist, syncShows, unfollowShow, isThumbName, MAX_ITEMS, normalizePlaylist, normalizePlexPlay, normalizeQueue, parsePatch, parseYouTubeId, removeVideo } from "../../functions/dvr/_lib/dvr.ts";
 import { SHOWS } from "../../functions/dvr/_lib/shows.ts";
-import { CATCH_UP, parseStreams, parseFeed, feedUrl, FEED_SHOWS, PABLO, TASKMASTER, ZASLOW } from "../../functions/dvr/_lib/live.ts";
+import { CATCH_UP, parseStreams, parseFeed, feedUrl, readLive, FEED_SHOWS, PABLO, TASKMASTER, ZASLOW } from "../../functions/dvr/_lib/live.ts";
 import { describe, describeEp } from "../../scripts/dvr-show-catalog.mjs";
 
 function fakeR2() {
@@ -456,6 +456,20 @@ test("loading the DVR adds live shows, newest first, and a removed one stays rem
   const again = await (await call(e, "state")).json();
   assert.deepEqual(again.queue.items.map((i) => i.id), ["finished001", "finished002"]);
   assert.equal(asked, 1 + FEED_SHOWS.length); // one ask per source; the second load is within the 5 minutes
+});
+
+test("a channel added since the last check is asked for right away, not after 5 minutes", async () => {
+  let asked = 0;
+  globalThis.fetch = async () => { asked++; return new Response("<feed></feed>"); };
+  const bucket = fakeR2();
+  const now = new Date("2026-12-28T22:30:00Z");
+  const saved = (sources) => bucket.put("youtube-live.json", JSON.stringify({ checkedAt: now.toISOString(), items: [], sources }));
+  await saved("UCanolderlistofchannels0");
+  const next = await readLive(bucket, now);
+  assert.equal(asked, 1 + FEED_SHOWS.length);
+  await saved(next.sources);
+  await readLive(bucket, now);
+  assert.equal(asked, 1 + FEED_SHOWS.length, "the same channels wait for the 5 minutes");
 });
 
 test("a failed live check leaves the DVR working", async () => {

@@ -82,7 +82,9 @@ const XML_ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;"
 export const LIVE_CHECK_MS = 5 * 60 * 1000;
 
 // `checkedAt` is when YouTube was last asked, so page loads in between don't ask again.
-export type LiveSnapshot = { checkedAt: string; items: PlaylistItem[] };
+// `sources` is which channels that check covered: adding one makes the next page load check at once.
+export type LiveSnapshot = { checkedAt: string; items: PlaylistItem[]; sources?: string };
+const SOURCES = FEED_SHOWS.map((show) => show.channelId).join(" ");
 
 // The air date in a title ("... | 12/14/26 | ...") as UTC milliseconds, or null without one.
 function airDate(title: string): number | null {
@@ -162,14 +164,14 @@ export async function readLive(bucket: R2Bucket, now: Date): Promise<LiveSnapsho
   } catch {
     // unreadable: check again
   }
-  if (now.getTime() - (Date.parse(last.checkedAt) || 0) < LIVE_CHECK_MS) return last;
+  if (last.sources === SOURCES && now.getTime() - (Date.parse(last.checkedAt) || 0) < LIVE_CHECK_MS) return last;
   const found = await Promise.all([
     check(`${CHANNEL_URL}/streams`, parseStreams),
     ...FEED_SHOWS.map((show) =>
       check(feedUrl(show), (xml) => parseFeed(xml, show, now))),
   ]);
   const items = found.flat();
-  const next = { checkedAt: now.toISOString(), items: items.length ? items : last.items };
+  const next = { checkedAt: now.toISOString(), items: items.length ? items : last.items, sources: SOURCES };
   await bucket.put("youtube-live.json", JSON.stringify(next), { httpMetadata: { contentType: "application/json" } });
   return next;
 }
