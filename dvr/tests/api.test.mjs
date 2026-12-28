@@ -472,6 +472,18 @@ test("a channel added since the last check is asked for right away, not after 5 
   assert.equal(asked, 1 + FEED_SHOWS.length, "the same channels wait for the 5 minutes");
 });
 
+test("a channel whose request fails once is asked again right away", async () => {
+  const url = feedUrl(FEED_SHOWS.find((s) => s.channel === "Climate Town"));
+  let asked = 0;
+  globalThis.fetch = async (u) => {
+    if (u !== url) return new Response("<feed></feed>");
+    return ++asked === 1 ? new Response("", { status: 500 }) : new Response("<feed>" + entry("climate0001", "A video", "2026-12-16T18:00:00+00:00") + "</feed>");
+  };
+  const live = await readLive(fakeR2(), new Date("2026-12-28T22:30:00Z"));
+  assert.deepEqual(live.items.map((i) => i.id), ["climate0001"]);
+  assert.equal(asked, 2);
+});
+
 test("a failed live check leaves the DVR working", async () => {
   globalThis.fetch = async () => { throw new Error("offline"); };
   const res = await call(env(), "state");

@@ -184,17 +184,20 @@ export async function readLive(bucket: R2Bucket, now: Date): Promise<LiveSnapsho
   return next;
 }
 
-// One source's shows, or none if it can't be read.
+// One source's shows, or none if it can't be read. With this many channels one request now and then
+// fails, so a failed one is asked once more rather than leaving that channel out until the next check.
 async function check(url: string, parse: (body: string) => PlaylistItem[]): Promise<PlaylistItem[]> {
-  try {
-    const res = await fetch(url, {
-      headers: { "User-Agent": "Mozilla/5.0", "Accept-Language": "en-US,en;q=0.9" },
-      signal: AbortSignal.timeout(5000),
-    });
-    if (res.ok) return parse(await res.text());
-    console.warn(`dvr show check: HTTP ${res.status} from ${url}`);
-  } catch (e) {
-    console.warn(`dvr show check failed: ${(e as Error).message}`);
+  for (const timeout of [5000, 3000]) {
+    try {
+      const res = await fetch(url, {
+        headers: { "User-Agent": "Mozilla/5.0", "Accept-Language": "en-US,en;q=0.9" },
+        signal: AbortSignal.timeout(timeout),
+      });
+      if (res.ok) return parse(await res.text());
+      console.warn(`dvr show check: HTTP ${res.status} from ${url}`);
+    } catch (e) {
+      console.warn(`dvr show check failed: ${(e as Error).message}`);
+    }
   }
   return [];
 }
