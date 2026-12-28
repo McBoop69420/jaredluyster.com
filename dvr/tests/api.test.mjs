@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { onRequest } from "../../functions/dvr/api/[[path]].ts";
 import { addVideo, applyPatch, emptyQueue, followShow, importPlaylist, syncShows, unfollowShow, isThumbName, MAX_ITEMS, normalizePlaylist, normalizePlexPlay, normalizeQueue, parsePatch, parseYouTubeId, removeVideo } from "../../functions/dvr/_lib/dvr.ts";
 import { SHOWS } from "../../functions/dvr/_lib/shows.ts";
-import { CATCH_UP, parseStreams, parseFeed, feedUrl, FEED_SHOWS, PABLO, ZASLOW } from "../../functions/dvr/_lib/live.ts";
+import { CATCH_UP, parseStreams, parseFeed, feedUrl, FEED_SHOWS, PABLO, TASKMASTER, ZASLOW } from "../../functions/dvr/_lib/live.ts";
 import { describe, describeEp } from "../../scripts/dvr-show-catalog.mjs";
 
 function fakeR2() {
@@ -523,6 +523,29 @@ test("takes every upload but Shorts from the Osman channels, Safety Third, Footb
     const show = FEED_SHOWS.find((s) => s.channel === name);
     assert.deepEqual(parseFeed(feed, show).map((i) => [i.id, i.channel]), [["osmnvideo01", name]]);
   }
+});
+
+test("takes new UK Taskmaster episodes, but not other versions, podcasts, clips or ones already in the show", () => {
+  const at = "2027-03-04T22:00:00+00:00";
+  const wanted = [
+    "Taskmaster Season 23, Episode 1 - 'A title.' | Full Episode",
+    "Series 15, Episode 1 - The Curse Of Politeness",
+    "Taskmaster's New Year Treat 2027 - Episode 1 | Full Episode",
+    "Champion of Champions 5 - 'A title.' | Full Episode",
+  ];
+  const others = [
+    "Taskmaster NZ - Season 5, Episode 10 - 'Oh baby it’s elegance.' | Full Episode",
+    "Taskmaster Australia - Season 4, Episode 9 - 'The beepie beepies.' | Full Episode",
+    "Junior Taskmaster Series 1, Episode 1 - 'Happy birthday bandana.' | Full Episode",
+    "'A representative of beans.' S22 CHAMPION on Season 22, Episode 10 | PODCAST",
+    "Taskmaster Season 22 Trailer | Starts September 3rd",
+    "Taskmaster's New Year Treat 2024 | Trailer | Taskmaster",
+    "Season 22 OUTTAKES - Part 3 | Taskmaster",
+    "Taskmasterclass: The End of the World | Full Episode",
+  ];
+  const feed = "<feed>" + [...others, ...wanted].map((t, n) => entry(`taskmast${String(n).padStart(3, "0")}`, t, at)).join("") +
+    entry("K6wxNcWGvRk", "Taskmaster Season 22, Episode 10 - 'Big, clumsy emu steps.' | Full Episode", "2026-11-05T22:00:10+00:00") + "</feed>";
+  assert.deepEqual(parseFeed(feed, TASKMASTER).map((i) => i.title), wanted);
 });
 
 test("channels that post many Shorts are read from their feed without Shorts", () => {

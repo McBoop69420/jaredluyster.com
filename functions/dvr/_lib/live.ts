@@ -2,7 +2,7 @@
 // from the channel's public Streams tab, on air or finished (scheduled ones wait until they start),
 // and the full episodes of Zaslow Show 2.0 and every upload but Shorts and trailers from Pablo Torre Finds Out, uploads read from each show's
 // own channel's public feed, plus every upload but Shorts from William Osman, William Osman 2,
-// Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback with Blake Griffin, College Football Happy Hour, Star Wars Explained, The Stupendous Wave, Michael MacKelvie, Technology Connections and Jomboy Media, and DamiLee's uploads newer than the DamiLee show in shows.ts. Shows from December 14, 2026 on join the queue, and so does each channel's latest video however old (not DamiLee's: the show has it). New videos only (the queue's
+// Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback with Blake Griffin, College Football Happy Hour, Star Wars Explained, The Stupendous Wave, Michael MacKelvie, Technology Connections and Jomboy Media, DamiLee's uploads newer than the DamiLee show in shows.ts, and new full episodes of the UK Taskmaster. Shows from December 14, 2026 on join the queue, and so does each channel's latest video however old (not DamiLee's or Taskmaster's: their shows have it). New videos only (the queue's
 // `imported` ids), so one you remove stays removed.
 //
 // Helpers only (no onRequest*), so Pages doesn't turn it into a route.
@@ -34,12 +34,24 @@ export const PABLO: FeedShow = {
   // Every upload but Shorts and trailers: bonus episodes (a Michigan football one) lack the "| PTFO" tag.
   episode: /^(?!.*\btrailer\b)/i,
 };
+export const TASKMASTER: FeedShow = {
+  channel: "Taskmaster",
+  channelUrl: "https://www.youtube.com/@Taskmaster",
+  channelId: "UCT5C7yaO3RVuOgwP8JVAujQ",
+  // The original UK show's whole episodes: "Taskmaster Season 22, Episode 10 - ...", and its New Year
+  // Treat and Champion of Champions specials. The channel also posts Taskmaster NZ, Australia and
+  // Junior Taskmaster (named before the season), podcasts, outtakes and single tasks.
+  episode: /^(?!.*\b(?:podcast|trailer|teaser|preview|outtakes?)\b)(?:taskmaster\s+)?(?:(?:season|series)\s+\d+,?\s+episode\s+\d+\b|(?:taskmaster['’]s\s+)?(?:new year['’]?s? treat|champion of champions)\b.*\bfull episode\b)/i,
+  after: "2026-11-05T22:00:10Z", // Season 22, Episode 10, the last one in the taskmaster show
+  manyShorts: true,
+};
 // These post nothing but full videos (and Shorts).
 const everyVideo = (channel: string, handle: string, channelId: string): FeedShow =>
   ({ channel, channelUrl: `https://www.youtube.com/@${handle}`, channelId, episode: /./ });
 export const FEED_SHOWS: FeedShow[] = [
   ZASLOW,
   PABLO,
+  TASKMASTER,
   everyVideo("William Osman", "williamosman", "UCfMJ2MchTSW2kWaT0kK94Yw"),
   everyVideo("William Osman 2", "williamosman2", "UCbguawtJlHjxXzdAskubQVg"),
   everyVideo("Safety Third", "SafetyThird", "UC7QE72cxiBkiwnvGoFfqYOg"),
