@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { onRequest } from "../../functions/dvr/api/[[path]].ts";
 import { addVideo, applyPatch, emptyQueue, followShow, importPlaylist, syncShows, unfollowShow, isThumbName, MAX_ITEMS, normalizePlaylist, normalizePlexPlay, normalizeQueue, parsePatch, parseYouTubeId, removeVideo } from "../../functions/dvr/_lib/dvr.ts";
 import { SHOWS } from "../../functions/dvr/_lib/shows.ts";
-import { CATCH_UP, parseStreams, parseFeed, feedUrl, readLive, FEED_SHOWS, PABLO, TASKMASTER, ZASLOW } from "../../functions/dvr/_lib/live.ts";
+import { CATCH_UP, parseStreams, parseFeed, feedUrl, readLive, FEED_SHOWS, PABLO, TASKMASTER, SNL, ZASLOW } from "../../functions/dvr/_lib/live.ts";
 import { describe, describeEp } from "../../scripts/dvr-show-catalog.mjs";
 
 function fakeR2() {
@@ -572,6 +572,20 @@ test("takes new UK Taskmaster episodes, but not other versions, podcasts, clips 
   const feed = "<feed>" + [...others, ...wanted].map((t, n) => entry(`taskmast${String(n).padStart(3, "0")}`, t, at)).join("") +
     entry("K6wxNcWGvRk", "Taskmaster Season 22, Episode 10 - 'Big, clumsy emu steps.' | Full Episode", "2026-11-05T22:00:10+00:00") + "</feed>";
   assert.deepEqual(parseFeed(feed, TASKMASTER).map((i) => i.title), wanted);
+});
+
+test("takes only full Weekend Updates from Saturday Night Live", () => {
+  const at = "2026-12-21T14:00:41+00:00";
+  const full = ["Weekend Update ft. Jeremy Culhane - SNL", "Weekend Update ft. Mikey Day and Marcello Hernández - SNL"];
+  const others = [
+    "Weekend Update: Pensive Boy - SNL",
+    "Weekend Update: Lutnick Testifies on NVIDIA Scandal, Senate Overrides Trump’s Epstein Veto - SNL",
+    "Weekend Update: Colin Jost and Michael Che Swap Jokes for Season 51 Finale - SNL",
+    "Memorable Weekend Update Moments | Season 48 | Saturday Night Live",
+    "Timothée Chalamet Monologue - SNL",
+  ];
+  const feed = "<feed>" + [...others, ...full].map((t, n) => entry(`snlvideo${String(n).padStart(3, "0")}`, t, at)).join("") + "</feed>";
+  assert.deepEqual(parseFeed(feed, SNL).map((i) => i.title), full);
 });
 
 test("channels that post many Shorts are read from their feed without Shorts", () => {

@@ -2,7 +2,7 @@
 // from the channel's public Streams tab, on air or finished (scheduled ones wait until they start),
 // and the full episodes of Zaslow Show 2.0 and every upload but Shorts and trailers from Pablo Torre Finds Out, uploads read from each show's
 // own channel's public feed, plus every upload but Shorts from William Osman, William Osman 2,
-// Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback with Blake Griffin, College Football Happy Hour, Star Wars Explained, The Stupendous Wave, Michael MacKelvie, Technology Connections, Jomboy Media, jakkuh, Katie Nolan, LoadingReadyRun, LRRMTG, LGR, Secret Base, Good Work, Jack and Zo, Climate Town, We Got Ice, Michael Reeves and LRR Tabletop, DamiLee's uploads newer than the DamiLee show in shows.ts, and new full episodes of the UK Taskmaster. Shows from December 14, 2026 on join the queue, and so does each channel's latest video however old (not DamiLee's or Taskmaster's: their shows have it). New videos only (the queue's
+// Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback with Blake Griffin, College Football Happy Hour, Star Wars Explained, The Stupendous Wave, Michael MacKelvie, Technology Connections, Jomboy Media, jakkuh, Katie Nolan, LoadingReadyRun, LRRMTG, LGR, Secret Base, Good Work, Jack and Zo, Climate Town, We Got Ice, Michael Reeves and LRR Tabletop, DamiLee's uploads newer than the DamiLee show in shows.ts, new full episodes of the UK Taskmaster, and Saturday Night Live's full Weekend Updates. Shows from December 14, 2026 on join the queue, and so does each channel's latest video however old (not DamiLee's or Taskmaster's: their shows have it). New videos only (the queue's
 // `imported` ids), so one you remove stays removed.
 //
 // Helpers only (no onRequest*), so Pages doesn't turn it into a route.
@@ -45,6 +45,15 @@ export const TASKMASTER: FeedShow = {
   after: "2026-11-05T22:00:10Z", // Season 22, Episode 10, the last one in the taskmaster show
   manyShorts: true,
 };
+export const SNL: FeedShow = {
+  channel: "Saturday Night Live",
+  channelUrl: "https://www.youtube.com/@SaturdayNightLive",
+  channelId: "UCqFzWxSCi39LnW1JKFR3efg",
+  // The whole Weekend Update is "Weekend Update ft. Kenan Thompson - SNL", posted the Monday after the
+  // show. "Weekend Update: ..." is one piece of it. The feed's 15 uploads reach back about a week.
+  episode: /^weekend update\s+(?:ft|feat|featuring)\b/i,
+  manyShorts: true,
+};
 // These post nothing but full videos (and Shorts).
 const everyVideo = (channel: string, handle: string, channelId: string): FeedShow =>
   ({ channel, channelUrl: `https://www.youtube.com/@${handle}`, channelId, episode: /./ });
@@ -52,6 +61,7 @@ export const FEED_SHOWS: FeedShow[] = [
   ZASLOW,
   PABLO,
   TASKMASTER,
+  SNL,
   everyVideo("William Osman", "williamosman", "UCfMJ2MchTSW2kWaT0kK94Yw"),
   everyVideo("William Osman 2", "williamosman2", "UCbguawtJlHjxXzdAskubQVg"),
   everyVideo("Safety Third", "SafetyThird", "UC7QE72cxiBkiwnvGoFfqYOg"),
