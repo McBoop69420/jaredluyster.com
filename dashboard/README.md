@@ -18,7 +18,7 @@ It is a normal tool subdomain: `functions/_middleware.ts` serves this folder at
 | Route | Source |
 |---|---|
 | `/dashboard/api/twc/...` | Open-Meteo (weather, forecast, UV), NWS (alerts), RainViewer (radar frames and tiles). `functions/dashboard/_lib/twc.mjs` answers in the response shapes the page was written for (the Weather Company API it was built on no longer issues keys). |
-| `/dashboard/api/sports` | ESPN scoreboards (`_lib/espn-news.mjs`); college basketball is cut to games between two NET top-40 teams, plus the NCAA tournament |
+| `/dashboard/api/sports` | ESPN scoreboards (`_lib/espn-news.mjs`); college basketball is cut to games between two NET top-40 teams, plus the NCAA tournament, and the NBA and NHL to national broadcasts (ESPN+ doesn't count) |
 | `/dashboard/api/news` | Google News top stories (NPR if that fails), NPR topic feeds and a Google News search for the home city (`_lib/espn-news.mjs`) |
 
 Everything is public, read-only and keyless: there is no Access gate, no secret and no R2 bucket.

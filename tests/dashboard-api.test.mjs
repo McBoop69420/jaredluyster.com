@@ -298,6 +298,21 @@ test("with no rankings at all, college basketball stays off rather than showing 
   assert.deepEqual(await cbbIds(), ["ncaa"]);
 });
 
+test("the NBA and NHL show only national games, and ESPN+ alone isn't national", async () => {
+  const game = (id, ...broadcasts) => ({ id, competitions: [{ broadcasts: broadcasts.map(([market, ...names]) => ({ market, names })) }] });
+  const slate = { events: [
+    game("tnt", ["national", "TNT", "truTV"]),
+    game("both", ["national", "ESPN+"], ["national", "NHL Net"]),
+    game("plus", ["national", "ESPN+"], ["home", "MSG"]),
+    game("local", ["home", "MSG"]),
+    game("none"),
+  ] };
+  espn.__setFetchForTests(fakeFetch([["scoreboard", jsonOk(slate)]]));
+  const ids = async (query) => (await espn.produceSports({ query })).map((l) => l.events.map((e) => e.id));
+  assert.deepEqual(await ids({ leagues: "NBA,NHL" }), [["tnt", "both"], ["tnt", "both"]]);
+  assert.equal((await ids({ leagues: "NHL", raw: "1" }))[0].length, 5);
+});
+
 test("only GET and HEAD are served", async () => {
   installCache();
   const res = await onRequest(ctx("https://dashboard.example/dashboard/api/sports", { method: "POST", path: ["sports"] }));

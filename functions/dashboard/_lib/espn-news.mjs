@@ -242,6 +242,15 @@ async function getTop40Test(league) {
 }
 export function __resetTop40ForTests() { top40Cache.clear(); }
 
+// Out-of-market packages. ESPN calls these national too, and ESPN+ carries
+// nearly every NHL game, so on their own they don't make a game a national one.
+const OUT_OF_MARKET = /^(ESPN\+|NBA League Pass|NHL Center Ice)$/i;
+
+function isNationalGame(event) {
+  return (event?.competitions?.[0]?.broadcasts || []).some((broadcast) =>
+    broadcast.market === 'national' && (broadcast.names || []).some((name) => !OUT_OF_MARKET.test(name)));
+}
+
 async function fetchLeagueScoreboardData(league, scoreboardDate, options = {}) {
   const applyDisplayFilters = options.applyDisplayFilters !== false;
   const referenceDate = options.referenceDate || new Date();
@@ -263,6 +272,9 @@ async function fetchLeagueScoreboardData(league, scoreboardDate, options = {}) {
         || isMarchMadnessEvent(league.name, event);
     });
     console.log(`${logPrefix}: ${total} total, ${events.length} top-40 matchup(s) or NCAA tournament`);
+  } else if (league.nationalOnly && applyDisplayFilters) {
+    events = events.filter(isNationalGame);
+    console.log(`${logPrefix}: ${total} total, ${events.length} on national TV`);
   } else if (league.top25Only && league.rankingsUrl && applyDisplayFilters) {
     let top25Ids = new Set();
     try {
@@ -726,10 +738,10 @@ export async function produceSports(snapshot) {
     // groups=80 is all of FBS; ESPN's default leaves games out. The top-25 cut
     // applies in the regular season only, so every bowl shows.
     { name: 'NCAAF', url: `https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=${scoreboardDate}&groups=80&limit=100`, top25Only: true, rankingsUrl: 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/rankings' },
-    { name: 'NBA',   url: `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=${scoreboardDate}` },
+    { name: 'NBA',   url: `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=${scoreboardDate}`, nationalOnly: true },
     { name: 'MLB',   url: `https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard?dates=${scoreboardDate}` },
     { name: 'College Baseball', url: `https://site.api.espn.com/apis/site/v2/sports/baseball/college-baseball/scoreboard?dates=${scoreboardDate}` },
-    { name: 'NHL',   url: `https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard?dates=${scoreboardDate}` },
+    { name: 'NHL',   url: `https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard?dates=${scoreboardDate}`, nationalOnly: true },
     { name: 'EPL',       url: `https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard?dates=${scoreboardDate}` },
     { name: 'La Liga',   url: `https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard?dates=${scoreboardDate}` },
     { name: 'Bundesliga',url: `https://site.api.espn.com/apis/site/v2/sports/soccer/ger.1/scoreboard?dates=${scoreboardDate}` },
