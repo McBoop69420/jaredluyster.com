@@ -2,7 +2,7 @@
 // from the channel's public Streams tab, on air or finished (scheduled ones wait until they start),
 // and the full episodes of Zaslow Show 2.0 and every upload but Shorts and trailers from Pablo Torre Finds Out, uploads read from each show's
 // own channel's public feed, plus every upload but Shorts from William Osman, William Osman 2,
-// Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback with Blake Griffin, College Football Happy Hour, Star Wars Explained, The Stupendous Wave, Michael MacKelvie, Technology Connections, Jomboy Media, jakkuh, Katie Nolan, LoadingReadyRun, LRRMTG, LGR, Secret Base, Good Work, Jack and Zo, Climate Town, We Got Ice and Michael Reeves, DamiLee's uploads newer than the DamiLee show in shows.ts, and new full episodes of the UK Taskmaster. Shows from December 14, 2026 on join the queue, and so does each channel's latest video however old (not DamiLee's or Taskmaster's: their shows have it). New videos only (the queue's
+// Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback with Blake Griffin, College Football Happy Hour, Star Wars Explained, The Stupendous Wave, Michael MacKelvie, Technology Connections, Jomboy Media, jakkuh, Katie Nolan, LoadingReadyRun, LRRMTG, LGR, Secret Base, Good Work, Jack and Zo, Climate Town, We Got Ice, Michael Reeves and LRR Tabletop, DamiLee's uploads newer than the DamiLee show in shows.ts, and new full episodes of the UK Taskmaster. Shows from December 14, 2026 on join the queue, and so does each channel's latest video however old (not DamiLee's or Taskmaster's: their shows have it). New videos only (the queue's
 // `imported` ids), so one you remove stays removed.
 //
 // Helpers only (no onRequest*), so Pages doesn't turn it into a route.
@@ -80,6 +80,7 @@ export const FEED_SHOWS: FeedShow[] = [
   { ...everyVideo("Climate Town", "ClimateTown", "UCuVLG9pThvBABcYCm7pkNkA"), manyShorts: true },
   { ...everyVideo("We Got Ice", "wegotice", "UC3xKDcL6cDmjVGJFKfi8T3w"), manyShorts: true },
   { ...everyVideo("Michael Reeves", "MichaelReeves", "UCtHaxi4GTYDpJgMSGy7AeSw"), manyShorts: true },
+  everyVideo("LRR Tabletop", "LRRTT", "UCdWlJzQqscth452iqXjRj3g"),
   // Videos up to this upload time, the last one's in the dami-lee show, are watched there.
   { ...everyVideo("DamiLee", "DamiLeeArch", "UCJ_2hNMxOzNjviJBiLWHMqg"), after: "2026-12-17T15:30:32Z" },
 ];
