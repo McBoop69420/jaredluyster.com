@@ -1,3 +1,29 @@
+// Hides the mouse cursor once it has been still for a couple of seconds, until it moves again.
+// Runs from page load, since a board reloads itself with the cursor sitting wherever it was left.
+(function () {
+  var HIDE_AFTER_MS = 2500;
+  var root = document.documentElement;
+  var timer = null;
+  var last = '';
+
+  function wake() {
+    root.classList.remove('mouse-idle');
+    clearTimeout(timer);
+    timer = setTimeout(function () { root.classList.add('mouse-idle'); }, HIDE_AFTER_MS);
+  }
+
+  document.addEventListener('mousemove', function (event) {
+    // Browsers also send mousemove when the page moves under a still mouse, and the board always is.
+    var at = event.screenX + ',' + event.screenY;
+    if (at === last) return;
+    last = at;
+    wake();
+    document.dispatchEvent(new Event('mousewake'));
+  });
+  document.addEventListener('mousedown', wake);
+  wake();
+})();
+
 // Fullscreen button for the board. Sits in the corner of the window (not the scaled stage), shows
 // when the mouse moves and fades after a couple of seconds, so it never covers the screen on a
 // wall display. The F key does the same. Nothing is added where the browser has no Fullscreen API.
@@ -40,12 +66,12 @@
     button.classList.add('visible');
     clearTimeout(hideTimer);
     hideTimer = setTimeout(function () {
-      if (!button.matches(':hover, :focus-visible')) button.classList.remove('visible');
+      if (!button.matches(':focus-visible')) button.classList.remove('visible');
     }, HIDE_AFTER_MS);
   }
 
   button.addEventListener('click', toggle);
-  document.addEventListener('mousemove', reveal);
+  document.addEventListener('mousewake', reveal);
   document.addEventListener('touchstart', reveal, { passive: true });
   document.addEventListener('fullscreenchange', render);
   document.addEventListener('webkitfullscreenchange', render);

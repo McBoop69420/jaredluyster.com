@@ -753,3 +753,9 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+/* The mouse has been still for a while (js/fullscreen.js). */
+html.mouse-idle,
+html.mouse-idle * {
+  cursor: none !important;
+}
