@@ -515,11 +515,11 @@ test("DamiLee's new uploads join the queue, but not the ones already in the show
   assert.deepEqual(parseFeed("<feed>" + short + entry("daminew0001", "New", "2026-12-28T15:00:00+00:00") + last + "</feed>", show).map((i) => i.id), ["daminew0001"]);
 });
 
-test("takes every upload but Shorts from the Osman channels, Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback, CFB Happy Hour, Star Wars Explained, The Stupendous Wave, Michael MacKelvie, Technology Connections, Jomboy Media and jakkuh", () => {
+test("takes every upload but Shorts from the Osman channels, Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback, CFB Happy Hour, Star Wars Explained, The Stupendous Wave, Michael MacKelvie, Technology Connections, Jomboy Media, jakkuh, Katie Nolan and LoadingReadyRun", () => {
   const at = "2026-12-17T19:00:00+00:00";
   const short = entry("osmnshort01", "A Short", at).replace("<title>", '<link href="https://www.youtube.com/shorts/osmnshort01"/><title>');
   const feed = "<feed>" + entry("osmnvideo01", "1 year of rain in 2 days", at) + short + "</feed>";
-  for (const name of ["William Osman", "William Osman 2", "Safety Third", "Football America!", "Epic History", "UsefulCharts", "Lucy Rohden", "Max Fisher", "Sam Ellis", "Johnny Harris", "The Stepback with Blake Griffin", "College Football Happy Hour", "Star Wars Explained", "The Stupendous Wave", "Michael MacKelvie", "Technology Connections", "Jomboy Media", "jakkuh"]) {
+  for (const name of ["William Osman", "William Osman 2", "Safety Third", "Football America!", "Epic History", "UsefulCharts", "Lucy Rohden", "Max Fisher", "Sam Ellis", "Johnny Harris", "The Stepback with Blake Griffin", "College Football Happy Hour", "Star Wars Explained", "The Stupendous Wave", "Michael MacKelvie", "Technology Connections", "Jomboy Media", "jakkuh", "Katie Nolan", "LoadingReadyRun"]) {
     const show = FEED_SHOWS.find((s) => s.channel === name);
     assert.deepEqual(parseFeed(feed, show).map((i) => [i.id, i.channel]), [["osmnvideo01", name]]);
   }
