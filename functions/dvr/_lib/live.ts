@@ -2,7 +2,7 @@
 // from the channel's public Streams tab, on air or finished (scheduled ones wait until they start),
 // and the full episodes of Zaslow Show 2.0 and every upload but Shorts and trailers from Pablo Torre Finds Out, uploads read from each show's
 // own channel's public feed, plus every upload but Shorts from William Osman, William Osman 2,
-// Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback with Blake Griffin, College Football Happy Hour, Star Wars Explained and The Stupendous Wave, and DamiLee's uploads newer than the DamiLee show in shows.ts. Shows from December 14, 2026 on join the queue, and so does each channel's latest video however old (not DamiLee's: the show has it). New videos only (the queue's
+// Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback with Blake Griffin, College Football Happy Hour, Star Wars Explained, The Stupendous Wave, Michael MacKelvie and Technology Connections, and DamiLee's uploads newer than the DamiLee show in shows.ts. Shows from December 14, 2026 on join the queue, and so does each channel's latest video however old (not DamiLee's: the show has it). New videos only (the queue's
 // `imported` ids), so one you remove stays removed.
 //
 // Helpers only (no onRequest*), so Pages doesn't turn it into a route.
@@ -54,6 +54,8 @@ export const FEED_SHOWS: FeedShow[] = [
   everyVideo("College Football Happy Hour", "CFBHappyHour", "UCkSjoxrftpsD-dC3NbLYUrw"),
   { ...everyVideo("Star Wars Explained", "StarWarsExplained", "UCIKlsX1qfGqKPt4KAW-JOZg"), manyShorts: true },
   { ...everyVideo("The Stupendous Wave", "TheStupendousWave", "UCdIt7cmllmxBK1-rQdu87Gg"), manyShorts: true },
+  everyVideo("Michael MacKelvie", "MichaelMacKelvie", "UCkv6xZ98rkJjHZLtYlAqJmg"),
+  everyVideo("Technology Connections", "TechnologyConnections", "UCy0tKL1T7wFoYcxCe0xjN6Q"),
   // Videos up to this upload time, the last one's in the dami-lee show, are watched there.
   { ...everyVideo("DamiLee", "DamiLeeArch", "UCJ_2hNMxOzNjviJBiLWHMqg"), after: "2026-12-17T15:30:32Z" },
 ];
