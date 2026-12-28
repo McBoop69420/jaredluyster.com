@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { W, H, scene, draw, clockMinutes, skyAt, weatherOf, lookAhead } = createRequire(import.meta.url)("../dashboard/js/tiny-world.js");
+const { W, H, scene, draw, clockMinutes, skyAt, weatherOf, lookAhead, holidayOn } = createRequire(import.meta.url)("../dashboard/js/tiny-world.js");
 
 const at = (hour, extra = {}) => scene({ date: new Date(2026, 11, 28, hour), icon: 32, temp: 50, sunrise: "7:55 am", sunset: "5:25 pm", ...extra });
 
@@ -110,5 +110,29 @@ test("the yard never changes with the scene", () => {
     const boxes = new Set();
     draw({ fillRect: (...box) => boxes.add(String(box)) }, at(12, { force: look.split(" ") }), 0, 0);
     for (const box of yard) assert.ok(boxes.has(String(box)), `${look} is missing ${box}`);
+  }
+});
+
+test("the cottage and pine are dressed by the calendar", () => {
+  const on = (year, month, day) => holidayOn(new Date(year, month - 1, day, 15));
+  for (const [y, m, d, holiday] of [
+    [2026, 12, 28, "christmas"], [2026, 12, 31, "newyear"], [2027, 1, 1, "newyear"], [2027, 1, 2, null], [2027, 1, 31, null],
+    [2027, 2, 1, "valentine"], [2027, 2, 14, "valentine"], [2027, 2, 15, null], [2027, 3, 14, "stpatrick"],
+    // Easter: March 28, 2027 and April 16, 2028. It takes over from St. Patrick's when they meet.
+    [2027, 3, 15, "easter"], [2027, 3, 28, "easter"], [2027, 3, 29, null], [2028, 3, 17, "stpatrick"], [2028, 4, 3, "easter"], [2028, 4, 16, "easter"], [2028, 4, 17, null],
+    [2027, 6, 26, null], [2027, 7, 4, "july4"], [2027, 7, 5, null], [2027, 9, 30, null], [2027, 10, 1, "halloween"], [2027, 10, 31, "halloween"],
+    // Thanksgiving: November 25, 2027 and November 23, 2028.
+    [2027, 11, 1, "harvest"], [2027, 11, 25, "harvest"], [2027, 11, 26, "christmas"], [2028, 11, 23, "harvest"], [2028, 11, 24, "christmas"]
+  ]) assert.equal(on(y, m, d), holiday, `${y}-${m}-${d}`);
+});
+
+test("every holiday draws, day and night", () => {
+  const ctx = { fillRect: (x, y) => assert.ok(Number.isInteger(x) && Number.isInteger(y)), set fillStyle(v) { assert.ok(v); } };
+  for (const holiday of ["christmas", "newyear", "valentine", "stpatrick", "easter", "july4", "halloween", "harvest"]) {
+    for (const sky of ["day", "night"]) {
+      const s = at(12, { force: [sky, "clear", holiday] });
+      assert.equal(s.holiday, holiday);
+      draw(ctx, s, 9, 0);
+    }
   }
 });

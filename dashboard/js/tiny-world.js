@@ -114,6 +114,32 @@
     return ((days / 29.530589) % 1 + 1) % 1;
   }
 
+  // Easter Sunday, as [month, day] with January 0 (the anonymous Gregorian method).
+  function easter(year) {
+    const a = year % 19, b = Math.floor(year / 100), c = year % 100;
+    const h = (19 * a + b - (b >> 2) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+    const l = (32 + 2 * (b % 4) + 2 * (c >> 2) - h - (c % 4)) % 7;
+    const n = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
+    return [Math.floor(n / 31) - 1, n % 31 + 1];
+  }
+
+  // What the cottage and the pine are dressed for, or null between holidays.
+  function holidayOn(date) {
+    const year = date.getFullYear(), today = new Date(year, date.getMonth(), date.getDate());
+    const between = (m1, d1, m2, d2) => today >= new Date(year, m1, d1) && today <= new Date(year, m2, d2);
+    const thanksgiving = 22 + (4 - new Date(year, 10, 1).getDay() + 7) % 7;
+    const [month, day] = easter(year);
+    if (between(11, 31, 11, 31) || between(0, 1, 0, 1)) return 'newyear';
+    if (between(1, 1, 1, 14)) return 'valentine';
+    if (between(month, day - 13, month, day)) return 'easter';
+    if (between(2, 4, 2, 17)) return 'stpatrick';
+    if (between(5, 27, 6, 4)) return 'july4';
+    if (between(9, 1, 9, 31)) return 'halloween';
+    if (between(10, 1, 10, thanksgiving)) return 'harvest';
+    if (between(10, thanksgiving + 1, 11, 30)) return 'christmas';
+    return null;
+  }
+
   // Forecasts to hold for checking a look (see `force`).
   const PRETEND = {
     rainsoon: { next: { kind: 'rain', at: '7 PM' } },
@@ -155,7 +181,7 @@
       freezing: known && Number(degrees) <= 32,
       thaw: known && Number(degrees) > 34,
       growing: isGrowing(month),
-      holiday: date.getMonth() === 11,
+      holiday: has(Object.keys(DECOR)) || holidayOn(date),
       moon: moonPhase(date),
       team: force.includes('game') ? team || '#0033a0' : team || null
     };
@@ -168,6 +194,29 @@
     night: ['#020822', '#061237', '#0e1e4a']
   };
   const GREY = { day: ['#4f667e', '#6f89a3', '#899fb3'], night: ['#080d1a', '#0f1626', '#172034'] };
+
+  // Holiday dress. eave hangs along the roof and tree is hung on the pine: a small
+  // shape and the colours it comes in. top goes on the pine, door on the door, and
+  // yard on the grass by the step. Dots are lights, and twinkle after dark.
+  const DOT = ['x'], HEART = ['x.x', 'xxx', '.x.'], EGG = ['.x.', 'xxx', 'xxx'], FLAG = ['xxx', '.x.'], LEAF = ['.x', 'xx'];
+  const STAR = ['.x.', 'xxx', '.x.'];
+  const WREATH = ['.xx.', 'x..x', 'x..x', '.oo.'];
+  const PUMPKIN = ['..g..', '.ooo.', 'oyoyo', 'ooooo', '.ooo.'], GOURD = ['..g..', '.ooo.', 'ooooo', '.ooo.'];
+  const DECOR = {
+    christmas: { eave: [DOT, '#ff4e3d', '#ffd450', '#3fe865', '#5cb1ff'], tree: [DOT, '#ff4e3d', '#ffd450', '#5cb1ff', '#ff8bd0'],
+      top: [STAR, { x: '#ffd450' }], door: [WREATH, { x: '#2f9a45', o: '#ff3b30' }] },
+    newyear: { eave: [DOT, '#ffd450', '#f5f5f5'], tree: [DOT, '#ffd450', '#f5f5f5', '#c9d6ea'], top: [STAR, { x: '#ffd450' }] },
+    valentine: { eave: [HEART, '#ff3b5c', '#ff9cc4'], tree: [HEART, '#ff5c8a', '#ffb3d1'], top: [HEART, { x: '#ff3b5c' }], door: [HEART, { x: '#ff5c8a' }] },
+    stpatrick: { eave: [FLAG, '#2fc24f', '#f5f5f5', '#ff9a2e'], tree: [DOT, '#ffd450', '#f5f5f5'],
+      top: [['.xxx.', '.ogo.', 'xxxxx'], { x: '#35d35a', o: '#14301c', g: '#ffd450' }], door: [['.xx.', 'xxxx', 'xxxx', '..x.'], { x: '#35d35a' }] },
+    easter: { eave: [FLAG, '#ff9cc4', '#ffe27a', '#8fe3ff', '#c9a2ff'], tree: [EGG, '#ff9cc4', '#ffe27a', '#8fe3ff', '#c9a2ff'],
+      yard: [['.p...b.', 'ppp.bbb', 'ppp.bbb'], { p: '#ff9cc4', b: '#8fe3ff' }] },
+    july4: { eave: [FLAG, '#ff3b30', '#f5f5f5', '#3d6bff'], tree: [DOT, '#ff4e3d', '#f5f5f5', '#6f95ff'], top: [STAR, { x: '#f5f5f5' }] },
+    halloween: { eave: [DOT, '#ff8a1e', '#b45cff'], tree: [DOT, '#ff8a1e', '#c07bff'],
+      top: [['.xxx.', 'xkxkx', 'xxxxx', 'x.x.x'], { x: '#f5f5f5', k: '#151520' }], yard: [PUMPKIN, { o: '#ff7a1a', y: '#ffe250', g: '#2f7a35' }] },
+    harvest: { eave: [LEAF, '#ff7a1a', '#ffc23d', '#d8401f'], tree: [LEAF, '#ff8a1e', '#ffc23d', '#e0502a'],
+      door: [WREATH, { x: '#ffa52e', o: '#d8401f' }], yard: [GOURD, { o: '#ff7a1a', g: '#2f7a35' }] }
+  };
 
   // A wizard, facing right: hat, face, beard, robe.
   const WIZARD = [
@@ -261,9 +310,15 @@
     box(22, 40, 8, 7, '#372218');
     box(23, 41, 6, 5, glow ? '#ffcd6b' : dark ? '#111833' : '#a3e2fd');
     box(26, 41, 1, 5, '#372218');
-    if (s.holiday) {
-      const bulbs = ['#ff4e3d', '#ffd450', '#34fd5f', '#5cb1ff'];
-      for (let i = 0; i < 9; i++) box(6 + i * 3.5, 36 + (i % 2), 1, 1, bulbs[(i + (lamps ? frame >> 3 : 0)) % 4]);
+    // Holiday dress: hung shapes run through their colours, and lights twinkle after dark.
+    const decor = DECOR[s.holiday];
+    const hang = ([shape, ...shades], spots) => spots.forEach(([x, y], i) =>
+      sprite(shape, x, y, { x: shades[(i + (shape === DOT && lamps ? frame >> 3 : 0)) % shades.length] }));
+    if (decor) {
+      const small = decor.eave[0] === DOT;
+      hang(decor.eave, small ? [6, 10, 13, 17, 20, 24, 27, 31, 34].map((x, i) => [x, 36 + (i % 2)]) : [6, 11, 16, 21, 26, 31].map((x) => [x, 36]));
+      if (decor.door) sprite(decor.door[0], 13, 43, decor.door[1]);
+      if (decor.yard) sprite(decor.yard[0], 4, 52, decor.yard[1]);
     }
     if (s.cold || asleep || s.activity === 'fire') {
       for (let i = 0; i < 4; i++) {
@@ -278,7 +333,12 @@
       if (snow > 0) box(87 - tier, 28 + tier * 7, 3 + tier * 2, 1, white);
     }
     box(87, 49, 3, 4, '#472415');
-    if (s.holiday) box(88, 27, 1, 1, '#ffd450');
+    if (decor) {
+      const small = decor.tree[0] === DOT;
+      hang(decor.tree, small ? [[88, 31], [86, 34], [90, 33], [88, 37], [91, 39], [85, 40], [88, 44], [84, 46], [92, 47], [88, 48]]
+        : [[87, 31], [85, 38], [89, 37], [82, 45], [87, 44], [91, 45]]);
+      if (decor.top) sprite(decor.top[0], 88 - (decor.top[0][0].length >> 1), 28 - decor.top[0].length + (decor.top[0] === STAR ? 1 : 0), decor.top[1]);
+    }
 
     // The yard, the same in every scene: flowers under the window, the fire pit, and the chopping block and woodpile by the pine.
     const wood = dark ? '#4a2a1c' : '#7d4526', cut = dark ? '#8a6a48' : '#e0a765';
@@ -472,7 +532,7 @@
     }
   }
 
-  const api = { W, H, scene, draw, clockMinutes, skyAt, weatherOf, lookAhead, moonPhase };
+  const api = { W, H, scene, draw, clockMinutes, skyAt, weatherOf, lookAhead, moonPhase, holidayOn };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TinyWorld = api;
 })(typeof self !== 'undefined' ? self : this);
