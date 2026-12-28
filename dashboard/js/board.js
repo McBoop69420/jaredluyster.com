@@ -341,14 +341,18 @@ function boardSportsGroups(layout) {
 }
 
 // Every live game that is late and close, from all the board has fetched. A
-// game that runs past midnight is only in yesterday's lists.
+// game that runs past midnight is only in yesterday's lists. College basketball
+// is held to top-40 matchups: the followed lists are unfiltered, so only the
+// followed teams' own games count from those.
 function boardCloseGames() {
   const followed = getFollowedTeams();
+  const unfiltered = [boardFollowedData.today, boardFollowedData.yesterday];
   const lists = [boardFollowedData.today, sportsRawData, boardFollowedData.yesterday, boardFollowedData.yesterdayMain];
   return CloseGames.pick(lists.flatMap((list) => (list || [])
     .filter((l) => !BOARD_SPORTS_SKIP.includes(l.league))
-    .flatMap((l) => (l.events || []).map((event) =>
-      ({ event, league: l.league, mine: boardIsFollowed(event, l.league, followed) })))));
+    .flatMap((l) => (l.events || [])
+      .map((event) => ({ event, league: l.league, mine: boardIsFollowed(event, l.league, followed) }))
+      .filter((g) => g.mine || !unfiltered.includes(list) || !['NCAAB', 'NCAAW'].includes(g.league)))));
 }
 
 // The strip is only there when something is close. Returns the games it shows,

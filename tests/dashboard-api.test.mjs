@@ -80,6 +80,7 @@ test.beforeEach(() => twc.__setFetchForTests(fakeFetch([["api.open-meteo.com", j
 test.afterEach(() => {
   twc.__resetFetchForTests();
   espn.__resetFetchForTests();
+  espn.__resetTop40ForTests();
 });
 
 test("current observations come back in the TWC shape with whole-number readings", async () => {
@@ -242,6 +243,60 @@ function ctx(url, { method = "GET", path } = {}) {
     waitUntil: (p) => void waits.push(p),
   };
 }
+
+// A NET page ranking `names` first, padded out to 60 teams.
+function netPage(names, through = new Date()) {
+  const all = [...names, ...Array.from({ length: 60 - names.length }, (_, i) => `Filler ${i}`)];
+  const date = `${through.toLocaleString("en-US", { month: "short", timeZone: "UTC" })}. ${through.getUTCDate()} ${through.getUTCFullYear()}`;
+  return `<figure>Through Games ${date}</figure><table><tr><th>Rank</th><th>School</th></tr>${
+    all.map((n, i) => `<tr><td>${i + 1}</td><td>${n}</td></tr>`).join("")}</table>`;
+}
+const cbbGame = (id, away, home, headline) => ({
+  id,
+  competitions: [{ notes: headline ? [{ headline }] : [], competitors: [away, home].map((location) => ({ team: { id: `id-${location}`, location } })) }],
+});
+const CBB_SLATE = { events: [
+  cbbGame("both", "Miami", "Michigan State"),
+  cbbGame("one", "Miami", "Miami (OH)"),
+  cbbGame("conf", "Nobody", "Nowhere", "SEC Tournament - 2nd Round"),
+  cbbGame("ncaa", "Nobody", "Michigan State", "NCAA Men's Basketball Championship - South Region - 1st Round"),
+] };
+const cbbIds = async (query = {}) =>
+  (await espn.produceSports({ query: { leagues: "NCAAB", ...query } }))[0].events.map((e) => e.id);
+
+test("college basketball shows only top-40 matchups and the NCAA tournament", async () => {
+  const spy = fakeFetch([
+    ["ncaa.com", () => new Response(netPage(["Miami (FL)", "Michigan St."]))],
+    ["scoreboard", jsonOk(CBB_SLATE)],
+  ]);
+  espn.__setFetchForTests(spy);
+  // The supplemental tournament fetch returns the same slate, so nothing is added twice.
+  assert.deepEqual(await cbbIds(), ["both", "ncaa"]);
+  assert.ok(spy.calls.some((u) => u.includes("groups=50")), "asks for all of Division I");
+  assert.deepEqual(await cbbIds({ raw: "1" }), ["both", "one", "conf", "ncaa"]);
+});
+
+test("41st in NET is not top 40", async () => {
+  const names = ["Miami (FL)", ...Array.from({ length: 39 }, (_, i) => `Other ${i}`), "Michigan St."];
+  espn.__setFetchForTests(fakeFetch([["ncaa.com", () => new Response(netPage(names))], ["scoreboard", jsonOk(CBB_SLATE)]]));
+  assert.deepEqual(await cbbIds(), ["ncaa"]);
+});
+
+test("without a current NET table the poll and its vote-getters stand in", async () => {
+  const poll = { rankings: [{ ranks: [{ team: { id: "id-Miami" } }], others: [{ team: { id: "id-Michigan State" } }] }] };
+  const lastSeason = new Date(Date.now() - 200 * 24 * 3600 * 1000);
+  espn.__setFetchForTests(fakeFetch([
+    ["ncaa.com", () => new Response(netPage(["Miami (OH)", "Miami (FL)"], lastSeason))],
+    ["/rankings", jsonOk(poll)],
+    ["scoreboard", jsonOk(CBB_SLATE)],
+  ]));
+  assert.deepEqual(await cbbIds(), ["both", "ncaa"]);
+});
+
+test("with no rankings at all, college basketball stays off rather than showing everything", async () => {
+  espn.__setFetchForTests(fakeFetch([["scoreboard", jsonOk(CBB_SLATE)]]));
+  assert.deepEqual(await cbbIds(), ["ncaa"]);
+});
 
 test("only GET and HEAD are served", async () => {
   installCache();

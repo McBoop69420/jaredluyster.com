@@ -152,19 +152,118 @@ function buildScoreboardUrl(baseUrl, scoreboardDate) {
   return String(baseUrl || '').replace(/dates=\d{8}(?:-\d{8})?/i, `dates=${scoreboardDate}`);
 }
 
+// ─── College basketball's top 40 ───
+// The polls stop at 25, so the cut uses the NCAA's own NET rankings, which cover
+// every Division I team, men and women. The page is a plain HTML table.
+const TOP_40 = 40;
+const TOP_40_TTL_MS = 3 * 60 * 60 * 1000;
+const TOP_40_RETRY_MS = 10 * 60 * 1000;
+// NET starts about a month into the season; until then the page still shows
+// last season's final table.
+const NET_MAX_AGE_MS = 21 * 24 * 60 * 60 * 1000;
+const top40Cache = new Map(); // league name -> { isTop40, until }
+
+// ncaa.com's school names that aren't ESPN's, once both are through schoolKey.
+const NET_TO_ESPN = {
+  'A&M-Corpus Christi': 'Texas A&M-Corpus Christi', 'Alcorn': 'Alcorn State', 'American': 'American University',
+  'Ark.-Pine Bluff': 'Arkansas-Pine Bluff', 'Army West Point': 'Army', 'Boston U.': 'Boston University',
+  'CSU Bakersfield': 'Cal State Bakersfield', 'CSUN': 'Cal State Northridge', 'Cal St. Fullerton': 'Cal State Fullerton',
+  'Central Ark.': 'Central Arkansas', 'Central Conn. St.': 'Central Connecticut', 'Central Mich.': 'Central Michigan',
+  'Charleston So.': 'Charleston Southern', 'Col. of Charleston': 'Charleston', 'ETSU': 'East Tennessee State',
+  'Eastern Ill.': 'Eastern Illinois', 'Eastern Ky.': 'Eastern Kentucky', 'Eastern Mich.': 'Eastern Michigan',
+  'Eastern Wash.': 'Eastern Washington', 'FDU': 'Fairleigh Dickinson', 'FGCU': 'Florida Gulf Coast',
+  'FIU': 'Florida International', 'Fla. Atlantic': 'Florida Atlantic', 'Ga. Southern': 'Georgia Southern',
+  'IU Indy': 'IU Indianapolis', 'LIU': 'Long Island University', 'LMU (CA)': 'Loyola Marymount',
+  'Lamar University': 'Lamar', 'Miami (FL)': 'Miami', 'Middle Tenn.': 'Middle Tennessee',
+  'Mississippi Val.': 'Mississippi Valley State', 'N.C. A&T': 'North Carolina A&T', 'N.C. Central': 'North Carolina Central',
+  'NIU': 'Northern Illinois', 'North Ala.': 'North Alabama', 'Northern Ariz.': 'Northern Arizona',
+  'Northern Colo.': 'Northern Colorado', 'Northern Ky.': 'Northern Kentucky', 'Penn': 'Pennsylvania',
+  'Prairie View': 'Prairie View A&M', 'Queens (NC)': 'Queens University', 'SFA': 'Stephen F. Austin',
+  'SIUE': 'SIU Edwardsville', "Saint Mary's (CA)": "Saint Mary's", 'South Fla.': 'South Florida',
+  'Southeast Mo. St.': 'Southeast Missouri State', 'Southeastern La.': 'SE Louisiana', 'Southern California': 'USC',
+  'Southern Ill.': 'Southern Illinois', 'Southern Ind.': 'Southern Indiana', 'Southern U.': 'Southern',
+  "St. John's (NY)": "St. John's", 'St. Thomas (MN)': 'St. Thomas', 'UIW': 'Incarnate Word',
+  'ULM': 'UL Monroe', 'UMES': 'Maryland Eastern Shore', 'UNCW': 'UNC Wilmington', 'UNI': 'Northern Iowa',
+  'USC Upstate': 'South Carolina Upstate', 'UTRGV': 'UT Rio Grande Valley', 'West Ga.': 'West Georgia',
+  'Western Caro.': 'Western Carolina', 'Western Ill.': 'Western Illinois', 'Western Ky.': 'Western Kentucky',
+  'Western Mich.': 'Western Michigan'
+};
+
+function schoolKey(name) {
+  return String(name || '').normalize('NFD').toLowerCase()
+    .replace(/\bst\.?$/, 'state')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+// The school names on ncaa.com's NET page in rank order, as ESPN has them.
+// Throws when the page has no current table.
+export function parseNetRankings(html, now = Date.now()) {
+  const through = /Through Games\s+([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})/i.exec(html);
+  const date = through ? Date.parse(`${through[1].slice(0, 3)} ${through[2]}, ${through[3]} UTC`) : NaN;
+  if (!(now - date < NET_MAX_AGE_MS)) throw new Error('NET rankings are missing or out of date');
+  const teams = [];
+  for (const [row] of html.matchAll(/<tr[\s\S]*?<\/tr>/gi)) {
+    const cells = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) => stripHtml(m[1]));
+    const rank = Number(cells[0]);
+    if (rank >= 1 && cells[1]) teams.push({ rank, name: NET_TO_ESPN[cells[1]] || cells[1] });
+  }
+  if (teams.length < TOP_40) throw new Error(`NET rankings had only ${teams.length} teams`);
+  return teams;
+}
+
+// A test for whether an ESPN team is in the top 40. Without NET it goes by the
+// poll: its 25 plus the others receiving votes, which comes to 30 to 40 teams.
+// With neither, nobody is, so an outage doesn't put every game on the board.
+async function getTop40Test(league) {
+  const cached = top40Cache.get(league.name);
+  if (cached && Date.now() < cached.until) return cached.isTop40;
+  let isTop40;
+  let ttl = TOP_40_TTL_MS;
+  try {
+    const names = new Set(parseNetRankings(await fetchText(league.netUrl))
+      .filter(({ rank }) => rank <= TOP_40).map(({ name }) => schoolKey(name)));
+    isTop40 = (team) => names.has(schoolKey(team?.location));
+  } catch (error) {
+    console.log(`${league.name}: ${error.message}; using the poll`);
+    ttl = TOP_40_RETRY_MS;
+    try {
+      const poll = (await fetchJson(league.rankingsUrl)).rankings?.[0];
+      const ids = new Set([...(poll?.ranks || []), ...(poll?.others || [])]
+        .slice(0, TOP_40).map((entry) => String(entry.team?.id)));
+      isTop40 = (team) => ids.has(String(team?.id));
+    } catch (pollError) {
+      console.log(`${league.name}: ${pollError.message}; no rankings`);
+      if (cached) return cached.isTop40;
+      return () => false;
+    }
+  }
+  top40Cache.set(league.name, { isTop40, until: Date.now() + ttl });
+  return isTop40;
+}
+export function __resetTop40ForTests() { top40Cache.clear(); }
+
 async function fetchLeagueScoreboardData(league, scoreboardDate, options = {}) {
   const applyDisplayFilters = options.applyDisplayFilters !== false;
   const referenceDate = options.referenceDate || new Date();
-  const data = await fetchJson(buildScoreboardUrl(league.url, scoreboardDate));
+  const top40Only = league.top40Only && applyDisplayFilters;
+  // ESPN's default college basketball slate is a fraction of the day's games;
+  // groups=50 is all of Division I.
+  const data = await fetchJson(buildScoreboardUrl(league.url, scoreboardDate) + (top40Only ? '&groups=50&limit=500' : ''));
   const logo = data.leagues && data.leagues[0] && data.leagues[0].logos && data.leagues[0].logos[0] ? data.leagues[0].logos[0].href : null;
   let events = Array.isArray(data?.events) ? data.events : [];
   const total = events.length;
   const logPrefix = applyDisplayFilters ? league.name : `${league.name} (${scoreboardDate})`;
 
-  const hasMarchMadnessSlateBeforeFilter = ['NCAAB', 'NCAAW'].includes(league.name)
-    && events.some((event) => isMarchMadnessEvent(league.name, event));
-
-  if (league.top25Only && league.rankingsUrl && applyDisplayFilters) {
+  if (top40Only) {
+    // Both teams have to be in the top 40. The NCAA tournament shows in full.
+    const isTop40 = await getTop40Test(league);
+    events = events.filter((event) => {
+      const competitors = event.competitions?.[0]?.competitors || [];
+      return (competitors.length === 2 && competitors.every(({ team }) => isTop40(team)))
+        || isMarchMadnessEvent(league.name, event);
+    });
+    console.log(`${logPrefix}: ${total} total, ${events.length} top-40 matchup(s) or NCAA tournament`);
+  } else if (league.top25Only && league.rankingsUrl && applyDisplayFilters) {
     let top25Ids = new Set();
     try {
       const rankData = await fetchJson(league.rankingsUrl);
@@ -180,21 +279,16 @@ async function fetchLeagueScoreboardData(league, scoreboardDate, options = {}) {
       console.log(`${logPrefix}: rankings fetch failed, including all games`);
     }
 
-    if (hasMarchMadnessSlateBeforeFilter) {
-      console.log(`${logPrefix}: ${total} total, full tournament slate included`);
-    } else if (top25Ids.size > 0) {
+    if (top25Ids.size > 0) {
       events = events.filter((event) => {
         const competition = event.competitions && event.competitions[0];
         if (!competition) return false;
         return competition.competitors.some((competitor) => competitor.team && top25Ids.has(String(competitor.team.id)))
-          || isMarchMadnessEvent(league.name, event)
           || (league.name === 'NCAAF' && event.season?.type === 3);
       });
     }
 
-    if (!hasMarchMadnessSlateBeforeFilter) {
-      console.log(`${logPrefix}: ${total} total, ${events.length} with top-25 team or March Madness berth`);
-    }
+    console.log(`${logPrefix}: ${total} total, ${events.length} with top-25 team`);
   } else {
     console.log(`${logPrefix}: ${total} event(s)`);
   }
@@ -259,7 +353,9 @@ function isMarchMadnessEvent(leagueName, event) {
   }
 
   const competitionText = getCompetitionText(event);
-  return /ncaa (men'?s|women'?s)? basketball championship|march madness|first four|final four|elite(?:\s|-)8|sweet(?:\s|-)16|round of 64|round of 32|national semifinal|national championship|regional semifinal|regional final|\b(?:1st|2nd) round\b/i.test(competitionText);
+  // Every round's headline starts "NCAA Men's Basketball Championship". The round
+  // alone won't do: conference tournaments, the NIT and the WBIT have those too.
+  return /ncaa (men'?s |women'?s )?basketball championship|march madness/i.test(competitionText);
 }
 
 function getEasternDateParts(date = new Date()) {
@@ -649,8 +745,8 @@ export async function produceSports(snapshot) {
     { name: 'NWSL',      url: `https://site.api.espn.com/apis/site/v2/sports/soccer/usa.nwsl/scoreboard?dates=${scoreboardDate}` },
     { name: 'USL',       url: `https://site.api.espn.com/apis/site/v2/sports/soccer/USA.USL.1/scoreboard?dates=${scoreboardDate}` },
     { name: 'USL Super League', url: `https://site.api.espn.com/apis/site/v2/sports/soccer/usa.w.usl.1/scoreboard?dates=${scoreboardDate}` },
-    { name: 'NCAAB', url: `https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=${scoreboardDate}`, top25Only: true, rankingsUrl: 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/rankings' },
-    { name: 'NCAAW', url: `https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=${scoreboardDate}`, top25Only: true, rankingsUrl: 'https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/rankings' },
+    { name: 'NCAAB', url: `https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=${scoreboardDate}`, top40Only: true, netUrl: 'https://www.ncaa.com/rankings/basketball-men/d1/ncaa-mens-basketball-net-rankings', rankingsUrl: 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/rankings' },
+    { name: 'NCAAW', url: `https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=${scoreboardDate}`, top40Only: true, netUrl: 'https://www.ncaa.com/rankings/basketball-women/d1/ncaa-womens-basketball-net-rankings', rankingsUrl: 'https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/rankings' },
     { name: 'College Softball', url: `https://site.api.espn.com/apis/site/v2/sports/softball/college-softball/scoreboard?dates=${scoreboardDate}` },
     { name: 'WNBA',  url: `https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/scoreboard?dates=${scoreboardDate}` },
     { name: 'PWHL',  url: `https://site.api.espn.com/apis/site/v2/sports/hockey/pwhl/scoreboard?dates=${scoreboardDate}` },
