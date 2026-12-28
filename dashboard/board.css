@@ -296,6 +296,22 @@
 .board-tile.board-world { padding: 0; }
 .board-world canvas { display: block; width: 500px; height: 330px; image-rendering: pixelated; }
 
+.board-world-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 40px;
+  font-size: 29px;
+  font-weight: 700;
+  line-height: 40px;
+  text-align: center;
+  white-space: nowrap;
+  background: rgba(8, 15, 27, 0.87);
+}
+
+.board-world-caption:empty { display: none; }
+
 /* === RADAR === */
 .board-radar-tile {
   padding: 0;

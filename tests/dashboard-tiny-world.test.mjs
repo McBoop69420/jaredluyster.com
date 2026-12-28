@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { W, H, scene, draw, clockMinutes, skyAt, weatherOf } = createRequire(import.meta.url)("../dashboard/js/tiny-world.js");
+const { W, H, scene, draw, clockMinutes, skyAt, weatherOf, lookAhead } = createRequire(import.meta.url)("../dashboard/js/tiny-world.js");
 
 const at = (hour, extra = {}) => scene({ date: new Date(2026, 11, 28, hour), icon: 32, temp: 50, sunrise: "7:55 am", sunset: "5:25 pm", ...extra });
 
@@ -29,26 +29,72 @@ test("weather comes from the icon code", () => {
   assert.equal(weatherOf(16), "snow");
   assert.equal(weatherOf(20), "fog");
   assert.equal(weatherOf(28), "cloudy");
+  assert.equal(weatherOf(26), "overcast");
   assert.equal(weatherOf(32), "clear");
   assert.equal(weatherOf(null), "clear");
 });
 
-test("the wizard keeps house hours", () => {
-  assert.equal(at(2).activity, "sleep");
-  assert.equal(at(8).activity, "coffee");
-  assert.equal(at(13).activity, "garden");
-  assert.equal(at(21).activity, "telescope");
-  assert.equal(at(21, { icon: 26 }).activity, "fire");
-  assert.equal(at(13, { icon: 11 }).activity, "umbrella");
-  assert.equal(at(13, { icon: 16 }).activity, "snowman");
-  assert.equal(at(2, { icon: 16 }).activity, "sleep");
+// A dry 50 degrees from 4 PM on, with some hours changed.
+const forecast = (changes = {}) => {
+  const hours = Array.from({ length: 24 }, (_, i) => ({ icon: 32, chance: 0, type: "rain", temp: 50, ...changes[i] }));
+  return {
+    validTimeLocal: hours.map((_, i) => `2026-12-28T${String((16 + i) % 24).padStart(2, "0")}:00`),
+    iconCode: hours.map((h) => h.icon),
+    precipChance: hours.map((h) => h.chance),
+    precipType: hours.map((h) => h.type),
+    temperature: hours.map((h) => h.temp),
+  };
+};
+const does = (hour, extra) => { const s = at(hour, { hourly: forecast(), ...extra }); return [s.activity, s.caption]; };
+
+test("with nothing on the way the wizard keeps house hours", () => {
+  const dry = "No rain or snow ahead";
+  assert.deepEqual(does(2), ["sleep", dry]);
+  assert.deepEqual(does(8), ["coffee", dry]);
+  assert.deepEqual(does(13), ["garden", dry]);
+  assert.deepEqual(does(13, { temp: 44 }), ["fire", dry]);
+  assert.deepEqual(does(21), ["telescope", dry]);
+  assert.deepEqual(does(21, { icon: 26 }), ["fire", dry]);
+  assert.deepEqual(does(13, { hourly: null }), ["garden", ""]);
+});
+
+test("the wizard gets ready for what is coming", () => {
+  assert.deepEqual(does(16, { hourly: forecast({ 3: { icon: 11, chance: 70 } }) }), ["laundry", "Rain around 7 PM"]);
+  assert.deepEqual(does(16, { hourly: forecast({ 5: { icon: 16, chance: 60, type: "snow" } }) }), ["wood", "Snow around 9 PM"]);
+  assert.deepEqual(does(16, { hourly: forecast({ 1: { icon: 11, chance: 70 }, 4: { icon: 4, chance: 80 } }) }), ["boards", "Storms around 8 PM"]);
+  assert.deepEqual(does(16, { hourly: forecast({ 0: { icon: 11, chance: 70 } }) }), ["laundry", "Rain soon"]);
+  assert.deepEqual(does(16, { hourly: forecast({ 8: { temp: 33 } }) }), ["wood", "Down to 33° tonight"]);
+  assert.deepEqual(does(12, { date: new Date(2026, 3, 10, 12), hourly: forecast({ 8: { temp: 33 } }) }), ["cover", "Frost tonight, 33°"]);
+  assert.deepEqual(does(13, { temp: 90, hourly: forecast({ 2: { temp: 93 } }) }), ["lemonade", "Up to 93° today"]);
+  assert.deepEqual(does(13, { wind: 22 }), ["kite", "Windy, 22 mph"]);
+  // Asleep, but the caption still says.
+  assert.deepEqual(does(2, { hourly: forecast({ 3: { icon: 11, chance: 70 } }) }), ["sleep", "Rain around 7 PM"]);
+});
+
+test("rain that is unlikely or past 12 hours changes nothing", () => {
+  assert.equal(lookAhead(forecast({ 3: { icon: 11, chance: 30 }, 14: { icon: 11, chance: 90 } })).next, null);
+  assert.deepEqual(does(13, { hourly: forecast({ 3: { icon: 11, chance: 30 } }) }), ["garden", "30% chance of rain or snow"]);
+});
+
+test("in the wet, what it does next matters", () => {
+  const all = (kind) => forecast(Object.fromEntries(Array.from({ length: 24 }, (_, i) => [i, kind])));
+  const rain = { icon: 11, chance: 90 }, snow = { icon: 16, chance: 90, type: "snow" };
+  assert.deepEqual(does(16, { icon: 11, hourly: all(rain) }), ["umbrella", "Rain for hours yet"]);
+  assert.deepEqual(does(16, { icon: 11, hourly: forecast({ 0: rain, 1: rain }) }), ["umbrella", "Rain ending around 6 PM"]);
+  assert.deepEqual(does(16, { icon: 11 }), ["puddles", "Rain ending soon"]);
+  assert.deepEqual(does(16, { icon: 16, hourly: all(snow) }), ["shovel", "Snow for hours yet"]);
+  assert.deepEqual(does(16, { icon: 16, hourly: forecast({ 0: snow }) }), ["snowman", "Snow ending around 5 PM"]);
 });
 
 test("every look draws inside whole pixels", () => {
   const colors = [];
   const ctx = { fillRect: (x, y) => assert.ok(Number.isInteger(x) && Number.isInteger(y)), set fillStyle(v) { colors.push(v); } };
+  for (const soon of ["rainsoon", "snowsoon", "stormsoon", "frost", "hot", "windy", "mild"]) {
+    for (const frame of [0, 6, 57]) draw(ctx, at(12, { force: ["day", soon] }), frame, 0);
+  }
+  for (const frame of [0, 3, 8]) draw(ctx, at(12, { force: ["day", "rain", "ending"] }), frame, 0);
   for (const sky of ["dawn", "day", "dusk", "night", "sleep"]) {
-    for (const weather of ["clear", "cloudy", "rain", "snow", "fog", "storm"]) {
+    for (const weather of ["clear", "cloudy", "overcast", "rain", "snow", "fog", "storm"]) {
       for (const frame of [0, 1, 57]) draw(ctx, at(12, { force: [sky, weather, "game"] }), frame, weather === "snow" ? 3 : 0);
     }
   }

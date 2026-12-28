@@ -1,9 +1,12 @@
 // The board's tiny world: a pixel wizard whose day follows the real one. The
-// sky and weather match outside, the wizard keeps house hours, and a pennant in
-// team colours goes up on game days. Drawn on a 100x66 canvas shown at 5x.
+// sky, wind and weather match outside now; what the wizard does, and the caption,
+// come from the next 12 hours of forecast. A pennant in team colours goes up on
+// game days. Drawn on a 100x66 canvas shown at 5x.
 // scene() decides what is happening; draw() paints one frame of it.
 (function (root) {
   const W = 100, H = 66, GROUND = 52;
+  const HOURS = 12;
+  const LIKELY = 40;     // percent chance from which rain or snow is worth getting ready for
   const TWILIGHT = 40;   // minutes either side of sunrise and sunset
 
   // "7:56 am" as minutes after midnight, or null.
@@ -27,18 +30,79 @@
     if ([5, 7, 13, 14, 15, 16, 41, 42, 43, 46].includes(code)) return 'snow';
     if ([6, 8, 9, 10, 11, 12, 17, 18, 35, 39, 40, 45].includes(code)) return 'rain';
     if (code >= 19 && code <= 22) return 'fog';
-    if (code >= 26 && code <= 30) return 'cloudy';
+    if (code === 26) return 'overcast';
+    if (code >= 27 && code <= 30) return 'cloudy';
     return 'clear';
   }
 
-  // Bed from 11 to 6 whatever the weather; rain and snow come before the routine.
-  function activityAt(hour, weather, sky) {
-    if (hour >= 23 || hour < 6) return 'sleep';
-    if (weather === 'rain' || weather === 'storm') return 'umbrella';
-    if (weather === 'snow') return 'snowman';
-    if (hour < 10) return 'coffee';
-    if (sky === 'night') return weather === 'clear' ? 'telescope' : 'fire';
-    return hour < 17 ? 'garden' : 'fire';
+  // How hard it is coming down, or how much of the sky is cloud: 1 light, 2 usual, 3 heavy.
+  function amountOf(icon) {
+    const code = Number(icon);
+    if ([8, 9, 13, 29, 30, 39, 45].includes(code)) return 1;
+    return [40, 42, 43].includes(code) ? 3 : 2;
+  }
+
+  const WET = ['rain', 'snow', 'storm'];
+  const isNumber = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
+
+  // The hour from the string: the forecast place's own clock.
+  function hourLabel(localIso) {
+    const hour = Number(String(localIso || '').slice(11, 13));
+    return `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`;
+  }
+
+  // What the next 12 hours bring. The first entry is the hour we are in.
+  //   next:  the first storm, or else the first rain or snow: { kind, at }
+  //   dryAt: when it is next dry, or null
+  function lookAhead(hourly) {
+    const times = hourly?.validTimeLocal || [];
+    const hours = times.slice(0, HOURS + 1).map((time, i) => {
+      const chance = Number(hourly.precipChance?.[i]) || 0;
+      const sky = weatherOf(hourly.iconCode?.[i]);
+      const kind = WET.includes(sky) ? sky : hourly.precipType?.[i] === 'snow' ? 'snow' : 'rain';
+      return { at: i ? hourLabel(time) : 'soon', chance, kind: chance >= LIKELY ? kind : null, temp: hourly.temperature?.[i] };
+    });
+    const temps = hours.map((h) => h.temp).filter(isNumber).map(Number);
+    return {
+      known: hours.length > 1,
+      next: hours.find((h) => h.kind === 'storm') || hours.find((h) => h.kind) || null,
+      dryAt: hours.find((h) => !h.kind)?.at || null,
+      chance: Math.max(0, ...hours.map((h) => h.chance)),
+      low: temps.length ? Math.min(...temps) : null,
+      high: temps.length ? Math.max(...temps) : null
+    };
+  }
+
+  // What the wizard does, and the forecast that has them doing it. In order: bed
+  // from 11 to 6, what is falling now, what is on its way, then the day's routine.
+  function plan({ hour, month, weather, sky, temp, wind, ahead }) {
+    const { next, dryAt, low, high } = ahead;
+    const now = isNumber(temp) ? Number(temp) : null;
+    const when = (at) => (at === 'soon' ? 'soon' : `around ${at}`);
+    const awake = (activity, caption) => ({ activity: hour >= 23 || hour < 6 ? 'sleep' : activity, caption });
+    if (WET.includes(weather)) {
+      const name = { rain: 'Rain', snow: 'Snow', storm: 'Storms' }[weather];
+      const soon = dryAt === 'soon';
+      const caption = !ahead.known ? name : dryAt ? `${name} ending ${when(dryAt)}` : `${name} for hours yet`;
+      if (weather === 'snow') return awake(dryAt ? 'snowman' : 'shovel', caption);
+      return awake(weather === 'rain' && soon ? 'puddles' : 'umbrella', caption);
+    }
+    if (next) {
+      return awake({ rain: 'laundry', snow: 'wood', storm: 'boards' }[next.kind],
+        `${{ rain: 'Rain', snow: 'Snow', storm: 'Storms' }[next.kind]} ${when(next.at)}`);
+    }
+    const growing = month >= 2 && month <= 10;
+    const evening = sky === 'night' || hour >= 17;
+    if (growing && low !== null && low <= 34 && (now === null || now > low)) return awake('cover', `Frost tonight, ${low}°`);
+    if (now !== null && now >= 85 && !evening) return awake('lemonade', `Up to ${Math.max(now, high ?? now)}° today`);
+    if (wind >= 18 && !evening) return awake('kite', `Windy, ${wind} mph`);
+    if (low !== null && low <= 35 && now !== null && now - low >= 5) {
+      return awake(evening ? 'fire' : 'wood', `Down to ${low}° tonight`);
+    }
+    const caption = !ahead.known ? '' : ahead.chance >= 20 ? `${ahead.chance}% chance of rain or snow` : 'No rain or snow ahead';
+    if (hour < 10) return awake('coffee', caption);
+    if (evening) return awake(sky === 'night' && weather === 'clear' ? 'telescope' : 'fire', caption);
+    return awake(now === null || now >= 50 ? 'garden' : 'fire', caption);
   }
 
   // 0 is new, 0.5 is full.
@@ -47,21 +111,45 @@
     return ((days / 29.530589) % 1 + 1) % 1;
   }
 
-  function scene({ date, icon, temp, sunrise, sunset, team, force = [] }) {
+  // Forecasts to hold for checking a look (see `force`).
+  const PRETEND = {
+    rainsoon: { next: { kind: 'rain', at: '7 PM' } },
+    snowsoon: { next: { kind: 'snow', at: '9 PM' } },
+    stormsoon: { next: { kind: 'storm', at: '6 PM' } },
+    ending: { dryAt: 'soon' },
+    clearing: { dryAt: '6 PM' },
+    frost: { low: 31, month: 3, temp: 48 },
+    hot: { high: 93, temp: 90 },
+    windy: { wind: 24 },
+    mild: { temp: 65 }
+  };
+
+  function scene({ date, icon, temp, wind, sunrise, sunset, hourly, team, force = [] }) {
     const has = (list) => list.find((word) => force.includes(word));
     const sky = has(['dawn', 'day', 'dusk', 'night']) ||
       skyAt(date.getHours() * 60 + date.getMinutes(), clockMinutes(sunrise), clockMinutes(sunset));
-    const weather = has(['clear', 'cloudy', 'rain', 'snow', 'fog', 'storm']) || weatherOf(icon);
+    const forced = has(['clear', 'cloudy', 'overcast', 'rain', 'snow', 'fog', 'storm']);
+    const weather = forced || weatherOf(icon);
     // A forced time of day stands for an hour of it, so every look can be checked.
     const hour = has(['sleep']) ? 2 : has(['dawn']) ? 7 : has(['day']) ? 13 : has(['dusk']) ? 18 :
       has(['night']) ? 21 : date.getHours();
-    const known = temp !== null && temp !== undefined && temp !== '' && Number.isFinite(Number(temp));
+    const pretend = PRETEND[has(Object.keys(PRETEND))];
+    const ahead = pretend || forced
+      ? { known: true, next: null, dryAt: null, chance: 0, low: null, high: null, ...pretend }
+      : lookAhead(hourly);
+    const degrees = pretend?.temp ?? temp;
+    const known = isNumber(degrees);
+    const speed = pretend?.wind ?? (Number(wind) || 0);
+    const look = has(['sleep']) ? 'night' : sky;
     return {
-      sky: has(['sleep']) ? 'night' : sky,
+      sky: look,
       weather,
-      activity: activityAt(hour, weather, sky),
-      cold: known ? Number(temp) <= 45 : weather === 'snow',
-      thaw: known && Number(temp) > 34,
+      amount: forced ? 2 : amountOf(icon),
+      wind: speed,
+      ...plan({ hour, month: pretend?.month ?? date.getMonth(), weather, sky: look, temp: degrees, wind: speed, ahead }),
+      cold: known ? Number(degrees) <= 45 : weather === 'snow',
+      freezing: known && Number(degrees) <= 32,
+      thaw: known && Number(degrees) > 34,
       holiday: date.getMonth() === 11,
       moon: moonPhase(date),
       team: force.includes('game') ? team || '#0033a0' : team || null
@@ -101,7 +189,8 @@
     }));
     const dark = s.sky === 'night', lamps = dark || s.sky === 'dusk';
     const wet = s.weather === 'rain' || s.weather === 'storm';
-    const grey = wet || s.weather === 'snow' || s.weather === 'fog';
+    const grey = wet || s.weather === 'snow' || s.weather === 'fog' || s.weather === 'overcast';
+    const lean = Math.min(2, s.wind / 12);   // how far the wind pushes things
     const asleep = s.activity === 'sleep';
 
     // Sky, in three bands.
@@ -132,8 +221,8 @@
 
     if (s.weather !== 'clear') {
       const cloud = grey ? (dark ? '#323b4f' : '#c3ccd6') : (dark ? '#2b3557' : '#f2f6fa');
-      [[0, 6, 1], [38, 12, 0.7], [70, 4, 0.85], [104, 16, 0.6]].slice(0, grey ? 4 : 3).forEach(([at, y, speed]) => {
-        const x = ((at + frame * speed * 0.12) % (W + 28)) - 24;
+      [[0, 6, 1], [38, 12, 0.7], [70, 4, 0.85], [104, 16, 0.6]].slice(0, grey || s.amount > 1 ? 4 : 2).forEach(([at, y, speed]) => {
+        const x = ((at + frame * speed * (0.06 + lean * 0.12)) % (W + 28)) - 24;
         box(x, y + 3, 24, 4, cloud);
         box(x + 4, y + 1, 9, 3, cloud);
         box(x + 11, y, 8, 4, cloud);
@@ -149,7 +238,7 @@
     // Ground, and the snow lying on it.
     box(0, GROUND, W, H - GROUND, dark ? '#1d3a2c' : '#4f8a45');
     box(0, GROUND, W, 2, dark ? '#2a4f38' : '#6fae55');
-    for (let i = 0; i < 26; i++) box((i * 41 + 5) % W, GROUND + 4 + (i * 7) % 9, 1, 2, dark ? '#2a4f38' : '#6fae55');
+    for (let i = 0; i < 26; i++) box((i * 41 + 5) % W, GROUND + 4 + (i * 7) % 9, 1, 2, s.freezing ? (dark ? '#7f93ad' : '#dcebf2') : dark ? '#2a4f38' : '#6fae55');
     const white = dark ? '#aebbd6' : '#eef4fb';
     if (snow > 0) box(0, GROUND, W, Math.min(H - GROUND, Math.ceil(snow)), white);
 
@@ -174,7 +263,7 @@
     if (s.cold || asleep || s.activity === 'fire') {
       for (let i = 0; i < 4; i++) {
         const age = (frame + i * 6) % 24;
-        box(28 + age / 5 + Math.sin(age / 3), 20 - age / 2, age > 12 ? 3 : 2, 2, `rgba(225,228,236,${0.6 - age / 45})`);
+        box(28 + age * (0.15 + lean * 0.5) + Math.sin(age / 3), 20 - age / 2, age > 12 ? 3 : 2, 2, `rgba(225,228,236,${0.6 - age / 45})`);
       }
     }
 
@@ -214,6 +303,90 @@
       wizard(x);
       box(x + 9, 40, 1, 13, '#c9c3b2');
       [[5, 7], [2, 13], [0, 17]].forEach(([inset, width], j) => box(x + 1 + inset, 36 + j, width, 1, '#d8433a'));
+    } else if (s.activity === 'puddles') {
+      // The rain is nearly over: jumping in what it left.
+      const jump = [0, 2, 4, 5, 4, 2, 0, 0, 0, 0][frame % 10];
+      box(43, 57, 16, 2, dark ? '#3a5a86' : '#7fb4dd');
+      sprite(WIZARD, 46, 44 - jump, colors);
+      if (frame % 10 > 5) [[42, 54], [44, 52], [57, 52], [59, 54]].forEach(([x, y]) => box(x, y, 1, 2, '#bfe0f7'));
+    } else if (s.activity === 'laundry') {
+      // Rain on the way: getting the washing in.
+      box(43, 38, 1, 16, '#6b4a34');
+      box(80, 38, 1, 16, '#6b4a34');
+      box(43, 39, 38, 1, '#d8d3c4');
+      [['#d8433a', 60], ['#f2f2f2', 67], ['#6ab8ff', 74]].forEach(([color, x], i) => {
+        const sway = Math.round(Math.sin(frame / 4 + i) * (0.5 + lean / 2));
+        box(x, 40, 5, 4, color);
+        box(x + sway, 44, 5, 3, color);
+      });
+      wizard(47);
+      box(55, 41 + bob, 2, 6, '#efbd98');
+      box(56, 40 + bob, 3, 5, '#ffd75e');
+      box(58, 53, 8, 4, '#b98d5a');
+      box(59, 52, 6, 1, '#f2f2f2');
+    } else if (s.activity === 'wood') {
+      // Snow or a cold night on the way: splitting firewood.
+      const up = frame % 12 < 7;
+      wizard(46);
+      box(58, 53, 7, 4, '#5a3a2a');
+      box(58, 53, 7, 1, '#c79a6a');
+      if (up) {
+        box(60, 49, 3, 4, '#c79a6a');
+        for (let i = 0; i < 6; i++) box(54 + i / 2, 50 - i, 1, 1, '#8a5a3a');
+        box(56, 42, 4, 3, '#b9c6d8');
+      } else {
+        box(57, 50, 1, 3, '#c79a6a');
+        box(65, 50, 1, 3, '#c79a6a');
+        box(54, 50, 6, 1, '#8a5a3a');
+        box(59, 49, 3, 4, '#b9c6d8');
+      }
+      [[70, 54], [74, 54], [78, 54], [72, 51], [76, 51], [74, 48]].forEach(([x, y]) => {
+        box(x, y, 3, 3, '#8a5a3a');
+        box(x + 1, y + 1, 1, 1, '#e0b987');
+      });
+    } else if (s.activity === 'boards') {
+      // Storms on the way: boarding up the window.
+      box(20, 41, 12, 2, '#c79a6a');
+      box(20, 45, 12, 2, '#b3865a');
+      wizard(36);
+      const hit = frame % 8 < 3;
+      box(hit ? 32 : 34, hit ? 45 : 42, 3, 2, '#b9c6d8');
+      box(hit ? 35 : 36, hit ? 46 : 44, 2, hit ? 1 : 4, '#8a5a3a');
+      box(50, 54, 12, 2, '#c79a6a');
+      box(52, 52, 12, 2, '#b3865a');
+    } else if (s.activity === 'cover') {
+      // Frost on the way: a blanket over the flowers.
+      wizard(48 + bob);
+      [['#ff7aa8', 76], ['#ffd75e', 81]].forEach(([color, x]) => {
+        box(x, 52, 1, 4, '#2f6b3c');
+        box(x - 1, 50, 3, 2, color);
+      });
+      box(60, 49, 12, 1, '#a9c9ee');
+      box(59, 50, 14, 6, '#8fb4e0');
+      for (let i = 0; i < 4; i++) box(60 + i * 4, 50, 1, 6, '#f2f6fa');
+      box(57, 50, 3, 1, '#8fb4e0');
+    } else if (s.activity === 'lemonade') {
+      // Heat: under a parasol with a cold drink.
+      box(62, 34, 1, 22, '#d8d3c4');
+      [[7, 5], [3, 13], [0, 19]].forEach(([inset, width], j) => box(53 + inset, 33 + j, width, 1, j % 2 ? '#fff' : '#ff7a5a'));
+      wizard(50);
+      box(59, 50 - bob, 3, 5, '#ffe45e');
+      box(59, 49 - bob, 3, 1, '#fff');
+      box(61, 47 - bob, 1, 3, '#ff5a7a');
+    } else if (s.activity === 'kite') {
+      wizard(44);
+      const kx = 68 + Math.round(Math.sin(frame / 7) * 3), ky = 24 + Math.round(Math.sin(frame / 5) * 2);
+      for (let i = 0; i <= 20; i++) box(53 + (kx - 53) * i / 20, 50 + (ky + 4 - 50) * i / 20 + Math.sin(i / 20 * Math.PI) * 3, 1, 1, '#e8e4d8');
+      for (let i = -4; i <= 4; i++) box(kx - (4 - Math.abs(i)), ky + i, (4 - Math.abs(i)) * 2 + 1, 1, i < 0 ? '#ff5a4a' : '#ffd75e');
+      for (let i = 1; i < 6; i++) box(kx + i + Math.sin((frame + i * 2) / 2), ky + 4 + i, 1, 1, '#ff5a4a');
+    } else if (s.activity === 'shovel') {
+      // Snow with no end in sight: keeping the path clear.
+      const dig = frame % 14 < 7;
+      wizard(44);
+      for (let i = 0; i < 7; i++) box(53 + i, (dig ? 48 : 50) + (dig ? i : -i / 2), 1, 1, '#8a5a3a');
+      box(59, dig ? 54 : 46, 5, 2, '#b9c6d8');
+      if (!dig) box(60, 44, 4, 2, white);
+      for (let i = 0; i < 5; i++) box(70 + i, 56 - i * 2, 14 - i * 2, 2, white);
     } else if (s.activity === 'snowman') {
       wizard(44 + bob);
       box(60, 46, 9, 7, white);
@@ -258,23 +431,23 @@
 
     // Weather in front of everything.
     if (wet) {
-      for (let i = 0; i < 46; i++) {
+      for (let i = 0; i < [0, 20, 46, 80][s.amount]; i++) {
         const y = (i * 29 + frame * 4) % GROUND;
-        box((i * 17 + 3 - y / 4 + W) % W, y, 1, 3, 'rgba(160,200,255,0.75)');
+        box((i * 17 + 3 - y * (0.1 + lean * 0.3) + W * 2) % W, y, 1, 3, 'rgba(160,200,255,0.75)');
       }
       // A flash every so often.
       if (s.weather === 'storm' && frame % 90 < 2) box(0, 0, W, H, 'rgba(235,240,255,0.55)');
     } else if (s.weather === 'snow') {
-      for (let i = 0; i < 48; i++) {
+      for (let i = 0; i < [0, 22, 48, 80][s.amount]; i++) {
         const y = (i * 31 + frame * (i % 2 ? 1 : 0.6)) % GROUND;
-        box((i * 19 + Math.sin((frame + i * 9) / 8) * 3 + W) % W, y, 1, 1, '#fff');
+        box((i * 19 + Math.sin((frame + i * 9) / 8) * 3 - y * lean * 0.4 + W * 2) % W, y, 1, 1, '#fff');
       }
     } else if (s.weather === 'fog') {
       [30, 41, 50].forEach((y, i) => box(((frame * 0.15 * (i + 1)) % 30) - 30, y, W + 30, 4, 'rgba(210,218,228,0.35)'));
     }
   }
 
-  const api = { W, H, scene, draw, clockMinutes, skyAt, weatherOf, activityAt, moonPhase };
+  const api = { W, H, scene, draw, clockMinutes, skyAt, weatherOf, lookAhead, moonPhase };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TinyWorld = api;
 })(typeof self !== 'undefined' ? self : this);
