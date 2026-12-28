@@ -5,8 +5,8 @@
    is about a quarter of an arcminute, so type under ~35px is a smudge. Nothing
    here is smaller than 24px, and the things worth reading are 40-190px.
 
-   clock 200      | hourly 350   | sports
-   conditions 460 | 5-day 330    |
+   clock 200      | outlook 350  | sports
+   conditions 460 | (open) 330   |
    radar 420      | hiragana 400 | headlines
         630             500           790
 
@@ -62,8 +62,7 @@
 .board-header     { left: 0; top: 0;     width: 630px; height: 200px; }
 .board-current    { left: 0; top: 200px; width: 630px; height: 460px; }
 .board-radar-tile { left: 0; top: 660px; width: 630px; height: 420px; }
-.board-hourly     { left: 630px; top: 0;     width: 500px; height: 350px; }
-.board-forecast   { left: 630px; top: 350px; width: 500px; height: 330px; }
+.board-outlook    { left: 630px; top: 0;     width: 500px; height: 350px; }
 .board-hiragana   { left: 630px; top: 680px; width: 500px; height: 400px; }
 .board-sports     { left: 1130px; width: 790px; top: 0;     height: 540px; }
 .board-news       { left: 1130px; width: 790px; top: 540px; height: 540px; }
@@ -265,8 +264,14 @@
 .board-current-details dt { color: #9fb0c6; }
 .board-current-details dd { margin: 0; font-weight: 700; }
 
+/* === OUTLOOK === */
+/* The next 12 hours and the next 5 days take turns (renderBoardOutlook). */
+.board-tile.board-outlook { padding: 16px 10px; }
+.board-outlook > div { height: 100%; }
+
 /* === HOURLY FORECAST === */
-/* Drawn by js/hourly-chart.js on a 450x556 canvas, the size of the tile's inside. */
+/* Drawn by js/hourly-chart.js on a 450x316 canvas. */
+.board-hourly .board-body { width: 450px; margin: 0 auto; }
 .board-chart {
   display: block;
   width: 450px;
@@ -323,8 +328,6 @@
 
 /* === 5-DAY FORECAST === */
 /* A column a day, from tomorrow. */
-.board-tile.board-forecast { padding: 16px 10px; }
-
 .board-forecast .board-body {
   display: flex;
   height: 100%;

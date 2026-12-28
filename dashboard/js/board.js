@@ -9,6 +9,7 @@
 var BOARD_REFRESH_MS = 15 * 1000;
 var BOARD_SPORTS_REFRESH_MS = 30 * 1000;
 var BOARD_SPORTS_ROTATE_MS = 15 * 1000;
+var BOARD_OUTLOOK_ROTATE_MS = 15 * 1000;   // the 12-hour and 5-day forecasts take turns
 // The layout changes with the time of day: morning from midnight, midday from
 // BOARD_MIDDAY_START_HOUR and evening from BOARD_EVENING_START_HOUR. Headlines
 // give way to sports as the day goes on. /board?layout=evening (or morning, midday)
@@ -221,6 +222,16 @@ function renderBoardForecast() {
         <div class="board-day-temp is-low">${boardEscape(d.low)}°</div>
       </div>`).join('')
     : '<div class="board-empty">Loading forecast…</div>');
+}
+
+// The 12-hour and 5-day forecasts share a tile, one at a time.
+function renderBoardOutlook() {
+  const days = Math.floor(Date.now() / BOARD_OUTLOOK_ROTATE_MS) % 2 === 1;
+  const hourly = document.querySelector('.board-hourly');
+  const forecast = document.querySelector('.board-forecast');
+  if (!hourly || !forecast) return;
+  hourly.hidden = days;
+  forecast.hidden = !days;
 }
 
 // Followed teams' leagues, fetched unfiltered: the main feed keeps only top-25
@@ -600,6 +611,8 @@ function initBoard() {
   setInterval(renderBoardHiragana, 1000);
   renderBoard();
   setInterval(renderBoard, BOARD_REFRESH_MS);
+  renderBoardOutlook();
+  setInterval(renderBoardOutlook, 1000);
 
   refreshBoardSports();
   setInterval(refreshBoardSports, BOARD_SPORTS_REFRESH_MS);

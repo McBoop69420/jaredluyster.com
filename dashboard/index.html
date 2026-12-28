@@ -43,7 +43,7 @@
 
     <link rel="stylesheet" href="weatherscan.css?v=20261217b" />
     <link rel="stylesheet" href="dashboard.css?v=20261217b" />
-    <link rel="stylesheet" href="board.css?v=20261228a" />
+    <link rel="stylesheet" href="board.css?v=20261228c" />
   </head>
   <body>
     <script type="text/javascript" src="utilities/jquery-3.7.1.min.js"></script>
@@ -72,7 +72,7 @@
     <script type="text/javascript" src="js/hiragana.js?v=20261227c"></script>
     <script type="text/javascript" src="js/game-stub.js?v=20261226k"></script>
     <script type="text/javascript" src="js/self-update.js?v=20261227b"></script>
-    <script type="text/javascript" src="js/board.js?v=20261228b"></script>
+    <script type="text/javascript" src="js/board.js?v=20261228c"></script>
     <script type="text/javascript" src="js/fullscreen.js?v=20261228a"></script>
 
     <div id="settingspanel">
@@ -462,9 +462,11 @@
           <div class="board-alert"></div>
         </header>
         <section class="board-tile board-current"><div class="board-body"></div></section>
-        <section class="board-tile board-hourly"><div class="board-body"></div></section>
+        <section class="board-tile board-outlook">
+          <div class="board-hourly"><div class="board-body"></div></div>
+          <div class="board-forecast" hidden><div class="board-body"></div></div>
+        </section>
         <section class="board-tile board-radar-tile"><div class="board-radar"></div></section>
-        <section class="board-tile board-forecast"><div class="board-body"></div></section>
         <section class="board-tile board-hiragana"><div class="board-body"></div></section>
         <section class="board-tile board-sports"><div class="board-close"></div><h2 class="board-pin"><div class="board-tag"><span>Sports</span></div></h2><div class="board-body"></div></section>
         <section class="board-tile board-news"><div class="board-statement"><h2></h2><div class="board-statement-text"></div></div><h2 class="board-pin"><div class="board-tag"><span>Headlines</span></div></h2><div class="board-body"></div></section>
