@@ -1,7 +1,8 @@
 // The board's tiny world: a pixel wizard whose day follows the real one. The
 // sky, wind and weather match outside now; what the wizard does, and the caption,
 // come from the next 12 hours of forecast. A pennant in team colours goes up on
-// game days. Drawn on a 100x66 canvas shown at 5x.
+// game days. The yard is one fixed place: what stands in it is always there, and
+// only the wizard and what they carry change. Drawn on a 100x66 canvas shown at 5x.
 // scene() decides what is happening; draw() paints one frame of it.
 (function (root) {
   const W = 100, H = 66, GROUND = 52;
@@ -73,6 +74,9 @@
     };
   }
 
+  // Months when there are flowers out: March to November.
+  const isGrowing = (month) => month >= 2 && month <= 10;
+
   // What the wizard does, and the forecast that has them doing it. In order: bed
   // from 11 to 6, what is falling now, what is on its way, then the day's routine.
   function plan({ hour, month, weather, sky, temp, wind, ahead }) {
@@ -91,9 +95,8 @@
       return awake({ rain: 'laundry', snow: 'wood', storm: 'boards' }[next.kind],
         `${{ rain: 'Rain', snow: 'Snow', storm: 'Storms' }[next.kind]} ${when(next.at)}`);
     }
-    const growing = month >= 2 && month <= 10;
     const evening = sky === 'night' || hour >= 17;
-    if (growing && low !== null && low <= 34 && (now === null || now > low)) return awake('cover', `Frost tonight, ${low}°`);
+    if (isGrowing(month) && low !== null && low <= 34 && (now === null || now > low)) return awake('cover', `Frost tonight, ${low}°`);
     if (now !== null && now >= 85 && !evening) return awake('lemonade', `Up to ${Math.max(now, high ?? now)}° today`);
     if (wind >= 18 && !evening) return awake('kite', `Windy, ${wind} mph`);
     if (low !== null && low <= 35 && now !== null && now - low >= 5) {
@@ -141,15 +144,17 @@
     const known = isNumber(degrees);
     const speed = pretend?.wind ?? (Number(wind) || 0);
     const look = has(['sleep']) ? 'night' : sky;
+    const month = pretend?.month ?? date.getMonth();
     return {
       sky: look,
       weather,
       amount: forced ? 2 : amountOf(icon),
       wind: speed,
-      ...plan({ hour, month: pretend?.month ?? date.getMonth(), weather, sky: look, temp: degrees, wind: speed, ahead }),
+      ...plan({ hour, month, weather, sky: look, temp: degrees, wind: speed, ahead }),
       cold: known ? Number(degrees) <= 45 : weather === 'snow',
       freezing: known && Number(degrees) <= 32,
       thaw: known && Number(degrees) > 34,
+      growing: isGrowing(month),
       holiday: date.getMonth() === 11,
       moon: moonPhase(date),
       team: force.includes('game') ? team || '#0033a0' : team || null
@@ -275,6 +280,27 @@
     box(87, 49, 3, 4, '#472415');
     if (s.holiday) box(88, 27, 1, 1, '#ffd450');
 
+    // The yard, the same in every scene: flowers under the window, a clothesline
+    // from the cottage to its post, the fire pit, and the chopping block and woodpile by the pine.
+    const wood = dark ? '#4a2a1c' : '#7d4526', cut = dark ? '#8a6a48' : '#e0a765';
+    box(56, 38, 1, 15, wood);
+    box(34, 39, 22, 1, dark ? '#8a8778' : '#dcd4bc');
+    box(20, 52, 12, 2, dark ? '#2c1a14' : '#5a3520');
+    [['#ff6b9f', 21], ['#ffd450', 25], ['#bd87ff', 29]].forEach(([color, x], i) => {
+      box(x, s.growing ? 50 : 51, 1, s.growing ? 3 : 1, dark ? '#0f4a22' : '#1f6b30');
+      if (s.growing) box(x - 1 + (s.wind >= 8 ? ((frame >> 4) + i) % 2 : 0), 48, 3, 2, color);
+    });
+    if (snow > 0) box(20, 52, 12, 1, white);
+    box(60, 54, 9, 2, wood);
+    [59, 62, 65, 68].forEach((x) => box(x, 55, 2, 2, dark ? '#3d4450' : '#8a94a0'));
+    box(80, 53, 6, 4, wood);
+    box(80, 53, 6, 1, snow > 0 ? white : cut);
+    [[90, 54], [94, 54], [92, 51]].forEach(([x, y]) => {
+      box(x, y, 3, 3, wood);
+      box(x + 1, y + 1, 1, 1, cut);
+      if (snow > 0) box(x, y, 3, 1, white);
+    });
+
     // Game day: a pennant in the team's colour.
     if (s.team) {
       box(2, 30, 1, 23, '#d7ceb5');
@@ -288,6 +314,7 @@
     const colors = { h: s.team || '#4731c5', y: '#ffd450', s: '#ffb278', k: '#151520', w: '#ece4d0', r: s.team ? '#2c324d' : '#332295', b: '#271611' };
     const bob = frame % 16 < 8 ? 0 : 1;
     const wizard = (x) => sprite(WIZARD, x, 43 + Math.min(1, Math.floor(snow)), colors);
+    const wizardFacingLeft = (x) => sprite(WIZARD.map((row) => [...row].reverse().join('')), x, 43 + Math.min(1, Math.floor(snow)), colors);
 
     if (asleep) {
       for (let i = 0; i < 3; i++) {
@@ -299,51 +326,41 @@
         box(x, y + size - 1, size, 1, '#b5c6fd');
       }
     } else if (s.activity === 'umbrella') {
-      const x = 46 + Math.round(Math.sin(frame / 30) * 6);
+      const x = 42 + Math.round(Math.sin(frame / 30) * 4);
       wizard(x);
       box(x + 9, 40, 1, 13, '#c9bfa3');
       [[5, 7], [2, 13], [0, 17]].forEach(([inset, width], j) => box(x + 1 + inset, 36 + j, width, 1, '#fb190c'));
     } else if (s.activity === 'puddles') {
       // The rain is nearly over: jumping in what it left.
       const jump = [0, 2, 4, 5, 4, 2, 0, 0, 0, 0][frame % 10];
-      box(43, 57, 16, 2, dark ? '#234a80' : '#5db0f1');
-      sprite(WIZARD, 46, 44 - jump, colors);
-      if (frame % 10 > 5) [[42, 54], [44, 52], [57, 52], [59, 54]].forEach(([x, y]) => box(x, y, 1, 2, '#a5daff'));
+      box(39, 57, 16, 2, dark ? '#234a80' : '#5db0f1');
+      sprite(WIZARD, 42, 44 - jump, colors);
+      if (frame % 10 > 5) [[38, 54], [40, 52], [53, 52], [55, 54]].forEach(([x, y]) => box(x, y, 1, 2, '#a5daff'));
     } else if (s.activity === 'laundry') {
       // Rain on the way: getting the washing in.
-      box(43, 38, 1, 16, '#653d22');
-      box(80, 38, 1, 16, '#653d22');
-      box(43, 39, 38, 1, '#d7ceb5');
-      [['#fb190c', 60], ['#e8e8e8', 67], ['#5cb1ff', 74]].forEach(([color, x], i) => {
+      [['#fb190c', 36], ['#e8e8e8', 41], ['#5cb1ff', 46]].forEach(([color, x], i) => {
         const sway = Math.round(Math.sin(frame / 4 + i) * (0.5 + lean / 2));
-        box(x, 40, 5, 4, color);
-        box(x + sway, 44, 5, 3, color);
+        box(x, 40, 4, 4, color);
+        box(x + sway, 44, 4, 3, color);
       });
-      wizard(47);
-      box(55, 41 + bob, 2, 6, '#ffb278');
-      box(56, 40 + bob, 3, 5, '#ffd450');
-      box(58, 53, 8, 4, '#cc893c');
-      box(59, 52, 6, 1, '#e8e8e8');
+      wizardFacingLeft(55);
+      box(53, 42 + bob, 2, 5, '#ffb278');
+      box(51, 40 + bob, 3, 5, '#ffd450');
+      box(44, 53, 8, 4, '#cc893c');
+      box(45, 52, 6, 1, '#f1f1f1');
     } else if (s.activity === 'wood') {
       // Snow or a cold night on the way: splitting firewood.
-      const up = frame % 12 < 7;
-      wizard(46);
-      box(58, 53, 7, 4, '#562e1b');
-      box(58, 53, 7, 1, '#da954b');
-      if (up) {
-        box(60, 49, 3, 4, '#da954b');
-        for (let i = 0; i < 6; i++) box(54 + i / 2, 50 - i, 1, 1, '#854922');
-        box(56, 42, 4, 3, '#a7bcda');
+      wizard(68);
+      if (frame % 12 < 7) {
+        box(81, 49, 3, 4, cut);
+        for (let i = 0; i < 6; i++) box(76 + i / 2, 50 - i, 1, 1, '#854922');
+        box(78, 42, 4, 3, '#a7bcda');
       } else {
-        box(57, 50, 1, 3, '#da954b');
-        box(65, 50, 1, 3, '#da954b');
-        box(54, 50, 6, 1, '#854922');
-        box(59, 49, 3, 4, '#a7bcda');
+        box(79, 50, 1, 3, cut);
+        box(86, 50, 1, 3, cut);
+        box(76, 50, 6, 1, '#854922');
+        box(81, 49, 3, 4, '#a7bcda');
       }
-      [[70, 54], [74, 54], [78, 54], [72, 51], [76, 51], [74, 48]].forEach(([x, y]) => {
-        box(x, y, 3, 3, '#854922');
-        box(x + 1, y + 1, 1, 1, '#f3b566');
-      });
     } else if (s.activity === 'boards') {
       // Storms on the way: boarding up the window.
       box(20, 41, 12, 2, '#da954b');
@@ -352,27 +369,23 @@
       const hit = frame % 8 < 3;
       box(hit ? 32 : 34, hit ? 45 : 42, 3, 2, '#a7bcda');
       box(hit ? 35 : 36, hit ? 46 : 44, 2, hit ? 1 : 4, '#854922');
-      box(50, 54, 12, 2, '#da954b');
-      box(52, 52, 12, 2, '#c5803e');
+      box(46, 56, 9, 2, '#da954b');
+      box(47, 54, 9, 2, '#c5803e');
     } else if (s.activity === 'cover') {
       // Frost on the way: a blanket over the flowers.
-      wizard(48 + bob);
-      [['#ff6b9e', 76], ['#ffd450', 81]].forEach(([color, x]) => {
-        box(x, 52, 1, 4, '#1c662c');
-        box(x - 1, 50, 3, 2, color);
-      });
-      box(60, 49, 12, 1, '#89bffd');
-      box(59, 50, 14, 6, '#6fabf1');
-      for (let i = 0; i < 4; i++) box(60 + i * 4, 50, 1, 6, '#e0ecf8');
-      box(57, 50, 3, 1, '#6fabf1');
+      wizardFacingLeft(37 + bob);
+      box(20, 47, 12, 1, '#89bffd');
+      box(19, 48, 14, 6, '#6fabf1');
+      for (let i = 0; i < 4; i++) box(20 + i * 4, 48, 1, 6, '#e0ecf8');
+      box(33, 50, 5, 1, '#6fabf1');
     } else if (s.activity === 'lemonade') {
       // Heat: under a parasol with a cold drink.
-      box(62, 34, 1, 22, '#d7ceb5');
-      [[7, 5], [3, 13], [0, 19]].forEach(([inset, width], j) => box(53 + inset, 33 + j, width, 1, j % 2 ? '#f5f5f5' : '#ff6f4c'));
-      wizard(50);
-      box(59, 50 - bob, 3, 5, '#ffe250');
-      box(59, 49 - bob, 3, 1, '#f5f5f5');
-      box(61, 47 - bob, 1, 3, '#ff4c6f');
+      box(52, 34, 1, 22, '#d7ceb5');
+      [[7, 5], [3, 13], [0, 19]].forEach(([inset, width], j) => box(43 + inset, 33 + j, width, 1, j % 2 ? '#f5f5f5' : '#ff6f4c'));
+      wizard(40);
+      box(49, 50 - bob, 3, 5, '#ffe250');
+      box(49, 49 - bob, 3, 1, '#f5f5f5');
+      box(51, 47 - bob, 1, 3, '#ff4c6f');
     } else if (s.activity === 'kite') {
       wizard(44);
       const kx = 68 + Math.round(Math.sin(frame / 7) * 3), ky = 24 + Math.round(Math.sin(frame / 5) * 2);
@@ -386,46 +399,41 @@
       for (let i = 0; i < 7; i++) box(53 + i, (dig ? 48 : 50) + (dig ? i : -i / 2), 1, 1, '#854922');
       box(59, dig ? 54 : 46, 5, 2, '#a7bcda');
       if (!dig) box(60, 44, 4, 2, white);
-      for (let i = 0; i < 5; i++) box(70 + i, 56 - i * 2, 14 - i * 2, 2, white);
+      for (let i = 0; i < 5; i++) box(70 + i, 55 - i * 2, 10 - i * 2, 2, white);
     } else if (s.activity === 'snowman') {
-      wizard(44 + bob);
-      box(60, 46, 9, 7, white);
-      box(61, 41, 7, 5, white);
-      box(62, 37, 5, 4, white);
-      box(63, 38, 1, 1, '#151520');
-      box(65, 38, 1, 1, '#151520');
-      box(64, 39, 3, 1, '#ff831e');
-      box(61, 41, 7, 1, '#fb190c');
+      wizard(59 + bob);
+      box(71, 46, 9, 7, white);
+      box(72, 41, 7, 5, white);
+      box(73, 37, 5, 4, white);
+      box(74, 38, 1, 1, '#151520');
+      box(76, 38, 1, 1, '#151520');
+      box(75, 39, 3, 1, '#ff831e');
+      box(72, 41, 7, 1, '#fb190c');
     } else if (s.activity === 'coffee') {
-      wizard(46);
-      box(55, 51 - bob, 4, 4, '#e8e8e8');
-      box(59, 52 - bob, 1, 2, '#e8e8e8');
-      for (let i = 0; i < 3; i++) box(56 + Math.round(Math.sin((frame + i * 4) / 3)), 49 - bob - i * 2, 1, 1, 'rgba(255,255,255,0.7)');
+      wizard(42);
+      box(51, 51 - bob, 4, 4, '#e8e8e8');
+      box(55, 52 - bob, 1, 2, '#e8e8e8');
+      for (let i = 0; i < 3; i++) box(52 + Math.round(Math.sin((frame + i * 4) / 3)), 49 - bob - i * 2, 1, 1, 'rgba(255,255,255,0.7)');
     } else if (s.activity === 'garden') {
-      const x = 46 + Math.round(Math.sin(frame / 40) * 4);
-      wizard(x);
-      box(x + 9, 51, 6, 4, '#7e9db9');
-      box(x + 15, 50, 2, 1, '#7e9db9');
-      for (let i = 0; i < 3; i++) box(x + 17 + i, 51 + ((frame + i * 2) % 6), 1, 1, '#7fc9ff');
-      [['#ff6b9e', 67], ['#ffd450', 72], ['#be8bff', 77]].forEach(([color, fx], i) => {
-        box(fx, 52, 1, 4, '#1c662c');
-        box(fx - 1 + ((frame >> 4) + i) % 2, 50, 3, 2, color);
-      });
+      const x = 38 + Math.round(Math.sin(frame / 40) * 2);
+      wizardFacingLeft(x);
+      box(x - 5, 50, 5, 4, '#7e9db9');
+      box(x - 7, 49, 2, 1, '#7e9db9');
+      for (let i = 0; i < 3; i++) box(x - 8 - i, 50 + ((frame + i * 2) % 4), 1, 1, '#7fc9ff');
     } else if (s.activity === 'telescope') {
-      wizard(50);
-      for (let i = 0; i < 9; i++) box(60 + i, 47 - i * 0.6, 2, 3, '#e0a739');
-      box(63, 46, 1, 9, '#562e1b');
-      box(61, 51, 1, 4, '#562e1b');
-      box(65, 51, 1, 4, '#562e1b');
+      wizard(41);
+      for (let i = 0; i < 9; i++) box(51 + i, 47 - i * 0.6, 2, 3, '#e0a739');
+      box(54, 46, 1, 9, '#562e1b');
+      box(52, 51, 1, 4, '#562e1b');
+      box(56, 51, 1, 4, '#562e1b');
     } else {
-      wizard(46);
-      box(55, 48, 6, 4, '#eed9a9');
-      box(58, 48, 1, 4, '#862323');
-      box(65, 54, 11, 2, '#562e1b');
+      wizard(45);
+      box(54, 48, 6, 4, '#eed9a9');
+      box(57, 48, 1, 4, '#862323');
       for (let i = 0; i < 7; i++) {
         const height = 3 + ((frame + i * 5) % 7) + (i > 1 && i < 5 ? 3 : 0);
-        box(67 + i, 54 - height, 1, height, '#ff731e');
-        box(67 + i, 54 - Math.ceil(height / 2), 1, Math.ceil(height / 2), '#ffd450');
+        box(61 + i, 54 - height, 1, height, '#ff731e');
+        box(61 + i, 54 - Math.ceil(height / 2), 1, Math.ceil(height / 2), '#ffd450');
       }
     }
 

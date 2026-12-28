@@ -101,3 +101,14 @@ test("every look draws inside whole pixels", () => {
   assert.ok(colors.every(Boolean));
   assert.deepEqual([W, H], [100, 66]);
 });
+
+test("the yard never changes with the scene", () => {
+  const yard = [[56, 38, 1, 15], [34, 39, 22, 1], [20, 52, 12, 2], [60, 54, 9, 2], [80, 53, 6, 4], [90, 54, 3, 3], [94, 54, 3, 3], [92, 51, 3, 3]];
+  const looks = ["day rainsoon", "day snowsoon", "day stormsoon", "day frost", "day hot", "day windy", "day mild", "dawn clear", "dusk clear",
+    "night clear", "sleep clear", "day rain", "day rain ending", "day snow", "day snow ending"];
+  for (const look of looks) {
+    const boxes = new Set();
+    draw({ fillRect: (...box) => boxes.add(String(box)) }, at(12, { force: look.split(" ") }), 0, 0);
+    for (const box of yard) assert.ok(boxes.has(String(box)), `${look} is missing ${box}`);
+  }
+});
