@@ -2,7 +2,7 @@
 // from the channel's public Streams tab, on air or finished (scheduled ones wait until they start),
 // and the full episodes of Zaslow Show 2.0 and every upload but Shorts and trailers from Pablo Torre Finds Out, uploads read from each show's
 // own channel's public feed, plus every upload but Shorts from William Osman, William Osman 2,
-// Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback with Blake Griffin and College Football Happy Hour, and DamiLee's uploads newer than the DamiLee show in shows.ts. Shows from December 14, 2026 on join the queue, and so does each channel's latest video however old (not DamiLee's: the show has it). New videos only (the queue's
+// Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback with Blake Griffin, College Football Happy Hour, Star Wars Explained and The Stupendous Wave, and DamiLee's uploads newer than the DamiLee show in shows.ts. Shows from December 14, 2026 on join the queue, and so does each channel's latest video however old (not DamiLee's: the show has it). New videos only (the queue's
 // `imported` ids), so one you remove stays removed.
 //
 // Helpers only (no onRequest*), so Pages doesn't turn it into a route.
@@ -16,8 +16,9 @@ const SINCE = Date.UTC(2026, 11, 14); // earlier shows aren't wanted
 // Shows read from their channel's feed. `episode` picks the full episodes out of the uploads by title;
 // Shorts are never taken. `notBefore` ("HH:MM", Eastern) keeps an episode out until then on the day
 // it's uploaded. `after` (an upload time) takes only uploads newer than that, for a channel whose
-// earlier videos are already a show in shows.ts.
-type FeedShow = { channel: string; channelUrl: string; channelId: string; episode: RegExp; notBefore?: string; after?: string };
+// earlier videos are already a show in shows.ts. `manyShorts` reads YouTube's feed without Shorts: a
+// feed lists only the last 15 uploads, so a channel posting many Shorts a day would push its videos out.
+type FeedShow = { channel: string; channelUrl: string; channelId: string; episode: RegExp; notBefore?: string; after?: string; manyShorts?: boolean };
 export const ZASLOW: FeedShow = {
   channel: "Zaslow Show 2.0",
   channelUrl: "https://www.youtube.com/@zaslowshow",
@@ -51,9 +52,14 @@ export const FEED_SHOWS: FeedShow[] = [
   everyVideo("Johnny Harris", "johnnyharris", "UCmGSJVG3mCRXVOP4yZrU1Dw"),
   everyVideo("The Stepback with Blake Griffin", "stepbackwithblakegriffin", "UCAjJRR7HCCzjZNHUuOFSWQA"),
   everyVideo("College Football Happy Hour", "CFBHappyHour", "UCkSjoxrftpsD-dC3NbLYUrw"),
+  { ...everyVideo("Star Wars Explained", "StarWarsExplained", "UCIKlsX1qfGqKPt4KAW-JOZg"), manyShorts: true },
+  { ...everyVideo("The Stupendous Wave", "TheStupendousWave", "UCdIt7cmllmxBK1-rQdu87Gg"), manyShorts: true },
   // Videos up to this upload time, the last one's in the dami-lee show, are watched there.
   { ...everyVideo("DamiLee", "DamiLeeArch", "UCJ_2hNMxOzNjviJBiLWHMqg"), after: "2026-12-17T15:30:32Z" },
 ];
+// "UULF" and the channel's id (without its "UC") is the channel's own list of full videos only.
+export const feedUrl = (show: FeedShow): string =>
+  `https://www.youtube.com/feeds/videos.xml?${show.manyShorts ? `playlist_id=UULF${show.channelId.slice(2)}` : `channel_id=${show.channelId}`}`;
 const XML_ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&apos;": "'" };
 export const LIVE_CHECK_MS = 5 * 60 * 1000;
 
@@ -142,7 +148,7 @@ export async function readLive(bucket: R2Bucket, now: Date): Promise<LiveSnapsho
   const found = await Promise.all([
     check(`${CHANNEL_URL}/streams`, parseStreams),
     ...FEED_SHOWS.map((show) =>
-      check(`https://www.youtube.com/feeds/videos.xml?channel_id=${show.channelId}`, (xml) => parseFeed(xml, show, now))),
+      check(feedUrl(show), (xml) => parseFeed(xml, show, now))),
   ]);
   const items = found.flat();
   const next = { checkedAt: now.toISOString(), items: items.length ? items : last.items };

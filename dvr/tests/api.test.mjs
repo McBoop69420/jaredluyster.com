@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { onRequest } from "../../functions/dvr/api/[[path]].ts";
 import { addVideo, applyPatch, emptyQueue, followShow, importPlaylist, syncShows, unfollowShow, isThumbName, MAX_ITEMS, normalizePlaylist, normalizePlexPlay, normalizeQueue, parsePatch, parseYouTubeId, removeVideo } from "../../functions/dvr/_lib/dvr.ts";
 import { SHOWS } from "../../functions/dvr/_lib/shows.ts";
-import { CATCH_UP, parseStreams, parseFeed, FEED_SHOWS, PABLO, ZASLOW } from "../../functions/dvr/_lib/live.ts";
+import { CATCH_UP, parseStreams, parseFeed, feedUrl, FEED_SHOWS, PABLO, ZASLOW } from "../../functions/dvr/_lib/live.ts";
 import { describe, describeEp } from "../../scripts/dvr-show-catalog.mjs";
 
 function fakeR2() {
@@ -515,14 +515,21 @@ test("DamiLee's new uploads join the queue, but not the ones already in the show
   assert.deepEqual(parseFeed("<feed>" + short + entry("daminew0001", "New", "2026-12-28T15:00:00+00:00") + last + "</feed>", show).map((i) => i.id), ["daminew0001"]);
 });
 
-test("takes every upload but Shorts from the Osman channels, Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback and CFB Happy Hour", () => {
+test("takes every upload but Shorts from the Osman channels, Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback, CFB Happy Hour, Star Wars Explained and The Stupendous Wave", () => {
   const at = "2026-12-17T19:00:00+00:00";
   const short = entry("osmnshort01", "A Short", at).replace("<title>", '<link href="https://www.youtube.com/shorts/osmnshort01"/><title>');
   const feed = "<feed>" + entry("osmnvideo01", "1 year of rain in 2 days", at) + short + "</feed>";
-  for (const name of ["William Osman", "William Osman 2", "Safety Third", "Football America!", "Epic History", "UsefulCharts", "Lucy Rohden", "Max Fisher", "Sam Ellis", "Johnny Harris", "The Stepback with Blake Griffin", "College Football Happy Hour"]) {
+  for (const name of ["William Osman", "William Osman 2", "Safety Third", "Football America!", "Epic History", "UsefulCharts", "Lucy Rohden", "Max Fisher", "Sam Ellis", "Johnny Harris", "The Stepback with Blake Griffin", "College Football Happy Hour", "Star Wars Explained", "The Stupendous Wave"]) {
     const show = FEED_SHOWS.find((s) => s.channel === name);
     assert.deepEqual(parseFeed(feed, show).map((i) => [i.id, i.channel]), [["osmnvideo01", name]]);
   }
+});
+
+test("channels that post many Shorts are read from their feed without Shorts", () => {
+  const url = (name) => feedUrl(FEED_SHOWS.find((s) => s.channel === name));
+  assert.equal(url("The Stupendous Wave"), "https://www.youtube.com/feeds/videos.xml?playlist_id=UULFdIt7cmllmxBK1-rQdu87Gg");
+  assert.equal(url("Star Wars Explained"), "https://www.youtube.com/feeds/videos.xml?playlist_id=UULFIKlsX1qfGqKPt4KAW-JOZg");
+  assert.equal(url("Johnny Harris"), "https://www.youtube.com/feeds/videos.xml?channel_id=UCmGSJVG3mCRXVOP4yZrU1Dw");
 });
 
 test("the latest episode from each other channel joins the queue once", async () => {
