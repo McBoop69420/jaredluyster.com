@@ -45,45 +45,43 @@ const forecast = (changes = {}) => {
     temperature: hours.map((h) => h.temp),
   };
 };
-const does = (hour, extra) => { const s = at(hour, { hourly: forecast(), ...extra }); return [s.activity, s.caption]; };
+const does = (hour, extra) => at(hour, { hourly: forecast(), ...extra }).activity;
 
 test("with nothing on the way the wizard keeps house hours", () => {
-  const dry = "No rain or snow ahead";
-  assert.deepEqual(does(2), ["sleep", dry]);
-  assert.deepEqual(does(8), ["coffee", dry]);
-  assert.deepEqual(does(13), ["garden", dry]);
-  assert.deepEqual(does(13, { temp: 44 }), ["fire", dry]);
-  assert.deepEqual(does(21), ["telescope", dry]);
-  assert.deepEqual(does(21, { icon: 26 }), ["fire", dry]);
-  assert.deepEqual(does(13, { hourly: null }), ["garden", ""]);
+  assert.equal(does(2), "sleep");
+  assert.equal(does(8), "coffee");
+  assert.equal(does(13), "garden");
+  assert.equal(does(13, { temp: 44 }), "fire");
+  assert.equal(does(21), "telescope");
+  assert.equal(does(21, { icon: 26 }), "fire");
+  assert.equal(does(13, { hourly: null }), "garden");
 });
 
 test("the wizard gets ready for what is coming", () => {
-  assert.deepEqual(does(16, { hourly: forecast({ 3: { icon: 11, chance: 70 } }) }), ["laundry", "Rain around 7 PM"]);
-  assert.deepEqual(does(16, { hourly: forecast({ 5: { icon: 16, chance: 60, type: "snow" } }) }), ["wood", "Snow around 9 PM"]);
-  assert.deepEqual(does(16, { hourly: forecast({ 1: { icon: 11, chance: 70 }, 4: { icon: 4, chance: 80 } }) }), ["boards", "Storms around 8 PM"]);
-  assert.deepEqual(does(16, { hourly: forecast({ 0: { icon: 11, chance: 70 } }) }), ["laundry", "Rain soon"]);
-  assert.deepEqual(does(16, { hourly: forecast({ 8: { temp: 33 } }) }), ["wood", "Down to 33° tonight"]);
-  assert.deepEqual(does(12, { date: new Date(2026, 3, 10, 12), hourly: forecast({ 8: { temp: 33 } }) }), ["cover", "Frost tonight, 33°"]);
-  assert.deepEqual(does(13, { temp: 90, hourly: forecast({ 2: { temp: 93 } }) }), ["lemonade", "Up to 93° today"]);
-  assert.deepEqual(does(13, { wind: 22 }), ["kite", "Windy, 22 mph"]);
-  // Asleep, but the caption still says.
-  assert.deepEqual(does(2, { hourly: forecast({ 3: { icon: 11, chance: 70 } }) }), ["sleep", "Rain around 7 PM"]);
+  assert.equal(does(16, { hourly: forecast({ 3: { icon: 11, chance: 70 } }) }), "laundry");
+  assert.equal(does(16, { hourly: forecast({ 5: { icon: 16, chance: 60, type: "snow" } }) }), "wood");
+  assert.equal(does(16, { hourly: forecast({ 1: { icon: 11, chance: 70 }, 4: { icon: 4, chance: 80 } }) }), "boards");
+  assert.equal(does(16, { hourly: forecast({ 0: { icon: 11, chance: 70 } }) }), "laundry");
+  assert.equal(does(16, { hourly: forecast({ 8: { temp: 33 } }) }), "wood");
+  assert.equal(does(12, { date: new Date(2026, 3, 10, 12), hourly: forecast({ 8: { temp: 33 } }) }), "cover");
+  assert.equal(does(13, { temp: 90, hourly: forecast({ 2: { temp: 93 } }) }), "lemonade");
+  assert.equal(does(13, { wind: 22 }), "kite");
+  assert.equal(does(2, { hourly: forecast({ 3: { icon: 11, chance: 70 } }) }), "sleep");
 });
 
 test("rain that is unlikely or past 12 hours changes nothing", () => {
   assert.equal(lookAhead(forecast({ 3: { icon: 11, chance: 30 }, 14: { icon: 11, chance: 90 } })).next, null);
-  assert.deepEqual(does(13, { hourly: forecast({ 3: { icon: 11, chance: 30 } }) }), ["garden", "30% chance of rain or snow"]);
+  assert.equal(does(13, { hourly: forecast({ 3: { icon: 11, chance: 30 } }) }), "garden");
 });
 
 test("in the wet, what it does next matters", () => {
   const all = (kind) => forecast(Object.fromEntries(Array.from({ length: 24 }, (_, i) => [i, kind])));
   const rain = { icon: 11, chance: 90 }, snow = { icon: 16, chance: 90, type: "snow" };
-  assert.deepEqual(does(16, { icon: 11, hourly: all(rain) }), ["spell", "Rain for hours yet"]);
-  assert.deepEqual(does(16, { icon: 11, hourly: forecast({ 0: rain, 1: rain }) }), ["spell", "Rain ending around 6 PM"]);
-  assert.deepEqual(does(16, { icon: 11 }), ["puddles", "Rain ending soon"]);
-  assert.deepEqual(does(16, { icon: 16, hourly: all(snow) }), ["shovel", "Snow for hours yet"]);
-  assert.deepEqual(does(16, { icon: 16, hourly: forecast({ 0: snow }) }), ["snowman", "Snow ending around 5 PM"]);
+  assert.equal(does(16, { icon: 11, hourly: all(rain) }), "spell");
+  assert.equal(does(16, { icon: 11, hourly: forecast({ 0: rain, 1: rain }) }), "spell");
+  assert.equal(does(16, { icon: 11 }), "puddles");
+  assert.equal(does(16, { icon: 16, hourly: all(snow) }), "shovel");
+  assert.equal(does(16, { icon: 16, hourly: forecast({ 0: snow }) }), "snowman");
 });
 
 test("every look draws inside whole pixels", () => {

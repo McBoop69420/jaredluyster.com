@@ -1,6 +1,6 @@
 // The board's tiny world: a pixel wizard whose day follows the real one. The
-// sky, wind and weather match outside now; what the wizard does, and the caption,
-// come from the next 12 hours of forecast. On game days they wear the team's
+// sky, wind and weather match outside now; what the wizard does
+// comes from the next 12 hours of forecast. On game days they wear the team's
 // colour. The yard is one fixed place: what stands in it is always there, and
 // only the wizard and what they carry change. Drawn on a 100x66 canvas shown at 5x.
 // scene() decides what is happening; draw() paints one frame of it.
@@ -46,66 +46,45 @@
   const WET = ['rain', 'snow', 'storm'];
   const isNumber = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
 
-  // The hour from the string: the forecast place's own clock.
-  function hourLabel(localIso) {
-    const hour = Number(String(localIso || '').slice(11, 13));
-    return `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`;
-  }
-
   // What the next 12 hours bring. The first entry is the hour we are in.
-  //   next:  the first storm, or else the first rain or snow: { kind, at }
-  //   dryAt: when it is next dry, or null
+  //   next:  'storm' if one is coming, or else the first of 'rain' or 'snow', or null
+  //   dryIn: how many hours until it is dry, or -1 if it won't be
+  //   low:   the coldest it gets, or null
   function lookAhead(hourly) {
-    const times = hourly?.validTimeLocal || [];
-    const hours = times.slice(0, HOURS + 1).map((time, i) => {
-      const chance = Number(hourly.precipChance?.[i]) || 0;
+    const hours = (hourly?.validTimeLocal || []).slice(0, HOURS + 1).map((_, i) => {
       const sky = weatherOf(hourly.iconCode?.[i]);
       const kind = WET.includes(sky) ? sky : hourly.precipType?.[i] === 'snow' ? 'snow' : 'rain';
-      return { at: i ? hourLabel(time) : 'soon', chance, kind: chance >= LIKELY ? kind : null, temp: hourly.temperature?.[i] };
+      return { kind: Number(hourly.precipChance?.[i]) >= LIKELY ? kind : null, temp: hourly.temperature?.[i] };
     });
+    const kinds = hours.map((h) => h.kind);
     const temps = hours.map((h) => h.temp).filter(isNumber).map(Number);
     return {
-      known: hours.length > 1,
-      next: hours.find((h) => h.kind === 'storm') || hours.find((h) => h.kind) || null,
-      dryAt: hours.find((h) => !h.kind)?.at || null,
-      chance: Math.max(0, ...hours.map((h) => h.chance)),
-      low: temps.length ? Math.min(...temps) : null,
-      high: temps.length ? Math.max(...temps) : null
+      next: kinds.includes('storm') ? 'storm' : kinds.find(Boolean) || null,
+      dryIn: kinds.indexOf(null),
+      low: temps.length ? Math.min(...temps) : null
     };
   }
 
   // Months when there are flowers out: March to November.
   const isGrowing = (month) => month >= 2 && month <= 10;
 
-  // What the wizard does, and the forecast that has them doing it. In order: bed
-  // from 11 to 6, what is falling now, what is on its way, then the day's routine.
-  function plan({ hour, month, weather, sky, temp, wind, ahead }) {
-    const { next, dryAt, low, high } = ahead;
+  // What the wizard does. In order: bed from 11 to 6, what is falling now, what is
+  // on its way, then the day's routine.
+  function activityFor({ hour, month, weather, sky, temp, wind, ahead }) {
+    const { next, dryIn, low } = ahead;
     const now = isNumber(temp) ? Number(temp) : null;
-    const when = (at) => (at === 'soon' ? 'soon' : `around ${at}`);
-    const awake = (activity, caption) => ({ activity: hour >= 23 || hour < 6 ? 'sleep' : activity, caption });
-    if (WET.includes(weather)) {
-      const name = { rain: 'Rain', snow: 'Snow', storm: 'Storms' }[weather];
-      const soon = dryAt === 'soon';
-      const caption = !ahead.known ? name : dryAt ? `${name} ending ${when(dryAt)}` : `${name} for hours yet`;
-      if (weather === 'snow') return awake(dryAt ? 'snowman' : 'shovel', caption);
-      return awake(weather === 'rain' && soon ? 'puddles' : 'spell', caption);
-    }
-    if (next) {
-      return awake({ rain: 'laundry', snow: 'wood', storm: 'boards' }[next.kind],
-        `${{ rain: 'Rain', snow: 'Snow', storm: 'Storms' }[next.kind]} ${when(next.at)}`);
-    }
+    if (hour >= 23 || hour < 6) return 'sleep';
+    if (weather === 'snow') return dryIn >= 0 ? 'snowman' : 'shovel';
+    if (WET.includes(weather)) return weather === 'rain' && dryIn === 0 ? 'puddles' : 'spell';
+    if (next) return { rain: 'laundry', snow: 'wood', storm: 'boards' }[next];
     const evening = sky === 'night' || hour >= 17;
-    if (isGrowing(month) && low !== null && low <= 34 && (now === null || now > low)) return awake('cover', `Frost tonight, ${low}°`);
-    if (now !== null && now >= 85 && !evening) return awake('lemonade', `Up to ${Math.max(now, high ?? now)}° today`);
-    if (wind >= 18 && !evening) return awake('kite', `Windy, ${wind} mph`);
-    if (low !== null && low <= 35 && now !== null && now - low >= 5) {
-      return awake(evening ? 'fire' : 'wood', `Down to ${low}° tonight`);
-    }
-    const caption = !ahead.known ? '' : ahead.chance >= 20 ? `${ahead.chance}% chance of rain or snow` : 'No rain or snow ahead';
-    if (hour < 10) return awake('coffee', caption);
-    if (evening) return awake(sky === 'night' && weather === 'clear' ? 'telescope' : 'fire', caption);
-    return awake(now === null || now >= 50 ? 'garden' : 'fire', caption);
+    if (isGrowing(month) && low !== null && low <= 34 && (now === null || now > low)) return 'cover';
+    if (now !== null && now >= 85 && !evening) return 'lemonade';
+    if (wind >= 18 && !evening) return 'kite';
+    if (low !== null && low <= 35 && now !== null && now - low >= 5) return evening ? 'fire' : 'wood';
+    if (hour < 10) return 'coffee';
+    if (evening) return sky === 'night' && weather === 'clear' ? 'telescope' : 'fire';
+    return now === null || now >= 50 ? 'garden' : 'fire';
   }
 
   // 0 is new, 0.5 is full.
@@ -142,13 +121,13 @@
 
   // Forecasts to hold for checking a look (see `force`).
   const PRETEND = {
-    rainsoon: { next: { kind: 'rain', at: '7 PM' } },
-    snowsoon: { next: { kind: 'snow', at: '9 PM' } },
-    stormsoon: { next: { kind: 'storm', at: '6 PM' } },
-    ending: { dryAt: 'soon' },
-    clearing: { dryAt: '6 PM' },
+    rainsoon: { next: 'rain' },
+    snowsoon: { next: 'snow' },
+    stormsoon: { next: 'storm' },
+    ending: { dryIn: 0 },
+    clearing: { dryIn: 2 },
     frost: { low: 31, month: 3, temp: 48 },
-    hot: { high: 93, temp: 90 },
+    hot: { temp: 90 },
     windy: { wind: 24 },
     mild: { temp: 65 }
   };
@@ -164,7 +143,7 @@
       has(['night']) ? 21 : date.getHours();
     const pretend = PRETEND[has(Object.keys(PRETEND))];
     const ahead = pretend || forced
-      ? { known: true, next: null, dryAt: null, chance: 0, low: null, high: null, ...pretend }
+      ? { next: null, dryIn: -1, low: null, ...pretend }
       : lookAhead(hourly);
     const degrees = pretend?.temp ?? temp;
     const known = isNumber(degrees);
@@ -176,7 +155,7 @@
       weather,
       amount: forced ? 2 : amountOf(icon),
       wind: speed,
-      ...plan({ hour, month, weather, sky: look, temp: degrees, wind: speed, ahead }),
+      activity: activityFor({ hour, month, weather, sky: look, temp: degrees, wind: speed, ahead }),
       cold: known ? Number(degrees) <= 45 : weather === 'snow',
       freezing: known && Number(degrees) <= 32,
       thaw: known && Number(degrees) > 34,

@@ -495,7 +495,6 @@ function renderBoardWorld() {
     team: boardGameDayColor(),
     force: (new URLSearchParams(window.location.search).get('world') || '').split(',')
   });
-  boardSet('.board-world-caption', boardEscape(s.caption));
   // Snow builds up over a few minutes while it falls, and melts when it warms.
   if (boardWorld.snow === null) boardWorld.snow = s.weather === 'snow' ? 3 : 0;
   if (s.weather === 'snow') boardWorld.snow = Math.min(5, Math.max(1, boardWorld.snow) + 0.002);
