@@ -458,6 +458,48 @@ function fitBoardStrips(where) {
   });
 }
 
+// The tiny world (js/tiny-world.js): what it shows is worked out from the
+// board's weather and followed games, and redrawn a few times a second.
+// /board?world=snow,night,game holds a look, for checking it.
+var BOARD_WORLD_FRAME_MS = 125;
+var boardWorld = { frame: 0, snow: null };
+
+// The colour of the first followed team that plays today, or null.
+function boardGameDayColor() {
+  const followed = getFollowedTeams();
+  const today = new Date().toDateString();
+  for (const league of boardFollowedData.today) {
+    for (const event of league.events || []) {
+      if (new Date(event.date).toDateString() !== today) continue;
+      const mine = (event.competitions?.[0]?.competitors || []).find((c) =>
+        followed.some((team) => (team.league || 'MLB') === league.league && isMatchingTeam(c.team, team)));
+      if (mine) return Scoreboard.teamColor(mine.team);
+    }
+  }
+  return null;
+}
+
+function renderBoardWorld() {
+  const canvas = document.querySelector('.board-world canvas');
+  if (!canvas) return;
+  const cc = weatherData?.currentConditions || {};
+  const s = TinyWorld.scene({
+    date: new Date(),
+    // Icon 44 is data.js's "no report".
+    icon: boardHas(cc.temp) ? cc.icon : null,
+    temp: cc.temp,
+    sunrise: weatherData?.almanac?.sunrisetoday,
+    sunset: weatherData?.almanac?.sunsettoday,
+    team: boardGameDayColor(),
+    force: (new URLSearchParams(window.location.search).get('world') || '').split(',')
+  });
+  // Snow builds up over a few minutes while it falls, and melts when it warms.
+  if (boardWorld.snow === null) boardWorld.snow = s.weather === 'snow' ? 3 : 0;
+  if (s.weather === 'snow') boardWorld.snow = Math.min(5, Math.max(1, boardWorld.snow) + 0.002);
+  else if (s.thaw) boardWorld.snow = Math.max(0, boardWorld.snow - 0.002);
+  TinyWorld.draw(canvas.getContext('2d'), s, boardWorld.frame++, boardWorld.snow);
+}
+
 // The hiragana flash card: a character or word beside its sound, and a
 // word's meaning. It teaches and never quizzes, so nothing is held back.
 // boardSet only touches the page when the card turns.
@@ -607,6 +649,8 @@ function initBoard() {
 
   renderBoardClock();
   setInterval(renderBoardClock, 1000);
+  renderBoardWorld();
+  setInterval(renderBoardWorld, BOARD_WORLD_FRAME_MS);
   renderBoardHiragana();
   setInterval(renderBoardHiragana, 1000);
   renderBoard();

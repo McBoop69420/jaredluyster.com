@@ -6,7 +6,7 @@
    here is smaller than 24px, and the things worth reading are 40-190px.
 
    clock 200      | outlook 350  | sports
-   conditions 460 | (open) 330   |
+   conditions 460 | world 330    |
    radar 420      | hiragana 400 | headlines
         630             500           790
 
@@ -63,6 +63,7 @@
 .board-current    { left: 0; top: 200px; width: 630px; height: 460px; }
 .board-radar-tile { left: 0; top: 660px; width: 630px; height: 420px; }
 .board-outlook    { left: 630px; top: 0;     width: 500px; height: 350px; }
+.board-world      { left: 630px; top: 350px; width: 500px; height: 330px; }
 .board-hiragana   { left: 630px; top: 680px; width: 500px; height: 400px; }
 .board-sports     { left: 1130px; width: 790px; top: 0;     height: 540px; }
 .board-news       { left: 1130px; width: 790px; top: 540px; height: 540px; }
@@ -289,6 +290,11 @@
 .board-chart .chart-time { fill: #b9c6d8; font-size: 33px; }
 .board-chart .chart-chance { fill: #7cc4ff; font-size: 30px; }
 .board-chart .chart-dry { fill: #8292a8; font-size: 29px; }
+
+/* === TINY WORLD === */
+/* Pixel art, drawn small by js/tiny-world.js and shown at 5x with hard edges. */
+.board-tile.board-world { padding: 0; }
+.board-world canvas { display: block; width: 500px; height: 330px; image-rendering: pixelated; }
 
 /* === RADAR === */
 .board-radar-tile {
