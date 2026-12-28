@@ -280,11 +280,8 @@
     box(87, 49, 3, 4, '#472415');
     if (s.holiday) box(88, 27, 1, 1, '#ffd450');
 
-    // The yard, the same in every scene: flowers under the window, a clothesline
-    // from the cottage to its post, the fire pit, and the chopping block and woodpile by the pine.
+    // The yard, the same in every scene: flowers under the window, the fire pit, and the chopping block and woodpile by the pine.
     const wood = dark ? '#4a2a1c' : '#7d4526', cut = dark ? '#8a6a48' : '#e0a765';
-    box(56, 38, 1, 15, wood);
-    box(34, 39, 22, 1, dark ? '#8a8778' : '#dcd4bc');
     box(20, 52, 12, 2, dark ? '#2c1a14' : '#5a3520');
     [['#ff6b9f', 21], ['#ffd450', 25], ['#bd87ff', 29]].forEach(([color, x], i) => {
       box(x, s.growing ? 50 : 51, 1, s.growing ? 3 : 1, dark ? '#0f4a22' : '#1f6b30');
@@ -341,7 +338,9 @@
       sprite(WIZARD, 42, 44 - jump, colors);
       if (frame % 10 > 5) [[38, 54], [40, 52], [53, 52], [55, 54]].forEach(([x, y]) => box(x, y, 1, 2, '#a5daff'));
     } else if (s.activity === 'laundry') {
-      // Rain on the way: getting the washing in.
+      // Rain on the way: getting the washing in, off a line put up for it.
+      box(56, 38, 1, 15, wood);
+      box(34, 39, 22, 1, dark ? '#8a8778' : '#dcd4bc');
       [['#fb190c', 36], ['#e8e8e8', 41], ['#5cb1ff', 46]].forEach(([color, x], i) => {
         const sway = Math.round(Math.sin(frame / 4 + i) * (0.5 + lean / 2));
         box(x, 40, 4, 4, color);
