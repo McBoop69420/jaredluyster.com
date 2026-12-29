@@ -23,8 +23,9 @@ export const ZASLOW: FeedShow = {
   channel: "Zaslow Show 2.0",
   channelUrl: "https://www.youtube.com/@zaslowshow",
   channelId: "UCxzOYmDGN8vxrdxFQqIBVRA",
-  // A whole episode, or half of a split one: "12/9 FULL SHOW - ...", "12/7 PART TWO - ...".
-  episode: /^\d{1,2}\/\d{1,2}\s+(?:FULL SHOW|PART (?:ONE|TWO|THREE))\b/i,
+  // A whole episode, or half of a split one: "12/9 FULL SHOW - ...", "12/7 PART TWO - ...". The date
+  // is sometimes typed with a dash: "12-28 FULL SHOW - ...".
+  episode: /^\d{1,2}[/-]\d{1,2}\s+(?:FULL SHOW|PART (?:ONE|TWO|THREE))\b/i,
   notBefore: "17:30",
 };
 export const PABLO: FeedShow = {

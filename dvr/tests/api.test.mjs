@@ -506,6 +506,11 @@ test("reads Zaslow Show 2.0 full episodes from 12/14/26 on, not clips", () => {
   assert.equal(items[0].title, "12/15 FULL SHOW - Heat & Canes");
 });
 
+test("takes a Zaslow episode whose date is typed with a dash", () => {
+  const feed = "<feed>" + entry("zasdash0001", "12-28 FULL SHOW - Dolphins", "2026-12-28T19:18:42+00:00") + "</feed>";
+  assert.deepEqual(parseFeed(feed, ZASLOW, new Date("2026-12-29T16:00:00Z")).map((i) => i.id), ["zasdash0001"]);
+});
+
 test("holds a Zaslow episode until 5:30 PM Eastern on the day it's uploaded", () => {
   const feed = "<feed>" + entry("zasfull0001", "12/15 FULL SHOW - Heat", "2026-12-15T19:00:00+00:00") + "</feed>";
   const at = (time) => parseFeed(feed, ZASLOW, new Date(time)).length;
