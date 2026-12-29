@@ -19,7 +19,7 @@ It is a normal tool subdomain: `functions/_middleware.ts` serves this folder at
 |---|---|
 | `/dashboard/api/twc/...` | Open-Meteo (weather, forecast, UV), NWS (alerts), RainViewer (radar frames and tiles). `functions/dashboard/_lib/twc.mjs` answers in the response shapes the page was written for (the Weather Company API it was built on no longer issues keys). |
 | `/dashboard/api/sports` | ESPN scoreboards (`_lib/espn-news.mjs`); college basketball is cut to games between two NET top-40 teams, plus the NCAA tournament, and the NBA and NHL to national broadcasts (ESPN+ doesn't count) |
-| `/dashboard/api/news` | Google News top stories (NPR if that fails), NPR topic feeds and the local stations' feeds or a Google News search for the home city (`_lib/espn-news.mjs`). `board` in the answer is what the headlines tile shows (see below) |
+| `/dashboard/api/news` | Google News top stories (NPR if that fails), NPR science and the local stations' feeds or a Google News search for the home city (`_lib/espn-news.mjs`). `board` in the answer is what the headlines tile shows (see below) |
 
 Everything is public, read-only and keyless: there is no Access gate, no secret and no R2 bucket.
 Responses are cached at Cloudflare's edge per URL (weather 5-10 min, sports 1 min, news 5 min,
@@ -55,7 +55,7 @@ radar isn't shown. With the first frame that shows some, it takes turns with the
 
 One story at a time, in full, 12 seconds each. Nothing over 12 hours old. `_lib/board-news.mjs` picks them: useful local news
 (no crime, crashes or funerals), national and world stories that more than one outlet is running (no crime),
-ESPN stories about the followed teams, and tech, science and games. The word lists and the team
+ESPN and team-site stories about the followed teams, and tech, science and games. The word lists and the team
 list are at the top of that file; a team added to the sports tile needs adding there too.
 
 ## Words and bird of the day

@@ -247,6 +247,23 @@ test("board big news leaves out crime, however one outlet words it, but not wars
   assert.deepEqual(titles(big), same);
 });
 
+test("board team news mixes in team sites, two stories a team, without their regular columns", () => {
+  const items = [story("Burrow returns", 1), story("Bengals News: Tuesday links", 1), story("Bengals sign a guard", 2), story("Bengals lose a tackle", 3)];
+  const got = picks.pickTeams([], NOW, [{ name: "Cincy Jungle", label: "Bengals", items }]);
+  assert.deepEqual(got.map((i) => [i.source, i.title]), [["Cincy Jungle", "Burrow returns"], ["Cincy Jungle", "Bengals sign a guard"]]);
+});
+
+test("Atom feeds are read, and videos are not news", async () => {
+  const iso = new Date().toISOString();
+  const entry = (title) => `<entry><title type="html"><![CDATA[${title}]]></title><link rel="alternate" href="https://x.example/a" /><published>${iso}</published></entry>`;
+  espn.__setFetchForTests(fakeFetch([
+    ["theverge.com", () => new Response(`<feed>${entry("Wooting makes a new keyboard")}${entry("WATCH: A keyboard")}</feed>`)],
+    ["", () => new Response("no", { status: 500 })],
+  ]));
+  const news = await espn.produceNews({ query: { city: "Dayton", state: "OH", stateFull: "Ohio" } });
+  assert.deepEqual(news.board.items.filter((i) => i.source === "The Verge").map((i) => [i.label, i.title]), [["Tech", "Wooting makes a new keyboard"]]);
+});
+
 test("no board section shows a story over 12 hours old", () => {
   const items = [story("Lexington library opens late", 11), story("Lexington library opens early", 13)];
   const articles = items.map((i) => ({ headline: i.title, type: "Story", published: i.pubDate, categories: [{ type: "team", teamId: 4 }] }));

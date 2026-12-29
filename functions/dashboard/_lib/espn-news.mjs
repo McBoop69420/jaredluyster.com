@@ -923,19 +923,20 @@ function extractFirstImageUrl(rawItem, descriptionHtml = '') {
 
 function parseRSSItems(xml, max = 8) {
   const items = [];
-  const re = /<item[^>]*>([\s\S]*?)<\/item>/g;
+  // RSS items, or Atom entries (The Verge, the SB Nation team sites).
+  const re = /<(item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/g;
   let m;
   while ((m = re.exec(xml)) !== null && items.length < max) {
-    const raw = m[1];
+    const raw = m[2];
     const descriptionHtml = extractRSSTag(raw, 'description');
     const source = decodeBasicEntities(extractRSSTag(raw, 'source') || extractRSSTag(raw, 'dc:creator') || '');
     items.push({
       title: decodeBasicEntities(extractRSSTag(raw, 'title')),
       description: stripHtml(descriptionHtml).slice(0, 200),
-      pubDate: decodeBasicEntities(extractRSSTag(raw, 'pubDate')),
+      pubDate: decodeBasicEntities(extractRSSTag(raw, 'pubDate') || extractRSSTag(raw, 'published')),
       source,
       sourceUrl: extractTagAttribute(raw, 'source', 'url'),
-      link: decodeBasicEntities(extractRSSTag(raw, 'link')),
+      link: decodeBasicEntities(extractRSSTag(raw, 'link')) || extractTagAttribute(raw, 'link', 'href'),
       imageUrl: extractFirstImageUrl(raw, descriptionHtml),
     });
   }
@@ -1172,6 +1173,8 @@ const LOCAL_STATIONS = {
     { id: 'lex18', name: 'LEX 18', url: 'https://www.lex18.com/news/covering-kentucky.rss' },
     { id: 'wkyt',  name: 'WKYT',   url: 'https://www.wkyt.com/arc/outboundfeeds/rss/category/news/?outputType=xml' },
     { id: 'fox56', name: 'FOX 56', url: 'https://fox56news.com/news/local/feed/' },
+    { id: 'weku',  name: 'WEKU',   url: 'https://www.weku.org/news.rss' },
+    { id: 'uknow', name: 'UKNow',  url: 'https://uknow.uky.edu/rss.xml' },
   ],
 };
 
@@ -1187,13 +1190,33 @@ async function fetchStationNews(stations) {
   return Object.values(results).map((feed) => feed.items);
 }
 
-// Sources only the board's headlines use (board-news.mjs).
+// Sources only the board's headlines use (board-news.mjs). A Worker on the free plan gets 50
+// fetches a request, and /news makes about 45: take one out before adding another.
 const BOARD_FEEDS = [
   { id: 'cbs',       name: 'CBS News',     url: 'https://www.cbsnews.com/latest/rss/main' },
   { id: 'bbc',       name: 'BBC',          url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
+  { id: 'abc',       name: 'ABC News',     url: 'https://abcnews.com/abcnews/topstories' },
+  { id: 'nbc',       name: 'NBC News',     url: 'https://feeds.nbcnews.com/nbcnews/public/news' },
+  { id: 'pbs',       name: 'PBS News',     url: 'https://www.pbs.org/newshour/feeds/rss/headlines' },
+  { id: 'hill',      name: 'The Hill',     url: 'https://thehill.com/homenews/feed/' },
+  { id: 'aljazeera', name: 'Al Jazeera',   url: 'https://www.aljazeera.com/xml/rss/all.xml' },
+  { id: 'verge',     name: 'The Verge',    url: 'https://www.theverge.com/rss/index.xml' },
+  { id: 'engadget',  name: 'Engadget',     url: 'https://www.engadget.com/rss.xml' },
+  { id: 'phys',      name: 'Phys.org',     url: 'https://phys.org/rss-feed/breaking/' },
+  { id: 'ign',       name: 'IGN',          url: 'https://feeds.feedburner.com/ign/games-all' },
   { id: 'ars',       name: 'Ars Technica', url: 'https://feeds.arstechnica.com/arstechnica/index' },
   { id: 'eurogamer', name: 'Eurogamer',    url: 'https://www.eurogamer.net/feed/news' },
   { id: 'wargamer',  name: 'Wargamer',     url: 'https://www.wargamer.com/feed' },
+];
+
+// Fan sites and team pages, which post through the day; ESPN has little on most single teams.
+const TEAM_SITES = [
+  { id: 'aseaofblue',  label: 'Kentucky',   name: 'A Sea of Blue',  url: 'https://www.aseaofblue.com/rss/index.xml' },
+  { id: 'cardchron',   label: 'Louisville', name: 'Card Chronicle', url: 'https://www.cardchronicle.com/rss/index.xml' },
+  { id: 'cincyjungle', label: 'Bengals',    name: 'Cincy Jungle',   url: 'https://www.cincyjungle.com/rss/index.xml' },
+  { id: 'redreporter', label: 'Reds',       name: 'Red Reporter',   url: 'https://www.redreporter.com/rss/index.xml' },
+  { id: 'fieldgulls',  label: 'Seahawks',   name: 'Field Gulls',    url: 'https://www.fieldgulls.com/rss/index.xml' },
+  { id: 'bbcliv',      label: 'Liverpool',  name: 'BBC Sport',      url: 'https://feeds.bbci.co.uk/sport/football/teams/liverpool/rss.xml' },
 ];
 
 const teamNewsLastGood = new Map(); // "path/id" -> articles
@@ -1222,12 +1245,7 @@ export async function produceNews(snapshot) {
 
   const feeds = [
     { id: 'national',   name: 'National Headlines', url: 'https://feeds.npr.org/1001/rss.xml' },
-    { id: 'us',         name: 'U.S. News',          url: 'https://feeds.npr.org/1003/rss.xml' },
     { id: 'science',    name: 'Science',             url: 'https://feeds.npr.org/1007/rss.xml' },
-    { id: 'technology', name: 'Technology',          url: 'https://feeds.npr.org/1019/rss.xml' },
-    { id: 'world',      name: 'World News',          url: 'https://feeds.npr.org/1004/rss.xml' },
-    { id: 'politics',   name: 'Politics',            url: 'https://feeds.npr.org/1014/rss.xml' },
-    { id: 'business',   name: 'Business',            url: 'https://feeds.npr.org/1006/rss.xml' },
   ];
 
   const localName = `${localNewsContext.city} Local News`;
@@ -1254,7 +1272,7 @@ export async function produceNews(snapshot) {
   const [results, stationLists, extra, teamNews] = await Promise.all([
     fetchRssFeeds(feeds, options),
     stations ? fetchStationNews(stations) : [],
-    fetchRssFeeds(BOARD_FEEDS, { itemsPerFeed: 30 }),
+    fetchRssFeeds([...BOARD_FEEDS, ...TEAM_SITES], { itemsPerFeed: 30 }),
     fetchTeamNews(),
   ]);
   // The latest few from each station, so one that posts a lot doesn't fill the list.
@@ -1276,13 +1294,17 @@ export async function produceNews(snapshot) {
         { name: 'Google', items: topItems },
         { name: 'NPR', items: nprItems },
         { name: 'CBS News', items: extra.cbs.items },
-        { name: 'BBC', items: extra.bbc.items },
+        ...['bbc', 'abc', 'nbc', 'pbs', 'hill', 'aljazeera'].map((id) => extra[id]),
       ], now) },
-      { label: 'Teams', items: pickTeams(teamNews, now) },
+      { label: 'Teams', items: pickTeams(teamNews, now, TEAM_SITES.map((site) => ({ ...site, items: extra[site.id].items }))) },
       { label: 'Tech', items: pickTopics([
         { name: 'Ars Technica', label: 'Tech & science', items: extra.ars.items, max: 2 },
+        { name: 'The Verge', label: 'Tech', items: extra.verge.items, max: 1 },
+        { name: 'Engadget', label: 'Tech', items: extra.engadget.items, max: 1 },
+        { name: 'Phys.org', label: 'Science', items: extra.phys.items, max: 1 },
         { name: 'NPR', label: 'Science', items: results.science.items, max: 1 },
         { name: 'Eurogamer', label: 'Games', items: extra.eurogamer.items, max: 2 },
+        { name: 'IGN', label: 'Games', items: extra.ign.items, max: 1 },
         { name: 'Wargamer', label: 'Games', items: extra.wargamer.items, max: 1, only: TABLETOP_NEWS },
       ], now) },
     ]),

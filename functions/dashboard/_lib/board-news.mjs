@@ -42,7 +42,7 @@ const FAR = /\b(Louisville|Jefferson County|Middlesboro|Corbin|London|Pikeville|
 const CRIME = /\b(shooting|shooter|gunman|gunmen|gunfire|shot (dead|and killed)|shoots|stabb\w*|murder\w*|homicide|manslaughter|slaying|rap(e|ed|ist)|sexual(ly)? (assault|abuse)\w*|sex (crimes?|offen\w*|traffick\w*)|kidnap\w*|abduct\w*|robb(ed|ery|eries|ers?)|burglar\w*|carjack\w*|arson\w*|serial killer|killer|suspects?|manhunt|arrested|charged with|DNA evidence)\b/i;
 
 // Not a story of its own: programs, roundups, shopping, advice, lists.
-const NOT_NEWS = /\b(news brief|newsletter|podcast|deals?|discounts?|coupons?|gift guide|best price|tips for|simple ways|how to|what to know|what to expect|here's (what|how|why)|things to|to watch in|in memoriam|top picks|our picks|best .*(20\d\d|ever)|top \d+|\d+ best|the best|review|ranking|ranked|quiz|crossword|photos:|watch:|opinion|sweepstakes|charity drive|from the archives|release schedule|explained|cards to buy)\b|\. And, |\?$/i;
+const NOT_NEWS = /\b(news brief|newsletter|podcast|deals?|discounts?|coupons?|gift guide|best price|tips for|simple ways|how to|what to know|what to expect|here's (what|how|why)|things to|to watch in|in memoriam|top picks|our picks|best .*(20\d\d|ever)|top \d+|\d+ best|the best|review|ranking|ranked|quiz|crossword|sweepstakes|charity drive|from the archives|release schedule|explained|cards to buy)\b|\. And, |\?$|^(watch|watch live|video|photos|in pictures|opinion|feature|replay|exclusive discounts)\b.{0,12}:|\$\d+ off|low price/i;
 
 const STOP_WORDS = new Set(('a an and are as at be been but by for from had has have he her his how in into is it its more new '
   + 'no not now of off on or our out over said say says she than that the their them they this to up us was we were what when '
@@ -109,37 +109,56 @@ export function pickBig(outlets, now, limit = 5) {
   // Any outlet's wording can give it away, so the whole story goes.
   const ranked = groups.filter((group) => !group.items.some((item) => CRIME.test(item.title))).sort((a, b) => b.outlets.size - a.outlets.size);
   const big = ranked.filter((group) => group.outlets.size > 1);
-  return (big.length >= 3 ? big : ranked.slice(0, 3)).slice(0, limit)
-    .map((group) => group.items.sort(newest)[0]);
+  const picked = [];
+  for (const group of big.length >= 3 ? big : ranked.slice(0, 3)) {
+    const item = group.items.sort(newest)[0];
+    // Outlets can word one story so differently that it makes two groups.
+    const own = words(item.title);
+    if (!picked.some((other) => [...words(other.title)].filter((word) => own.has(word)).length >= 3)) picked.push(item);
+  }
+  return picked.slice(0, limit);
 }
 
-// `results` pairs each TEAM_FEEDS entry with ESPN's articles for it.
-export function pickTeams(results, now, limit = 6) {
-  const items = results.flatMap(({ team, articles }) => {
-    const mine = (articles || [])
-      .filter((article) => ['Story', 'HeadlineNews', 'Recap'].includes(article.type))
-      // An article tagged with many teams is a league-wide list, not news about this one.
-      .filter((article) => {
-        const ids = new Set((article.categories || []).filter((c) => c.type === 'team' && c.teamId).map((c) => c.teamId));
-        return ids.has(team.id) && ids.size <= 2;
-      })
-      .map((article) => ({ title: article.headline || '', pubDate: article.published, source: 'ESPN', label: team.label }))
-      .filter((item) => item.title && recent(item, now) && !/as it happened|transfer rumou?rs/i.test(item.title));
-    return mine.sort(newest).slice(0, 2);
-  });
-  return dedupe(items.sort(newest)).slice(0, limit);
+// Regular columns on the team sites, and league-wide or gambling pieces.
+const TEAM_FILLER = /as it happened|transfer rumou?rs|round-?up|news and notes|\bnews:|open thread|discussion|survey|nominations?|predictions?|prognostications|power rankings|\bodds\b|\bbets?\b|podcast|how to watch|what to watch|mailbag/i;
+
+// `results` pairs each TEAM_FEEDS entry with ESPN's articles for it; `sites` are the team
+// sites' items. Two stories a team, so one with a busy site leaves room for the others.
+export function pickTeams(results, now, sites = [], limit = 6) {
+  const espn = results.flatMap(({ team, articles }) => (articles || [])
+    .filter((article) => ['Story', 'HeadlineNews', 'Recap'].includes(article.type))
+    // An article tagged with many teams is a league-wide list, not news about this one.
+    .filter((article) => {
+      const ids = new Set((article.categories || []).filter((c) => c.type === 'team' && c.teamId).map((c) => c.teamId));
+      return ids.has(team.id) && ids.size <= 2;
+    })
+    .map((article) => ({ title: article.headline || '', pubDate: article.published, source: 'ESPN', label: team.label })));
+  const fans = sites.flatMap(({ name, label, items }) => items
+    .filter((item) => !NOT_NEWS.test(item.title))
+    .map((item) => ({ title: item.title, pubDate: item.pubDate, source: name, label })));
+  const counts = new Map();
+  return dedupe([...espn, ...fans].sort(newest))
+    .filter((item) => item.title && recent(item, now) && !TEAM_FILLER.test(item.title))
+    .filter((item) => {
+      counts.set(item.label, (counts.get(item.label) || 0) + 1);
+      return counts.get(item.label) <= 2;
+    })
+    .slice(0, limit);
 }
 
 // Wargamer runs a lot of essays and guides; these are the titles that report something.
 export const TABLETOP_NEWS = /\b(announc\w*|reveal\w*|launch\w*|release[sd]?|new|ban(s|ned)?|unban\w*|errata|nerfs?|returns?|cancel\w*|sells?|sold|price|leak\w*|confirm\w*)\b/i;
 
+// Help pages, explainers and year-end lists.
+const EXPLAINER = /^(how|why|what|when|these|the meaning)\b|\b(map and guide|settings|fix it|on this day|photo of the day|(best|biggest|top|wildest)\b.*\b20\d\d)\b/i;
+
 // The newest few from each source, so a busy one doesn't fill the section.
-export function pickTopics(sources, now, limit = 6) {
+export function pickTopics(sources, now, limit = 8) {
   const picked = sources.flatMap(({ name, label, items, max, only }) => items
     .map((item) => ({ ...item, title: cleanTitle(item), source: name, label }))
     // The gaming sites write some very long headlines; they'd be small type on the board.
     .filter((item) => recent(item, now) && item.title.length <= 110 && !NOT_NEWS.test(item.title))
-    .filter((item) => !only || only.test(item.title))
+    .filter((item) => !EXPLAINER.test(item.title) && (!only || only.test(item.title)))
     .sort(newest)
     .slice(0, max));
   return dedupe(picked.sort(newest)).slice(0, limit);
