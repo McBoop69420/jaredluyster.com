@@ -90,7 +90,8 @@
     return ((days / 29.530589) % 1 + 1) % 1;
   }
 
-  const SUMMER = ['watermelon', 'sailboats', 'fish'];
+  // Decorations that take turns, a week each.
+  const SUMMER = ['watermelon', 'sailboats', 'fish'], SEPTEMBER = ['schoolbuses', 'footballs', 'apples', 'corn'];
 
   // What the cottage and the pine are dressed for: a holiday, or else the season.
   function holidayOn(date) {
@@ -107,9 +108,10 @@
     if (between(0, 2, 2, 3)) return 'winter';
     if (between(2, 18, 4, 31)) return 'spring';
     if (between(5, 1, 5, 30)) return 'june';
-    // Summer's take turns, a week each, from the day after July 4.
-    if (between(6, 5, 7, 31)) return SUMMER[Math.floor(Math.round((today - new Date(year, 6, 5)) / 86400000) / 7) % SUMMER.length];
-    return 'apples';
+    const weeksSince = (month, day) => Math.floor(Math.round((today - new Date(year, month, day)) / 86400000) / 7);
+    if (between(6, 5, 7, 31)) return SUMMER[weeksSince(6, 5) % SUMMER.length];
+    // September, whose last turn runs to the end of the month.
+    return SEPTEMBER[Math.min(weeksSince(8, 1), SEPTEMBER.length - 1)];
   }
 
   // Forecasts to hold for checking a look (see `force`).
@@ -170,7 +172,6 @@
   // the usual spots. pins hold up the streamers along the roof, or hang at pinsAt,
   // in one set of colours or taking turns through several. Dots are lights, and twinkle after dark.
   const DOT = ['x'], LEAF = ['.x', 'xx'];
-  const APPLE = ['.g.', 'xxx', 'xxx'];
   const PAPER = ['x', 'x'], run = (value, n) => Array(n).fill(value);   // one step of a paper streamer
   const THREAD = ['x'];   // one dot of a line or a stripe; unlike DOT, not a light
   const STAR = ['.x.', 'xxx', '.x.'];
@@ -189,20 +190,24 @@
   // A banner on the roof has room for four of these, 3 wide and 5 tall. Without a text it shows the new year.
   const GLYPHS = { B: 'xx.x.xxx.x.xxx.', R: 'xx.x.xxx.x.xx.x', ...['xxxx.xx.xx.xxxx', '.x.xx..x..x.xxx', 'xxx..xxxxx..xxx', 'xxx..xxxx..xxxx', 'x.xx.xxxx..x..x',
     'xxxx..xxx..xxxx', 'xxxx..xxxx.xxxx', 'xxx..x..x..x..x', 'xxxx.xxxxx.xxxx', 'xxxx.xxxx..xxxx'] };
+  // A row of shapes hung from a line under the roof, with the pine left bare.
+  const FOUR = [5, 13, 21, 29], FIVE = [6, 12, 18, 24, 31];
+  const hung = (shape, colors, xs, line = '#f5f5f5') => ({ eave: [THREAD, line], eaveAt: EDGE, pins: [shape, colors], pinsAt: xs.map((x) => [x, 37]) });
   const RAINBOW = ['#e8143c', '#ffd450', '#1fb545', '#2f6bff'];
   const DECOR = {
     winter: { banner: { text: 'BRRR', paper: '#f5f5f5', ink: '#2f6bff' }, ...streamers('#2f6bff', '#f5f5f5', '#2fd0d6') },
-    spring: { eave: [THREAD, '#f5f5f5'], eaveAt: EDGE, pinsAt: [6, 12, 18, 24, 31].map((x) => [x, 37]),
-      pins: [['..r..', '.rrr.', 'rxxxr', '.xkx.', '.xxx.'], ['#e8143c', '#2f6bff', '#8a3ffc', '#ff7a1a', '#1fb545'].map((r) => ({ r, x: '#fff0c2', k: '#151520' }))] },
-    watermelon: { eave: [THREAD, '#f5f5f5'], eaveAt: EDGE, pinsAt: [5, 13, 21, 29].map((x) => [x, 37]),
-      pins: [['rrrrrrr', 'rkrrrkr', 'wrrkrrw', 'gwwwwwg', '.ggggg.'], { r: '#ff3b5c', k: '#151520', w: '#d8f5b0', g: '#1f9a3a' }] },
-    sailboats: { eave: [THREAD, '#ece4d0'], eaveAt: EDGE, pinsAt: [6, 12, 18, 24, 31].map((x) => [x, 37]),
-      pins: [['..s..', '.wsc.', 'wwscc', '..s..', 'hhhhh', '.hhh.'], [['#ff4c4c', '#2f6bff'], ['#1fc8c0', '#e8143c'], ['#ffd450', '#1fb545'], ['#8a3ffc', '#ff5fa2'], ['#ff8a1e', '#2f6bff']]
-        .map(([c, h]) => ({ c, h, s: '#5a3214', w: '#f5f5f5' }))] },
-    fish: { eave: [THREAD, '#f5f5f5'], eaveAt: EDGE, pinsAt: [5, 13, 21, 29].map((x) => [x, 37]),
-      pins: [['..xx...', '.xxxx.x', 'xkxoxxx', '.xxxx.x', '..xx...'], [['#ff8a1e', '#f5f5f5'], ['#2f6bff', '#ffd450'], ['#ff5fa2', '#f5f5f5'], ['#1fb545', '#ffd450']].map(([x, o]) => ({ x, o, k: '#151520' }))] },
-    apples: { eave: [LEAF, '#8ccf3a', '#ffc23d', '#4fae3a'], tree: [APPLE, '#ff3b30', '#e01f2d'], door: [WREATH, { x: '#8ccf3a', o: '#ff3b30' }],
-      yard: [['.r.r.', 'rrrrr', 'bbbbb', '.bbb.'], { r: '#ff3b30', b: '#c5803e' }] },
+    spring: hung(['..r..', '.rrr.', 'rxxxr', '.xkx.', '.xxx.'],
+      ['#e8143c', '#2f6bff', '#8a3ffc', '#ff7a1a', '#1fb545'].map((r) => ({ r, x: '#fff0c2', k: '#151520' })), FIVE),
+    watermelon: hung(['rrrrrrr', 'rkrrrkr', 'wrrkrrw', 'gwwwwwg', '.ggggg.'], { r: '#ff3b5c', k: '#151520', w: '#d8f5b0', g: '#1f9a3a' }, FOUR),
+    sailboats: hung(['..s..', '.wsc.', 'wwscc', '..s..', 'hhhhh', '.hhh.'],
+      [['#ff4c4c', '#2f6bff'], ['#1fc8c0', '#e8143c'], ['#ffd450', '#1fb545'], ['#8a3ffc', '#ff5fa2'], ['#ff8a1e', '#2f6bff']].map(([c, h]) => ({ c, h, s: '#5a3214', w: '#f5f5f5' })), FIVE, '#ece4d0'),
+    fish: hung(['..xx...', '.xxxx.x', 'xkxoxxx', '.xxxx.x', '..xx...'],
+      [['#ff8a1e', '#f5f5f5'], ['#2f6bff', '#ffd450'], ['#ff5fa2', '#f5f5f5'], ['#1fb545', '#ffd450']].map(([x, o]) => ({ x, o, k: '#151520' })), FOUR),
+    schoolbuses: hung(['yyyyyy.', 'ywywyw.', 'yyyyyyy', 'kkkkkkk', 'yyyyyyr', '.k..k..'], { y: '#ffb81e', w: '#a3e2fd', k: '#151520', r: '#ff4c4c' }, FOUR),
+    footballs: hung(['...bbb...', '.wbbbbbw.', 'bwbwwwbwb', '.wbbbbbw.', '...bbb...'], { b: '#6b2a0c', w: '#f5f5f5' }, [5, 16, 27]),
+    apples: hung(['..sg.', 'xxsxx', 'xwxxx', 'xxxxx', '.x.x.'],
+      ['#e8143c', '#7ed321', '#e8143c', '#ffc21e', '#e8143c'].map((x) => ({ x, w: '#f5f5f5', s: '#5a3214', g: '#1fb545' })), FIVE),
+    corn: hung(['..y..', '.yoy.', '.oyo.', 'gyoyg', 'ggogg', '.ggg.'], { y: '#ffd450', o: '#f0a81e', g: '#3fae4a' }, FIVE),
     christmas: { eave: [DOT, '#ff4e3d', '#ffd450', '#3fe865', '#5cb1ff'], tree: [DOT, '#ff4e3d', '#ffd450', '#5cb1ff', '#ff8bd0'],
       top: [STAR, { x: '#ffd450' }], door: [WREATH, { x: '#2f9a45', o: '#ff3b30' }] },
     newyear: { banner: { paper: '#f5f5f5', ink: '#d4145a' }, ...streamers('#ffd450', '#ff3d8b', '#2fd0d6'), top: [STAR, { x: '#ffd450' }] },

@@ -117,7 +117,8 @@ test("the cottage and pine are dressed by the calendar", () => {
     [2027, 3, 17, "stpatrick"], [2027, 3, 18, "spring"], [2027, 3, 28, "spring"], [2027, 5, 1, "spring"],
     [2027, 5, 31, "spring"], [2027, 6, 1, "june"], [2027, 6, 26, "june"], [2027, 6, 27, "july4"], [2027, 7, 4, "july4"], [2027, 7, 5, "watermelon"], [2027, 7, 11, "watermelon"], [2027, 7, 12, "sailboats"],
     [2027, 7, 19, "fish"], [2027, 7, 25, "fish"], [2027, 7, 26, "watermelon"], [2028, 7, 12, "sailboats"], [2027, 8, 31, "fish"],
-    [2027, 9, 1, "apples"], [2027, 9, 30, "apples"], [2027, 10, 1, "halloween"], [2027, 10, 31, "halloween"],
+    [2027, 9, 1, "schoolbuses"], [2027, 9, 7, "schoolbuses"], [2027, 9, 8, "footballs"],
+    [2027, 9, 15, "apples"], [2027, 9, 22, "corn"], [2027, 9, 30, "corn"], [2027, 10, 1, "halloween"], [2027, 10, 31, "halloween"],
     // Thanksgiving: November 25, 2027 and November 23, 2028.
     [2027, 11, 1, "harvest"], [2027, 11, 25, "harvest"], [2027, 11, 26, "christmas"], [2028, 11, 23, "harvest"], [2028, 11, 24, "christmas"]
   ]) assert.equal(on(y, m, d), holiday, `${y}-${m}-${d}`);
@@ -128,13 +129,13 @@ test("every day of the year is dressed for something", () => {
   for (let day = new Date(2026, 0, 1, 12); day.getFullYear() < 2036; day.setDate(day.getDate() + 1)) {
     const holiday = holidayOn(day);
     assert.ok(holiday, day.toDateString());
-    if (holiday === "apples") assert.equal(day.getMonth(), 8, day.toDateString());
+    if (["schoolbuses", "footballs", "apples", "corn"].includes(holiday)) assert.equal(day.getMonth(), 8, day.toDateString());
   }
 });
 
 test("every holiday draws, day and night", () => {
   const ctx = { fillRect: (x, y) => assert.ok(Number.isInteger(x) && Number.isInteger(y)), set fillStyle(v) { assert.ok(v); } };
-  for (const holiday of ["newyear", "winter", "valentine", "stpatrick", "spring", "june", "july4", "watermelon", "sailboats", "fish", "apples", "halloween", "harvest", "christmas"]) {
+  for (const holiday of ["newyear", "winter", "valentine", "stpatrick", "spring", "june", "july4", "watermelon", "sailboats", "fish", "schoolbuses", "footballs", "apples", "corn", "halloween", "harvest", "christmas"]) {
     for (const sky of ["day", "night"]) {
       const s = at(12, { force: [sky, "clear", holiday] });
       assert.equal(s.holiday, holiday);
