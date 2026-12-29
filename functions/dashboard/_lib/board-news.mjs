@@ -34,6 +34,7 @@ const LOCAL_DROP = /\b(shoot\w*|shot|stabb\w*|murder\w*|homicide|kill\w*|dead|di
 const ROAD_SHUT = /\b(road|lanes?|highway|interstate|I-\d+|street|bridge)\b.*\b(closed|closes|closure|shut|blocked|reopens?)\b|\b(closed|closes|closure|shuts?|blocked|reopens?)\b.*\b(road|lanes?|highway|interstate|I-\d+|street|bridge)\b/i;
 const LOCAL_USEFUL = /\b(weather|snow\w*|ice|icy|freez\w*|cold|heat|storms?|flood\w*|tornado\w*|winds?|outages?|earthquake|traffic|roads?|lanes?|detours?|construction|bridge|I-64|I-75|New Circle|closed|closures?|closing|reopen\w*|schools?|FCPS|library|parks?|council|mayor|city of|water|sewer|billing|utility|utilities|trash|recycl\w*|tax(es)?|Lextran|airport|opens?|opening|events?|festival|parade|concert|fireworks|things to do|free|hospital|blood|vaccin\w*|recall\w*|election|voters?|voting|budget|restaurants?|downtown|shortage)\b/i;
 const NEARBY = /\b(Lexington|Fayette|LFUCG|Bluegrass|Central Kentucky)\b/i;
+export const NAMES_KENTUCKY = /\b(Kentucky\w*|Ky\.?|KY|Beshear|Frankfort|Lexington|Fayette|Bluegrass)\b/;
 // Kentucky towns too far off for their services and events to matter here.
 const FAR = /\b(Louisville|Jefferson County|Middlesboro|Corbin|London|Pikeville|Paducah|Bowling Green|Owensboro|Hopkinsville|Ashland|Covington|Knox County|Laurel County|(Western|Eastern|Northern|Southern) Kentucky|Tennessee|Cincinnati)\b/i;
 
@@ -42,7 +43,7 @@ const FAR = /\b(Louisville|Jefferson County|Middlesboro|Corbin|London|Pikeville|
 const CRIME = /\b(shooting|shooter|gunman|gunmen|gunfire|shot (dead|and killed)|shoots|stabb\w*|murder\w*|homicide|manslaughter|slaying|rap(e|ed|ist)|sexual(ly)? (assault|abuse)\w*|sex (crimes?|offen\w*|traffick\w*)|kidnap\w*|abduct\w*|robb(ed|ery|eries|ers?)|burglar\w*|carjack\w*|arson\w*|serial killer|killer|suspects?|manhunt|arrested|charged with|DNA evidence)\b/i;
 
 // Not a story of its own: programs, roundups, shopping, advice, lists.
-const NOT_NEWS = /\b(news brief|newsletter|podcast|deals?|discounts?|coupons?|gift guide|best price|tips for|simple ways|how to|what to know|what to expect|here's (what|how|why)|things to|to watch in|in memoriam|top picks|our picks|best .*(20\d\d|ever)|top \d+|\d+ best|the best|review|ranking|ranked|quiz|crossword|sweepstakes|charity drive|from the archives|release schedule|explained|cards to buy)\b|\. And, |\?$|^(watch|watch live|video|photos|in pictures|opinion|feature|replay|exclusive discounts)\b.{0,12}:|\$\d+ off|low price/i;
+const NOT_NEWS = /\b(news brief|newsletter|podcast|deals?|discounts?|coupons?|gift guide|best price|tips for|simple ways|how to|what to know|what to expect|here's (what|how|why)|things to|to watch in|in memoriam|top picks|our picks|best .*(20\d\d|ever)|top \d+|\d+ best|the best|review|ranking|ranked|quiz|crossword|sweepstakes|charity drive|from the archives|release schedule|explained|cards to buy)\b|\. And, |\?$|^(commentary|column|watch|watch live|video|photos|in pictures|opinion|feature|replay|exclusive discounts)\b.{0,12}:|\$\d+ off|low price/i;
 
 const STOP_WORDS = new Set(('a an and are as at be been but by for from had has have he her his how in into is it its more new '
   + 'no not now of off on or our out over said say says she than that the their them they this to up us was we were what when '
@@ -68,12 +69,13 @@ function dedupe(items) {
   });
 }
 
-export function pickLocal(items, now, limit = 5) {
+// Useful things first, nearest first, then state news (`item.state`, from the statewide outlets).
+export function pickLocal(items, now, limit = 6) {
   const kept = items
     .filter((item) => recent(item, now) && !NOT_NEWS.test(item.title))
     .filter((item) => !LOCAL_DROP.test(item.title) || ROAD_SHUT.test(item.title))
     .filter((item) => NEARBY.test(item.title) || !FAR.test(item.title))
-    .map((item) => ({ item, near: NEARBY.test(item.title) ? 1 : 0, useful: LOCAL_USEFUL.test(item.title) ? 2 : 0 }))
+    .map((item) => ({ item, near: NEARBY.test(item.title) ? 1 : 0, useful: LOCAL_USEFUL.test(item.title) ? 2 : item.state ? 1 : 0 }))
     .sort((a, b) => (b.near + b.useful) - (a.near + a.useful) || newest(a.item, b.item));
   const useful = kept.filter((entry) => entry.useful);
   // On a slow day, other news from around town rather than an empty section.

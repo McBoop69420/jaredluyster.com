@@ -4,7 +4,7 @@
 // cooldowns, last-good RSS items, MLB details) lasts as long as the isolate does, which is a
 // best-effort optimisation only; the HTTP caching lives in index.ts.
 
-import { TABLETOP_NEWS, TEAM_FEEDS, interleave, pickBig, pickLocal, pickTeams, pickTopics } from './board-news.mjs';
+import { NAMES_KENTUCKY, TABLETOP_NEWS, TEAM_FEEDS, interleave, pickBig, pickLocal, pickTeams, pickTopics } from './board-news.mjs';
 
 const DEFAULT_FETCH_TIMEOUT_MS = 15 * 1000;
 const DEFAULT_FETCH_HEADERS = { 'User-Agent': 'Mozilla/5.0' };
@@ -1175,23 +1175,27 @@ const LOCAL_STATIONS = {
     { id: 'fox56', name: 'FOX 56', url: 'https://fox56news.com/news/local/feed/' },
     { id: 'weku',  name: 'WEKU',   url: 'https://www.weku.org/news.rss' },
     { id: 'uknow', name: 'UKNow',  url: 'https://uknow.uky.edu/rss.xml' },
+    // `state`: also carries national stories, so only the ones naming Kentucky count.
+    { id: 'wuky',    name: 'WUKY',             url: 'https://www.wuky.org/news.rss', state: true },
+    { id: 'kytoday', name: 'Kentucky Today',   url: 'https://www.kentuckytoday.com/search/?f=rss&t=article&l=25&s=start_time&sd=desc', state: true },
+    { id: 'lantern', name: 'Kentucky Lantern', url: 'https://kentuckylantern.com/feed/', state: true },
   ],
 };
 
 // Everything recent from each station; the board picks the useful ones.
 async function fetchStationNews(stations) {
   const results = await fetchRssFeeds(stations, {
-    itemsPerFeed: 40,
+    itemsPerFeed: (feed) => feed.state ? 25 : 40,
     transform: (feed, items) => items
-      .filter((item) => !LOCAL_NEWS_NOISE.test(item.title))
+      .filter((item) => !LOCAL_NEWS_NOISE.test(item.title) && (!feed.state || NAMES_KENTUCKY.test(item.title)))
       .sort(newestFirst)
-      .map((item) => ({ ...item, source: feed.name }))
+      .map((item) => ({ ...item, source: feed.name, state: Boolean(feed.state) }))
   });
   return Object.values(results).map((feed) => feed.items);
 }
 
 // Sources only the board's headlines use (board-news.mjs). A Worker on the free plan gets 50
-// fetches a request, and /news makes about 40: take one out before adding another.
+// fetches a request, and /news makes about 43: take one out before adding another.
 const BOARD_FEEDS = [
   { id: 'cbs',       name: 'CBS News',     url: 'https://www.cbsnews.com/latest/rss/main' },
   { id: 'bbc',       name: 'BBC',          url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },

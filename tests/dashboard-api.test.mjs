@@ -228,6 +228,15 @@ test("board local news is useful things nearby, not crime, crashes or funerals",
   ], NOW)), ["Lexington Public Library shows free movies over winter break", "I-75 lanes closed after crash near Georgetown"]);
 });
 
+test("board local news puts state news after useful things nearby, without commentary", () => {
+  assert.deepEqual(titles(picks.pickLocal([
+    story("Kentucky lawmakers plan to tackle data centers", 1, { state: true }),
+    story("Commentary: Kentucky cards kids at the vape counter", 1, { state: true }),
+    story("Man brings old playground pieces back to life"),
+    story("Lexington road construction starts", 5),
+  ], NOW)), ["Lexington road construction starts", "Kentucky lawmakers plan to tackle data centers"]);
+});
+
 test("board big news is what several outlets run, once each, without programs or advice", () => {
   const big = picks.pickBig([
     { name: "NPR", items: [story("Morning news brief"), story("U.N. Security Council to hold emergency meeting on Cuba", 5), story("Snails are selective"), story("Quake strikes Chile coast", 4)] },
