@@ -32,7 +32,7 @@ radar tiles for a day), so a screen refreshing constantly costs the upstreams on
   see the note above `DASHBOARD_RADAR_ART_LAYERS` in `js/dashboard-weather.js`.
 - `data/us-cities.json` (GeoNames cities over 5,000 people) names places and finds nearby towns
   without a geocoder; Nominatim is only a fallback for points far from any listed city.
-- The bird of the day's photo comes from Wikipedia, team logos come from ESPN's CDN and the moon phase from icalendar37.net, both loaded by the
+- The bird of the day's photos come from Wikipedia, team logos come from ESPN's CDN and the moon phase from icalendar37.net, both loaded by the
   visitor's browser.
 - Local preview: `npx wrangler pages dev .` from the repo root, then open
   `http://dashboard.localhost:8788/`.
@@ -54,8 +54,9 @@ radar leaves the board and the words and bird of the day take its place; it come
 ## Words and bird of the day
 
 The lists are in `js/daily.js`, and the date alone picks from them. The birds are ones seen around
-Lexington that month. Each one's photo and its credit come from its Wikipedia page, so a new bird's name
-must be a page title there. The
+Lexington that month. Each has a handful of photos in `js/bird-photos.js` (file names on Wikimedia Commons),
+and a different one goes up each time the bird's turn comes round. A bird with none there gets the photo on
+its Wikipedia page, so a new bird's name must be a page title there. The
 Japanese word shows its hiragana, sound and meaning together, in a font (Klee One) from Google Fonts.
 With the radar up they all take turns with the two forecasts, above it.
 

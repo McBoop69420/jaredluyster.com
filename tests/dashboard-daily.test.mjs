@@ -14,6 +14,17 @@ test("nothing is listed twice, and it all fits its card", () => {
   for (const [name, months, note] of BIRDS) assert.ok(name.length <= 25 && months.length && note.length <= 34, name);
 });
 
+test("every bird has several photos, none shared with another", () => {
+  const photos = createRequire(import.meta.url)("../dashboard/js/bird-photos.js");
+  assert.deepEqual(Object.keys(photos).sort(), BIRDS.map(([name]) => name).sort());
+  for (const [name, files] of Object.entries(photos)) {
+    assert.ok(files.length >= 4 && files.length <= 50, name);
+    for (const file of files) assert.match(file, /^[^|]+\.(jpe?g|png)$/i);
+  }
+  const all = Object.values(photos).flat();
+  assert.equal(new Set(all).size, all.length);
+});
+
 test("every word comes round before any repeats", () => {
   assert.equal(new Set(days(WORDS.length).map((d) => wordOn(d).word)).size, WORDS.length);
 });

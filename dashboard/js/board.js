@@ -237,33 +237,45 @@ function renderBoardForecast() {
     : '<div class="board-empty">Loading forecast…</div>');
 }
 
-// The word and bird of the day (js/daily.js). The bird's photo is the one on its
-// Wikipedia page, looked up once a day; until it is here, or if it can't be had,
-// the name and note stand alone.
+// The word and bird of the day (js/daily.js). The bird's photos are the
+// ones listed for it in js/bird-photos.js, or failing that the one on its Wikipedia
+// page, looked up once a day; until they are here, or if they can't be had, the name
+// and note stand alone.
 // The Pi may have no Japanese font, so the Japanese word brings its own. Added from
 // here so the board never waits for it.
 document.head.insertAdjacentHTML('beforeend',
   '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Klee+One:wght@600&display=swap">');
 
 var BOARD_BIRD_RETRY_MS = 5 * 60 * 1000;
-var boardBird = { name: null, photo: null, askedAt: 0 };
+var boardBird = { name: null, photos: [], askedAt: 0 };
+var boardBirdTurn = Math.floor(Math.random() * 1000);   // which photo is up; moves on each time the bird leaves
 
-async function fetchBoardBirdPhoto(name) {
+async function fetchBoardBirdPhotos(name) {
   const ask = async (params) => {
     const query = new URLSearchParams({ action: 'query', format: 'json', formatversion: 2, origin: '*', redirects: 1, ...params });
     const response = await fetch(`https://en.wikipedia.org/w/api.php?${query}`);
-    return (await response.json()).query.pages[0];
+    return (await response.json()).query.pages;
   };
-  const page = await ask({ prop: 'pageimages', piprop: 'name|thumbnail', pithumbsize: 960, titles: name });
-  if (!page.thumbnail) return null;
-  const file = await ask({ prop: 'imageinfo', iiprop: 'extmetadata', iiextmetadatafilter: 'Artist|LicenseShortName', titles: `File:${page.pageimage}` });
-  const about = file.imageinfo?.[0]?.extmetadata || {};
-  // The photographer comes as html, often a link.
-  const artist = new DOMParser().parseFromString(about.Artist?.value || '', 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
-  return {
-    url: page.thumbnail.source,
-    credit: ['Photo', artist, about.LicenseShortName?.value, 'Wikipedia'].filter(Boolean).join(' · ')
-  };
+  let files = (typeof BirdPhotos === 'object' && BirdPhotos[name]) || [];
+  if (!files.length) {
+    const [page] = await ask({ prop: 'pageimages', piprop: 'name', titles: name });
+    if (!page.pageimage) return [];
+    files = [page.pageimage];
+  }
+  const pages = await ask({
+    prop: 'imageinfo', iiprop: 'url|extmetadata', iiurlwidth: 960, iiextmetadatafilter: 'Artist|LicenseShortName',
+    titles: files.map((file) => `File:${file}`).join('|')
+  });
+  // One that has since been deleted or renamed has no imageinfo.
+  return pages.filter((page) => page.imageinfo?.[0]?.thumburl).map(({ imageinfo: [info] }) => {
+    const about = info.extmetadata || {};
+    // The photographer comes as html, often a link.
+    const artist = new DOMParser().parseFromString(about.Artist?.value || '', 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
+    return {
+      url: info.thumburl,
+      credit: ['Photo', artist, about.LicenseShortName?.value, 'Wikipedia'].filter(Boolean).join(' · ')
+    };
+  });
 }
 
 function renderBoardDaily() {
@@ -286,16 +298,16 @@ function renderBoardDaily() {
     </div>`);
 
   const { name, note } = Daily.birdOn(new Date());
-  if (boardBird.name !== name) boardBird = { name, photo: null, askedAt: 0 };
-  if (!boardBird.photo && Date.now() - boardBird.askedAt > BOARD_BIRD_RETRY_MS) {
+  if (boardBird.name !== name) boardBird = { name, photos: [], askedAt: 0 };
+  if (!boardBird.photos.length && Date.now() - boardBird.askedAt > BOARD_BIRD_RETRY_MS) {
     const bird = boardBird;
     bird.askedAt = Date.now();
-    fetchBoardBirdPhoto(name).then((photo) => {
-      bird.photo = photo;
+    fetchBoardBirdPhotos(name).then((photos) => {
+      bird.photos = photos;
       renderBoardDaily();
-    }).catch((error) => console.warn('[Board] bird photo failed:', error));
+    }).catch((error) => console.warn('[Board] bird photos failed:', error));
   }
-  const photo = boardBird.photo;
+  const photo = boardBird.photos[boardBirdTurn % boardBird.photos.length];
   boardSet('.board-bird .board-body', `
     ${photo ? `<img src="${boardEscape(photo.url)}" alt="">` : ''}
     <div class="board-bird-label">${boardTag('Bird of the day')}<b ${fit(name, 40, 850)}>${boardEscape(name)}</b><span ${fit(note, 30, 820)}>${boardEscape(note)}</span>${photo ? `<small>${boardEscape(photo.credit)}</small>` : ''}</div>`);
@@ -305,6 +317,8 @@ function renderBoardDaily() {
 // the tile above it. With no radar there are two places: the forecasts take turns in
 // the upper one, and the words and the bird in the lower.
 function renderBoardOutlook() {
+  const bird = document.querySelector('.board-bird');
+  const birdWasUp = !bird.hidden;
   const turn = Math.floor(Date.now() / BOARD_OUTLOOK_ROTATE_MS);
   const dry = document.getElementById('board').classList.contains('is-dry');
   const forecasts = ['.board-hourly', '.board-forecast'];
@@ -314,6 +328,11 @@ function renderBoardOutlook() {
   });
   if (dry) { takeTurns(forecasts); takeTurns(daily); }
   else takeTurns([...forecasts, ...daily]);
+  // Its next photo goes in as it leaves, so that has loaded by its next turn.
+  if (birdWasUp && bird.hidden) {
+    boardBirdTurn++;
+    renderBoardDaily();
+  }
 }
 
 // Followed teams' leagues, fetched unfiltered: the main feed keeps only top-25
