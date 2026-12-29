@@ -175,3 +175,15 @@ test("the moon is round, all lit when full and all dark when new", () => {
   assert.equal(moon(0.5).length, 141);   // rows of 5, 9, 11, seven of 13, 11, 9 and 5
   assert.ok(moon(0.25).every((x) => x >= 0) && moon(0.75).every((x) => x <= 0));
 });
+
+test("the sign on the roof complains below 32 and above 85", () => {
+  const sign = (temp, day = new Date(2027, 1, 10, 13)) => at(13, { temp, date: day }).sign;
+  assert.equal(sign(31), "cold");
+  assert.equal(sign(32), null);
+  assert.equal(sign(85), null);
+  assert.equal(sign(86), "heat");
+  assert.equal(sign(null), null);
+  assert.equal(sign(20, new Date(2026, 11, 28, 13)), null);   // the year stays up at New Year
+  const ctx = { fillRect: (x, y) => assert.ok(Number.isInteger(x) && Number.isInteger(y)), set fillStyle(v) { assert.ok(v); } };
+  for (const look of ["icy", "hot"]) draw(ctx, at(13, { force: [look, "clear", "fish"] }), 9, 0);
+});
