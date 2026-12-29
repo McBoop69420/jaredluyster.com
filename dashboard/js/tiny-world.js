@@ -67,9 +67,12 @@
   // Months when there are flowers out: March to November.
   const isGrowing = (month) => month >= 2 && month <= 10;
 
+  // Months when there are leaves to rake: October and November.
+  const isFall = (month) => month === 9 || month === 10;
+
   // What the wizard does. In order: bed from 11 to 6, what is falling now, what is
   // on its way, then the day's routine.
-  function activityFor({ hour, weather, sky, temp, wind, ahead }) {
+  function activityFor({ hour, weather, sky, temp, wind, ahead, fall }) {
     const { next, dryIn } = ahead;
     const now = isNumber(temp) ? Number(temp) : null;
     if (hour >= 23 || hour < 6) return 'sleep';
@@ -83,6 +86,7 @@
     if (wind >= 18 && !evening) return 'kite';
     if (hour < 10) return 'coffee';
     if (evening) return sky === 'night' && weather === 'clear' ? 'telescope' : 'fire';
+    if (fall && (now === null || now >= 40)) return 'rake';
     return now === null || now >= 50 ? 'garden' : 'fire';
   }
 
@@ -160,7 +164,7 @@
       weather,
       amount: forced ? 2 : amountOf(icon),
       wind: speed,
-      activity: activityFor({ hour, weather, sky: look, temp: degrees, wind: speed, ahead }),
+      activity: activityFor({ hour, weather, sky: look, temp: degrees, wind: speed, ahead, fall: force.includes('fall') || isFall(date.getMonth()) }),
       cold: known ? Number(degrees) <= 45 : weather === 'snow',
       freezing: known && Number(degrees) <= 32,
       thaw: known && Number(degrees) > 34,
@@ -330,6 +334,9 @@
     const turned = walking ? false : Math.floor((u - STROLL) / 12) % 2 === 1;
     return { x: 38 + (back ? 32 - along : along), left: back !== turned, walking };
   }
+
+  // Raking: the pile grows, he jumps into it, sits a while, and hops out of what is left.
+  const RAKED = 200, READY = 212, LANDED = 222, OUT = 278, BACK = 286, RAKING = 300;   // the frame each part ends on
 
   // Places are given as on the NORMAL canvas: the view runs from `left`, and what
   // stands at the pine's end is `far` further on.
@@ -593,6 +600,60 @@
       box(x - 5, 50, 5, 4, '#7e9db9');
       box(x - 7, 49, 2, 1, '#7e9db9');
       for (let i = 0; i < 3; i++) box(x - 8 - i, 50 + ((frame + i * 2) % 4), 1, 1, '#7fc9ff');
+    } else if (s.activity === 'rake') {
+      const t = frame % RAKING, spot = 37, middle = 54;
+      const leaf = (i) => FALL[(i * 7 + (i >> 2)) % FALL.length];
+      const full = t < RAKED ? t / RAKED : t < LANDED ? 1 : t < OUT ? 0.7 : t < BACK ? 0.4 : 0;   // the pile
+      // Leaves lying about, fewer as the pile grows, and a few still coming down.
+      const loose = Math.round(30 * (1 - full));
+      for (let i = 0; i < loose; i++) box(36 + (i * 17) % 43, 54 + (i * 5) % 7, 1 + i % 2, 1, leaf(i));
+      for (let i = 0; i < 5 * times; i++) {
+        const y = (i * 19 + frame * 0.5) % (GROUND + 4);
+        box(across(i * 31 + Math.sin((frame + i * 11) / 7) * 3 + y * (0.2 + lean * 0.4)), y, 2, 1, leaf(i));
+      }
+      const pile = () => {
+        const high = Math.round(8 * full), wide = 3 + 6 * full;
+        for (let k = 0; k < high; k++) {
+          const half = Math.round(wide * Math.sqrt(1 - (k / high) ** 2));
+          for (let dx = -half; dx <= half; dx++) box(middle + dx, 57 - k, 1, 1, leaf(dx + 20 + k * 3));
+        }
+      };
+      const hop = (from, to, u) => sprite(WIZARD, Math.round(from + (to - from) * u), 44 - Math.round(Math.sin(u * Math.PI) * 12), colors);
+      if (t < RAKED) {
+        pile();
+        const pull = [0, 1, 2, 3, 3, 2, 1, 0][(t >> 1) % 8], head = spot + 10 + pull;
+        sprite(WIZARD, spot, 44, colors);
+        for (let i = 0; i <= 8; i++) box(spot + 5 + (head - spot - 5) * i / 8, 49 + i * 0.8, 1, 1, '#a0622c');
+        box(head - 1, 56, 4, 1, '#a7bcda');
+        [-1, 1].forEach((tooth) => box(head + tooth, 57, 1, 1, '#a7bcda'));
+        box(spot + 7, 51, 2, 1, colors.s);
+        if (pull > 1) [[2, 54], [4, 53], [3, 55]].forEach(([dx, y], i) => box(head + dx, y - pull % 2, 1, 1, leaf(i + (t >> 4))));
+      } else {
+        // The rake waits, stood in the ground.
+        box(spot - 1, 44, 1, 13, '#a0622c');
+        box(spot - 3, 42, 5, 1, '#a7bcda');
+        [-3, -1, 1].forEach((tooth) => box(spot + tooth, 41, 1, 1, '#a7bcda'));
+        if (t < READY) {
+          pile();
+          sprite(WIZARD, spot, 44 - (t % 4 < 2 ? 1 : 0), colors);
+        } else if (t < LANDED) {
+          pile();
+          hop(spot, middle - 5, (t - READY) / (LANDED - READY));
+        } else if (t < OUT) {
+          // Up to his beard in it, with a leaf on his hat.
+          const y = 44 - (t % 16 < 8 ? 0 : 1);
+          sprite(WIZARD.slice(0, 12), middle - 5, y, colors);
+          box(middle - 2, y + 1, 2, 1, FALL[1]);
+          pile();
+          const age = t - LANDED;
+          if (age < 14) for (let i = 0; i < 18; i++) {
+            box(middle + (i - 8.5) * age * 0.22, 50 - age * (1.6 + (i * 5) % 7 * 0.25) + age * age * 0.17, 2 - i % 2, 1, leaf(i));
+          }
+        } else if (t < BACK) {
+          hop(middle - 5, spot, (t - OUT) / (BACK - OUT));
+          pile();
+        } else sprite(WIZARD, spot, 44, colors);
+      }
     } else if (s.activity === 'telescope') {
       wizard(41);
       for (let i = 0; i < 9; i++) box(51 + i, 47 - i * 0.6, 2, 3, '#e0a739');

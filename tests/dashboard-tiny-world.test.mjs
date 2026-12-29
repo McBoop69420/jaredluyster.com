@@ -97,6 +97,22 @@ test("in a thunderstorm the wizard catches lightning, except in bed", () => {
   }
 });
 
+test("on fall afternoons the wizard rakes leaves", () => {
+  const on = (month, hour, extra) => does(hour, { date: new Date(2027, month - 1, 20, hour), ...extra });
+  assert.equal(on(10, 13), "rake");
+  assert.equal(on(11, 13, { temp: 42 }), "rake");
+  assert.equal(on(11, 13, { temp: 39 }), "fire");
+  assert.equal(on(9, 13), "garden");
+  assert.equal(on(12, 13), "garden");
+  assert.equal(on(10, 8), "coffee");
+  assert.equal(on(10, 18), "fire");
+  assert.equal(on(10, 13, { wind: 22 }), "kite");
+  assert.equal(on(10, 13, { hourly: forecast({ 3: { icon: 11, chance: 70 } }) }), "laundry");
+  // The whole round: raking, the jump, sitting in the pile and hopping out.
+  const ctx = { fillRect: (x, y) => assert.ok(Number.isInteger(x) && Number.isInteger(y)), set fillStyle(v) { assert.ok(v); } };
+  for (let frame = 0; frame < 320; frame++) draw(ctx, at(13, { force: ["day", "mild", "fall"] }), frame, 0, WIDE);
+});
+
 test("rain that is unlikely or past 12 hours changes nothing", () => {
   assert.equal(lookAhead(forecast({ 3: { icon: 11, chance: 30 }, 14: { icon: 11, chance: 90 } })).next, null);
   assert.equal(does(13, { hourly: forecast({ 3: { icon: 11, chance: 30 } }) }), "garden");
@@ -131,7 +147,7 @@ test("every look draws inside whole pixels", () => {
 test("the yard never changes with the scene", () => {
   const yard = [[20, 52, 12, 2], [60, 54, 9, 2], [80, 53, 6, 4], [90, 54, 3, 3], [94, 54, 3, 3], [92, 51, 3, 3]];
   const looks = ["day rainsoon", "day stormsoon", "day hot", "day windy", "day mild", "dawn clear", "dusk clear",
-    "night clear", "sleep clear", "day rain", "day rain ending", "day snow", "day snow ending", "day fog", "day storm"];
+    "night clear", "sleep clear", "day rain", "day rain ending", "day snow", "day snow ending", "day fog", "day storm", "day mild fall"];
   for (const look of looks) {
     const boxes = new Set();
     draw({ fillRect: (...box) => boxes.add(String(box)) }, at(12, { force: look.split(" ") }), 0, 0);
