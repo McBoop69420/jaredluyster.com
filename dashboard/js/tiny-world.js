@@ -104,7 +104,8 @@
     if (between(10, thanksgiving + 1, 11, 26)) return 'christmas';
     if (between(0, 2, 2, 3)) return 'winter';
     if (between(2, 18, 4, 31)) return 'spring';
-    return between(5, 1, 7, 31) ? 'summer' : 'apples';
+    if (between(5, 1, 5, 30)) return 'june';
+    return between(6, 1, 7, 31) ? 'summer' : 'apples';
   }
 
   // Forecasts to hold for checking a look (see `force`).
@@ -162,24 +163,28 @@
   // Holiday and seasonal dress. eave hangs along the roof and tree is hung on the pine: a small
   // shape and the colours it comes in. top goes on the pine, door on the door, and
   // yard on the grass by the step. eaveAt and treeAt say where to hang things, if not in
-  // the usual spots. pins hold up the streamers along the roof. Dots are lights, and twinkle after dark.
+  // the usual spots. pins hold up the streamers along the roof, or hang at pinsAt. Dots are lights, and twinkle after dark.
   const DOT = ['x'], FLAG = ['xxx', '.x.'], LEAF = ['.x', 'xx'];
   const BLOSSOM = ['.x.', 'xox', '.x.'];
   const LANTERN = ['.k.', 'xxx', 'xxx', '.k.'], APPLE = ['.g.', 'xxx', 'xxx'];
   const PAPER = ['x', 'x'], run = (value, n) => Array(n).fill(value);   // one step of a paper streamer
+  const THREAD = ['x'];   // one dot of a line or a stripe; unlike DOT, not a light
   const STAR = ['.x.', 'xxx', '.x.'];
   const WREATH = ['.xx.', 'x..x', 'x..x', '.oo.'];
   const PUMPKIN = ['..g..', '.ooo.', 'oyoyo', 'ooooo', '.ooo.'], GOURD = ['..g..', '.ooo.', 'ooooo', '.ooo.'];
-  // Paper streamers in three colours: a curve of each along the roof, and one round each tier of the pine.
+  // Where paper streamers go: three curves along the roof, and one round each tier of the pine.
+  const ROOFLINE = run(0, 31).map((_, i) => [5 + i, 36 + [0, 1, 2, 3, 3, 3, 3, 3, 2, 1][i % 10]]);
+  const TIERS = [[85, 31, 8], [84, 38, 10], [83, 45, 12]].flatMap(([x, y, n]) => run(0, n).map((_, i) => [x + i, y + Math.round(2 * Math.sin(i / (n - 1) * Math.PI / 2))]));
+  const tiers = (a, b, c) => [...run(a, 8), ...run(b, 10), ...run(c, 12)];
+  // Streamers in three colours, one to a curve and one to a tier.
   const streamers = (a, b, c) => ({
-    eave: [PAPER, ...run(a, 10), ...run(b, 10), ...run(c, 11)],
-    eaveAt: run(0, 31).map((_, i) => [5 + i, 36 + [0, 1, 2, 3, 3, 3, 3, 3, 2, 1][i % 10]]),
-    tree: [PAPER, ...run(a, 8), ...run(b, 10), ...run(c, 12)],
-    treeAt: [[85, 31, 8], [84, 38, 10], [83, 45, 12]].flatMap(([x, y, n]) => run(0, n).map((_, i) => [x + i, y + Math.round(2 * Math.sin(i / (n - 1) * Math.PI / 2))]))
+    eave: [PAPER, ...run(a, 10), ...run(b, 10), ...run(c, 11)], eaveAt: ROOFLINE,
+    tree: [PAPER, ...tiers(a, b, c)], treeAt: TIERS
   });
   // A banner on the roof has room for four of these, 3 wide and 5 tall. Without a text it shows the new year.
   const GLYPHS = { B: 'xx.x.xxx.x.xxx.', R: 'xx.x.xxx.x.xx.x', ...['xxxx.xx.xx.xxxx', '.x.xx..x..x.xxx', 'xxx..xxxxx..xxx', 'xxx..xxxx..xxxx', 'x.xx.xxxx..x..x',
     'xxxx..xxx..xxxx', 'xxxx..xxxx.xxxx', 'xxx..x..x..x..x', 'xxxx.xxxxx.xxxx', 'xxxx.xxxx..xxxx'] };
+  const RAINBOW = ['#e8143c', '#ffd450', '#1fb545', '#2f6bff'];
   const DECOR = {
     winter: { banner: { text: 'BRRR', paper: '#f5f5f5', ink: '#2f6bff' }, ...streamers('#2f6bff', '#f5f5f5', '#2fd0d6') },
     spring: { eave: [BLOSSOM, '#ff9cc4', '#f5f5f5', '#c9a2ff'], tree: [BLOSSOM, '#ff9cc4', '#f5f5f5', '#c9a2ff'],
@@ -193,8 +198,12 @@
     newyear: { banner: { paper: '#f5f5f5', ink: '#d4145a' }, ...streamers('#ffd450', '#ff3d8b', '#2fd0d6'), top: [STAR, { x: '#ffd450' }] },
     valentine: { ...streamers('#ff5c9a', '#ff5c9a', '#ff5c9a'), pins: [['.x.x.', 'xxxxx', 'xxxxx', '.xxx.', '..x..'], { x: '#e8143c' }],
       top: [['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '...x...'], { x: '#e8143c' }] },
-    stpatrick: { eave: [FLAG, '#2fc24f', '#f5f5f5', '#ff9a2e'], tree: [DOT, '#ffd450', '#f5f5f5'],
-      top: [['.xxx.', '.ogo.', 'xxxxx'], { x: '#35d35a', o: '#14301c', g: '#ffd450' }], door: [['.xx.', 'xxxx', 'xxxx', '..x.'], { x: '#35d35a' }] },
+    stpatrick: { ...streamers('#ff8a1e', '#f5f5f5', '#ff8a1e'), eave: [THREAD, '#ffd450'], eaveAt: run(0, 32).map((_, i) => [5 + i, 36]),
+      pins: [['.xxx.', '.xxx.', '.kgk.', 'xxxxx'], { x: '#1fb545', k: '#151520', g: '#ffd450' }], pinsAt: [5, 11, 18, 25, 31].map((x) => [x, 37]),
+      top: [['..xxxxx..', '..xxxxx..', '..xxxxx..', '..kkgkk..', 'xxxxxxxxx'], { x: '#1fb545', k: '#151520', g: '#ffd450' }] },
+    june: { eave: [THREAD, ...RAINBOW.flatMap((color) => run(color, 31))], eaveAt: RAINBOW.flatMap((_, j) => ROOFLINE.map(([x, y]) => [x, y - 1 + j])),
+      tree: [THREAD, ...tiers('#e8143c', '#ffd450', '#2f6bff'), ...tiers('#ff8a1e', '#1fb545', '#8a3ffc')], treeAt: [...TIERS, ...TIERS.map(([x, y]) => [x, y + 1])],
+      top: [['..g.g..', '.ggggg.', 'kkkkkkk', '.kkkkk.', '.kkkkk.', '..kkk..'], { g: '#ffd450', k: '#151520' }] },
     july4: { eave: [FLAG, '#ff3b30', '#f5f5f5', '#3d6bff'], tree: [DOT, '#ff4e3d', '#f5f5f5', '#6f95ff'], top: [STAR, { x: '#f5f5f5' }] },
     halloween: { eave: [DOT, '#ff8a1e', '#b45cff'], tree: [DOT, '#ff8a1e', '#c07bff'],
       top: [['.xxx.', 'xkxkx', 'xxxxx', 'x.x.x'], { x: '#f5f5f5', k: '#151520' }], yard: [PUMPKIN, { o: '#ff7a1a', y: '#ffe250', g: '#2f7a35' }] },
@@ -341,7 +350,7 @@
       sprite(shape, x, y, { x: shades[(i + (shape === DOT && lamps ? frame >> 3 : 0)) % shades.length], o: '#ffd450', g: '#3fae4a', k: '#5a3520' }));
     const lights = decor.eave[0] === DOT;
     hang(decor.eave, decor.eaveAt || (lights ? [6, 10, 13, 17, 20, 24, 27, 31, 34].map((x, i) => [x, 36 + (i % 2)]) : [6, 11, 16, 21, 26, 31].map((x) => [x, 36])));
-    if (decor.pins) [3, 13, 23, 33].forEach((x) => sprite(decor.pins[0], x, 35, decor.pins[1]));
+    if (decor.pins) (decor.pinsAt || [[3, 35], [13, 35], [23, 35], [33, 35]]).forEach(([x, y]) => sprite(decor.pins[0], x, y, decor.pins[1]));
     if (decor.banner) {
       box(12, 29, 17, 7, decor.banner.paper);
       [...String(decor.banner.text || s.newYear)].forEach((glyph, i) => sprite(GLYPHS[glyph].match(/.../g), 13 + i * 4, 30, { x: decor.banner.ink }));
