@@ -198,6 +198,23 @@
       door: [WREATH, { x: '#ffa52e', o: '#d8401f' }], yard: [GOURD, { o: '#ff7a1a', g: '#2f7a35' }] }
   };
 
+  // The darker patches on the moon's face.
+  const MOON_SEAS = [
+    '.............',
+    '.............',
+    '....ooo......',
+    '...oooo.oo...',
+    '..ooo...ooo..',
+    '..oo.....oo..',
+    '..ooo........',
+    '...oo....o...',
+    '.............',
+    '......oo.....',
+    '.....oo......',
+    '.............',
+    '.............'
+  ];
+
   // A wizard, facing right: hat, face, beard, robe.
   const WIZARD = [
     '....hh....',
@@ -255,13 +272,14 @@
         for (let i = 0; i < 34 * times; i++) {
           if ((frame + i * 7) % 40 > 2) box(across(i * 37 + 11), (i * 23 + 3) % 34, 1, 1, i % 3 ? '#798ccc' : '#f5f5f5');
         }
-        // The moon in tonight's phase: lit from the right while waxing.
-        const r = 6, k = Math.cos(2 * Math.PI * s.moon);
-        for (let y = -r; y <= r; y++) {
-          const half = Math.round(Math.sqrt(r * r - y * y));
+        // The moon in tonight's phase: lit from the right while waxing. The unlit
+        // part is barely lighter than the sky.
+        const k = Math.cos(2 * Math.PI * s.moon);
+        for (let y = -6; y <= 6; y++) {
+          const half = Math.round(Math.sqrt(41 - y * y)), edge = k * (half + 0.5);
           for (let x = -half; x <= half; x++) {
-            const lit = s.moon < 0.5 ? x >= k * half : x <= -k * half;
-            box(80 + far + x, 12 + y, 1, 1, lit ? '#fbf1b9' : '#162146');
+            const lit = s.moon < 0.5 ? x >= edge : x <= -edge;
+            box(80 + far + x, 12 + y, 1, 1, !lit ? '#0a1335' : MOON_SEAS[y + 6][x + 6] === 'o' ? '#e0d194' : '#fbf1b9');
           }
         }
       } else {

@@ -158,3 +158,16 @@ test("the wide yard fills its canvas, and only the pine's end moves", () => {
     has(80 + 36 + 28, 53, 6, 4);    // the chopping block
   }
 });
+
+test("the moon is round, all lit when full and all dark when new", () => {
+  const moon = (phase) => {
+    const s = { ...at(21, { force: ["night", "clear"] }), moon: phase };
+    const ctx = { fillRect(x, y, w, h) { if (LIT.includes(this.fillStyle) && w === 1 && h === 1 && Math.hypot(x - 80, y - 12) < 7) lit.push(x - 80); } };
+    const LIT = ["#fbf1b9", "#e0d194"], lit = [];
+    draw(ctx, s, 0, 0);
+    return lit;
+  };
+  assert.equal(moon(0).length, 0);
+  assert.equal(moon(0.5).length, 141);   // rows of 5, 9, 11, seven of 13, 11, 9 and 5
+  assert.ok(moon(0.25).every((x) => x >= 0) && moon(0.75).every((x) => x <= 0));
+});
