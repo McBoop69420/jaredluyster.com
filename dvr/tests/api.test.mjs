@@ -448,7 +448,7 @@ test("reads the live show and finished ones since 12/14/26 from the Streams tab"
 
 test("loading the DVR adds live shows, newest first, and a removed one stays removed", async () => {
   let asked = 0;
-  globalThis.fetch = async () => { asked++; return new Response(streamsPage); };
+  globalThis.fetch = async (url) => { if (!String(url).includes("/youtubei/")) asked++; return new Response(streamsPage); };
   const e = env();
   const first = await (await call(e, "state")).json();
   assert.deepEqual(first.queue.items.map((i) => i.id), ["onairaaaaaa", "finished001", "finished002"]);
@@ -604,4 +604,37 @@ test("the latest episode from each other channel joins the queue once", async ()
   await call(e, `queue/${CATCH_UP[0].id}`, { method: "DELETE" });
   const again = await (await call(e, "state")).json();
   assert.equal(again.queue.items.length, CATCH_UP.length - 1);
+});
+
+test("release dates: stored from feeds, looked up for the rest, asked for once", async () => {
+  const id = "pasted00001";
+  const bucket = caughtUpR2();
+  const e = env({}, bucket);
+  let asked = 0;
+  const stub = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).includes("/youtubei/v1/player")) return stub(url, init);
+    asked++;
+    const { videoId } = JSON.parse(init.body);
+    if (videoId === "nodate00001") return Response.json({});
+    if (videoId === "broken00001") return new Response("", { status: 500 });
+    return Response.json({ microformat: { playerMicroformatRenderer: { publishDate: "2025-09-11T19:58:06-07:00" } } });
+  };
+  const added = await (await call(e, "queue", { method: "POST", body: { url: id } })).json();
+  assert.equal(added.item.published, "2025-09-12T02:58:06.000Z");
+
+  // Videos from before dates were kept, on a load that doesn't also check the channels.
+  const old = (i, more = {}) => ({ id: i, title: i, addedAt: "2026-12-20T00:00:00.000Z", ...more });
+  const queue = JSON.parse(bucket.store.get("queue.json").text);
+  queue.items = [old("older000001"), old("nodate00001"), old("broken00001"), old("watched0001", { watched: true }), old("episode0001", { show: "road-quest" })];
+  bucket.store.set("queue.json", { text: JSON.stringify(queue), etag: "x" });
+  await call(e, "state"); // checks the channels, so no dates yet
+  asked = 0;
+  const byId = async () => Object.fromEntries((await (await call(e, "state")).json()).queue.items.map((i) => [i.id, i.published]));
+  assert.deepEqual(await byId(), {
+    older000001: "2025-09-12T02:58:06.000Z", nodate00001: "2026-12-20T00:00:00.000Z", broken00001: "", watched0001: "", episode0001: "",
+  });
+  assert.equal(asked, 3);
+  await byId();
+  assert.equal(asked, 4); // only the one that failed is asked again
 });

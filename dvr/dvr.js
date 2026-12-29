@@ -113,7 +113,12 @@
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
   // ---------- render ----------
-  function unwatched() { return state.queue.items.filter(function (i) { return !i.watched; }); }
+  // Newest release first. One whose release date isn't known yet goes by when it was added.
+  function releasedAt(i) { return Date.parse(i.published || i.addedAt) || 0; }
+  function unwatched() {
+    return state.queue.items.filter(function (i) { return !i.watched; })
+      .sort(function (a, b) { return releasedAt(b) - releasedAt(a); });
+  }
   function watched() {
     return state.queue.items.filter(function (i) { return i.watched; })
       .sort(function (a, b) { return (b.watchedAt || "").localeCompare(a.watchedAt || ""); });
@@ -336,7 +341,7 @@
       h("p", { class: "title" }, h("a", { href: watchUrl(item), target: "_blank", rel: "noopener", title: item.title, text: item.title })),
       h("p", { class: "meta" },
         item.channelUrl ? h("a", { href: item.channelUrl, target: "_blank", rel: "noopener", class: "meta", text: item.channel }) : (item.channel || "YouTube"),
-        " · added " + ago(item.addedAt)),
+        item.published ? " · released " + ago(item.published) : " · added " + ago(item.addedAt)),
       h("div", { class: "actions" },
         h("button", { type: "button", class: "btn small", text: "Watched", onclick: function () { setWatched(item, true); } }),
         h("button", { type: "button", class: "btn small danger", text: item.show ? "Skip" : "Remove", onclick: function () { remove(item); } })));
@@ -1111,12 +1116,15 @@
   });
 
   // An open page also looks for new videos (a show going live) without a reload. It redraws only
-  // when there is one, and leaves things alone while something is playing.
+  // when there is one (or a release date came in), and leaves things alone while something is playing.
   setInterval(function () {
     if (document.visibilityState !== "visible" || playing || plexNow) return;
     api("state").then(function (data) {
       if (playing || plexNow || !data.queue) return;
-      if (data.queue.items.every(function (i) { return queueItem(i.id); })) return;
+      if (data.queue.items.every(function (i) {
+        var have = queueItem(i.id);
+        return have && have.published === i.published;
+      })) return;
       state.queue = data.queue;
       render();
     }).catch(function () { /* the next check tries again */ });

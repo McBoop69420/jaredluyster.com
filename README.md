@@ -68,6 +68,8 @@ the queue by hand from the Mac: double-click `scripts/dvr-sync.command` (needs N
 Google Cloud OAuth client (Desktop app) in `~/dvr-sync/google-client.json`; the first run opens the
 read-only sign-in and asks for a Cloudflare R2 write token.
 
+The queue is in release order, newest first, whenever a video was added. Dates come from the channels' feeds, or are looked up on YouTube one video at a time; a show's episodes stay in the show's own order.
+
 The DVR also adds the Dan Le Batard Show's live streams to the queue by itself
 (`functions/dvr/_lib/live.ts`): when the page loads, and every 2 minutes while it stays open, it checks the channel's Streams tab (at most
 every 5 minutes) and takes in the one on air and any finished

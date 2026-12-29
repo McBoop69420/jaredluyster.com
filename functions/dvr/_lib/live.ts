@@ -158,7 +158,7 @@ export function parseFeed(xml: string, show: FeedShow, now = new Date()): Playli
     if (entry.includes("youtube.com/shorts/") || !isVideoId(id) || !title || !show.episode.test(title) || !(published > 0)) continue;
     if (show.after && published <= Date.parse(show.after)) continue;
     if (show.notBefore && eastern.format(now) < `${eastern.format(published).slice(0, 10)} ${show.notBefore}`) continue;
-    found.push({ item: { id, title, channel: show.channel, channelUrl: show.channelUrl, embeddable: true, addedAt: "", duration: 0 }, published });
+    found.push({ item: { id, title, channel: show.channel, channelUrl: show.channelUrl, embeddable: true, addedAt: "", duration: 0, published: new Date(published).toISOString() }, published });
   }
   const latest = Math.max(0, ...found.map((f) => f.published));
   // Since midnight on the first day, Eastern time.
@@ -209,6 +209,30 @@ export async function readLive(bucket: R2Bucket, now: Date): Promise<LiveSnapsho
   const next = { checkedAt: now.toISOString(), items: items.length ? items : last.items, sources: SOURCES };
   await bucket.put("youtube-live.json", JSON.stringify(next), { httpMetadata: { contentType: "application/json" } });
   return next;
+}
+
+// When YouTube released a video, for one no feed dated (a pasted link, a live show). Asks for that
+// one field only, so the answer is under 100 bytes. null: YouTube answered but gave no date.
+// undefined: it couldn't be asked, try again later.
+export async function releaseDate(id: string): Promise<string | null | undefined> {
+  try {
+    const res = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Goog-FieldMask": "microformat.playerMicroformatRenderer.publishDate" },
+      body: JSON.stringify({ videoId: id, context: { client: { clientName: "WEB", clientVersion: "2.20261201.00.00", hl: "en" } } }),
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) {
+      console.warn(`dvr release date: HTTP ${res.status} for ${id}`);
+      return undefined;
+    }
+    const body = (await res.json()) as { microformat?: { playerMicroformatRenderer?: { publishDate?: unknown } } };
+    const date = body.microformat?.playerMicroformatRenderer?.publishDate;
+    return typeof date === "string" && Date.parse(date) > 0 ? new Date(date).toISOString() : null;
+  } catch (e) {
+    console.warn(`dvr release date failed: ${(e as Error).message}`);
+    return undefined;
+  }
 }
 
 // One source's shows, or none if it can't be read. With this many channels one request now and then

@@ -15,6 +15,7 @@ export type QueueItem = {
   channel: string;
   channelUrl: string;
   addedAt: string; // ISO time
+  published: string; // ISO time YouTube released it, "" until looked up; the page orders the queue by it
   watched: boolean;
   watchedAt: string; // ISO time, "" while unwatched
   position: number; // seconds into the video, for resuming
@@ -115,6 +116,7 @@ export function normalizeItem(raw: unknown): QueueItem | null {
     channel: str(r.channel, MAX.channel),
     channelUrl: safeUrl(r.channelUrl),
     addedAt: iso(r.addedAt) || new Date(0).toISOString(),
+    published: iso(r.published),
     watched,
     watchedAt: watched ? iso(r.watchedAt) : "",
     position: num(r.position),
@@ -170,7 +172,7 @@ function trim(items: QueueItem[]): QueueItem[] {
   return items.filter((i) => !drop.has(i));
 }
 
-export type VideoInfo = { title: string; channel: string; channelUrl: string; embeddable: boolean };
+export type VideoInfo = { title: string; channel: string; channelUrl: string; embeddable: boolean; published?: string };
 
 // Adds a video to the front of the queue. A video already there moves back to the front and,
 // if it was watched, returns to the unwatched list (you asked to see it again).
@@ -184,6 +186,7 @@ export function addVideo(queue: Queue, id: string, info: VideoInfo, now: Date): 
     item.channel = str(info.channel, MAX.channel) || existing.channel;
     item.channelUrl = safeUrl(info.channelUrl) || existing.channelUrl;
   }
+  if (existing && !item.published) item.published = iso(info.published);
   const items = [item, ...queue.items.filter((i) => i.id !== id)];
   return { queue: { ...queue, items: trim(items) }, item, existed: Boolean(existing) };
 }
@@ -225,6 +228,25 @@ export function applyPatch(queue: Queue, id: string, patch: Patch, now: Date): Q
   const items = queue.items.slice();
   items[idx] = item;
   return { ...queue, items };
+}
+
+// Queue videos whose release date isn't known yet. Show episodes don't need one: each show has its
+// own card, and is watched in its own order.
+export function undated(queue: Queue): string[] {
+  return queue.items.filter((i) => !i.watched && !i.show && !i.published).map((i) => i.id);
+}
+
+// Fills in looked-up release dates. `null` means YouTube has none to give: the day it was added
+// stands in, so it isn't asked for again. Returns null when nothing changed.
+export function setPublished(queue: Queue, dates: Map<string, string | null>): Queue | null {
+  let changed = false;
+  const items = queue.items.map((i) => {
+    if (i.published || !dates.has(i.id)) return i;
+    const published = iso(dates.get(i.id)) || i.addedAt;
+    changed = true;
+    return { ...i, published };
+  });
+  return changed ? { ...queue, items } : null;
 }
 
 export function removeVideo(queue: Queue, id: string): Queue | null {

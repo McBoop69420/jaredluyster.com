@@ -45,14 +45,16 @@ import {
   parsePatch,
   parseYouTubeId,
   removeVideo,
+  setPublished,
   syncShows,
+  undated,
   unfollowShow,
   videoInfoFromOEmbed,
   type Playlist,
   type Queue,
   type VideoInfo,
 } from "../_lib/dvr.ts";
-import { livePlaylist, readLive } from "../_lib/live.ts";
+import { livePlaylist, readLive, releaseDate } from "../_lib/live.ts";
 import { SHOWS } from "../_lib/shows.ts";
 
 interface Env {
@@ -74,6 +76,9 @@ const PLEX_KEY = "plex.json";
 const PLAYLIST_KEY = "youtube-playlist.json"; // written by scripts/dvr-youtube-sync.mjs
 const PLAY_KEY = "plex-play.json"; // written by scripts/dvr-plex-sync.ps1
 const MAX_BODY = 4096;
+// Release dates looked up in one page load. A Worker may make only so many requests, and checking
+// the channels takes most of them, so a load that just did that looks up none.
+const MAX_DATES = 40;
 // Plex is switched off for now: YouTube only. The state never carries a Plex snapshot or playable
 // servers, and the poster and play routes answer 404. Set true to bring it all back (the sync job
 // on JARED-SERVER keeps writing the files).
@@ -104,7 +109,8 @@ export const onRequest = async (context: Context): Promise<Response> => {
 
   if (seg.length === 1 && seg[0] === "state") {
     if (method !== "GET") return json({ error: "method-not-allowed" }, 405, { Allow: "GET" });
-    const [read, plex, playlist, play, live] = await Promise.all([readQueue(bucket), PLEX_ENABLED ? readPlex(bucket) : null, readPlaylist(bucket), PLEX_ENABLED ? readPlay(bucket) : [], readLive(bucket, new Date())]);
+    const loadedAt = new Date();
+    const [read, plex, playlist, play, live] = await Promise.all([readQueue(bucket), PLEX_ENABLED ? readPlex(bucket) : null, readPlaylist(bucket), PLEX_ENABLED ? readPlay(bucket) : [], readLive(bucket, loadedAt)]);
     let queue = read.queue;
     const catchUp = (q: Queue): Queue | null => {
       const now = new Date();
@@ -118,6 +124,15 @@ export const onRequest = async (context: Context): Promise<Response> => {
       // New playlist videos, live shows or a show's next episode: take them in (a clash leaves it for next load).
       queue = (await mutate(bucket, catchUp)) ?? queue;
     }
+    const need = live.checkedAt === loadedAt.toISOString() ? [] : undated(queue).slice(0, MAX_DATES);
+    if (need.length) {
+      const dates = new Map<string, string | null>();
+      await Promise.all(need.map(async (id) => {
+        const date = await releaseDate(id);
+        if (date !== undefined) dates.set(id, date);
+      }));
+      if (dates.size) queue = (await mutate(bucket, (q) => setPublished(q, dates))) ?? queue;
+    }
     const youtube = playlist ? { title: playlist.title, syncedAt: playlist.syncedAt, count: playlist.items.length } : null;
     const plexPlay = play.map((s) => s.machineId);
     return json({ queue, plex, playlist: youtube, shows: catalogView(SHOWS), plexPlay, email });
@@ -128,8 +143,9 @@ export const onRequest = async (context: Context): Promise<Response> => {
     const body = await readBody(request);
     const id = parseYouTubeId(body && typeof body === "object" ? (body as { url?: unknown }).url : null);
     if (!id) return json({ error: "not-a-video" }, 400);
-    const info = await lookUp(id);
+    const [info, published] = await Promise.all([lookUp(id), releaseDate(id)]);
     if (!info) return json({ error: "unavailable" }, 404);
+    if (published) info.published = published;
     let result: { item: unknown; existed: boolean } | null = null;
     const saved = await mutate(bucket, (queue) => {
       const r = addVideo(queue, id, info, new Date());
