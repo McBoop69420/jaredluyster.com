@@ -92,7 +92,7 @@
 
   // Decorations that take turns, a week each.
   const SUMMER = ['watermelon', 'sailboats', 'fish'], SEPTEMBER = ['schoolbuses', 'footballs', 'apples', 'corn'],
-    OCTOBER = ['leaves', 'pumpkins', 'acorns', 'leaves'];
+    OCTOBER = ['leaves', 'pumpkins', 'acorns', 'leaves'], NOVEMBER = ['mugs', 'plaid', 'pies', 'turkeys'];
 
   // What the cottage and the pine are dressed for: a holiday, or else the season.
   function holidayOn(date) {
@@ -105,7 +105,10 @@
     if (between(2, 4, 2, 17)) return 'stpatrick';
     if (between(5, 27, 6, 4)) return 'july4';
     if (between(9, 1, 9, 31)) return OCTOBER[Math.min(weeksSince(9, 1), OCTOBER.length - 1)];
-    if (between(10, 1, 10, thanksgiving)) return 'harvest';
+    if (between(10, 1, 10, thanksgiving)) {
+      // Counted back from Thanksgiving, so the turkeys have the week that ends with it.
+      return NOVEMBER[NOVEMBER.length - 1 - Math.floor((thanksgiving - date.getDate()) / 7)];
+    }
     if (between(10, thanksgiving + 1, 11, 26)) return 'christmas';
     if (between(0, 2, 2, 3)) return 'winter';
     if (between(2, 18, 4, 31)) return 'spring';
@@ -168,16 +171,15 @@
   const GREY = { day: ['#4f667e', '#6f89a3', '#899fb3'], night: ['#080d1a', '#0f1626', '#172034'] };
 
   // Holiday and seasonal dress. eave hangs along the roof and tree is hung on the pine: a small
-  // shape and the colours it comes in. top goes on the pine, door on the door, and
-  // yard on the grass by the step. eaveAt and treeAt say where to hang things, if not in
+  // shape and the colours it comes in. top goes on the pine and door on the door.
+  // eaveAt and treeAt say where to hang things, if not in
   // the usual spots. pins hold up the streamers along the roof, or hang at pinsAt,
   // in one set of colours or taking turns through several. Dots are lights, and twinkle after dark.
-  const DOT = ['x'], LEAF = ['.x', 'xx'];
+  const DOT = ['x'];
   const PAPER = ['x', 'x'], run = (value, n) => Array(n).fill(value);   // one step of a paper streamer
   const THREAD = ['x'];   // one dot of a line or a stripe; unlike DOT, not a light
   const STAR = ['.x.', 'xxx', '.x.'];
   const WREATH = ['.xx.', 'x..x', 'x..x', '.oo.'];
-  const GOURD = ['..g..', '.ooo.', 'ooooo', '.ooo.'];
   // Where paper streamers go: three curves along the roof, and one round each tier of the pine.
   const ROOFLINE = run(0, 31).map((_, i) => [5 + i, 36 + [0, 1, 2, 3, 3, 3, 3, 3, 2, 1][i % 10]]);
   const EDGE = run(0, 32).map((_, i) => [5 + i, 36]);   // a straight line under the roof, to hang things from
@@ -233,8 +235,12 @@
     pumpkins: hung(['...g...', '.oxoxo.', 'oxoxoxo', 'oxoxoxo', '.oxoxo.'],
       [['#ff7a1a', '#d95a0c'], ['#f4ead0', '#d3c199']].map(([o, x]) => ({ o, x, g: '#1f7a34' })), FOUR),
     acorns: hung(['...s...', '.ccdcd.', 'cdcdcdc', '.nnnnn.', '.nlnnn.', '..nnn..', '...n...'], { s: '#2f1608', c: '#4a2410', d: '#7a4a22', n: '#e8902a', l: '#ffd08a' }, FOUR),
-    harvest: { eave: [LEAF, '#ff7a1a', '#ffc23d', '#d8401f'], tree: [LEAF, '#ff8a1e', '#ffc23d', '#e0502a'],
-      door: [WREATH, { x: '#ffa52e', o: '#d8401f' }], yard: [GOURD, { o: '#ff7a1a', g: '#2f7a35' }] }
+    mugs: hung(['.s.s...', 's.s....', 'ccccc..', 'xxxxxxx', 'xwwwx.x', 'xxxxxxx', '.xxx...'],
+      ['#d8241f', '#1f8a8a', '#ff7a1a', '#8a2a6a'].map((x) => ({ x, w: '#ffc23d', c: '#4a2410', s: '#f5f5f5' })), FOUR),
+    plaid: hung(['aabbaab', 'aabbaab', '.bccbb.', '.bccbb.', '..bba..', '...b...'],
+      [{ a: '#e8283a', b: '#8a1420', c: '#1c1216' }, { a: '#ffc23d', b: '#c9781a', c: '#6b3410' }], FOUR),
+    pies: hung(['..s.s.s..', '.s.s.s...', '..ccccc..', '.ccvcvcc.', 'cdcdcdcdc', '.ttttttt.', '..ttttt..'], { s: '#f5f5f5', c: '#ffd58c', d: '#b5651d', v: '#c2182f', t: '#c9ced8' }, [5, 16, 27]),
+    turkeys: hung(['..rrrrr..', '.rgggggr.', 'rggbbbggr', 'rgbwbwbgr', 'rgbbobbgr', '.gbbbbbg.', '..bbbbb..', '...o.o...'], { r: '#d8241f', g: '#ffc23d', b: '#5e3016', w: '#f5f5f5', o: '#ff7a1a' }, [5, 16, 27])
   };
 
   // The darker patches on the moon's face.
@@ -382,7 +388,6 @@
       [...String(decor.banner.text || s.newYear)].forEach((glyph, i) => sprite(GLYPHS[glyph].match(/.../g), 13 + i * 4, 30, { x: decor.banner.ink }));
     }
     if (decor.door) sprite(decor.door[0], 13, 43, decor.door[1]);
-    if (decor.yard) sprite(decor.yard[0], 4, 52, decor.yard[1]);
     if (s.cold || asleep || s.activity === 'fire') {
       for (let i = 0; i < 4; i++) {
         const age = (frame + i * 6) % 24;

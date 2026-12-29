@@ -120,7 +120,7 @@ test("the cottage and pine are dressed by the calendar", () => {
     [2027, 9, 1, "schoolbuses"], [2027, 9, 7, "schoolbuses"], [2027, 9, 8, "footballs"],
     [2027, 9, 15, "apples"], [2027, 9, 22, "corn"], [2027, 9, 30, "corn"], [2027, 10, 1, "leaves"], [2027, 10, 8, "pumpkins"], [2027, 10, 15, "acorns"], [2027, 10, 22, "leaves"], [2027, 10, 31, "leaves"],
     // Thanksgiving: November 25, 2027 and November 23, 2028.
-    [2027, 11, 1, "harvest"], [2027, 11, 25, "harvest"], [2027, 11, 26, "christmas"], [2028, 11, 23, "harvest"], [2028, 11, 24, "christmas"]
+    [2027, 11, 1, "mugs"], [2027, 11, 5, "plaid"], [2027, 11, 12, "pies"], [2027, 11, 18, "pies"], [2027, 11, 19, "turkeys"], [2027, 11, 25, "turkeys"], [2027, 11, 26, "christmas"], [2028, 11, 1, "mugs"], [2028, 11, 23, "turkeys"], [2028, 11, 24, "christmas"]
   ]) assert.equal(on(y, m, d), holiday, `${y}-${m}-${d}`);
 });
 
@@ -135,7 +135,7 @@ test("every day of the year is dressed for something", () => {
 
 test("every holiday draws, day and night", () => {
   const ctx = { fillRect: (x, y) => assert.ok(Number.isInteger(x) && Number.isInteger(y)), set fillStyle(v) { assert.ok(v); } };
-  for (const holiday of ["newyear", "winter", "valentine", "stpatrick", "spring", "june", "july4", "watermelon", "sailboats", "fish", "schoolbuses", "footballs", "apples", "corn", "leaves", "pumpkins", "acorns", "harvest", "christmas"]) {
+  for (const holiday of ["newyear", "winter", "valentine", "stpatrick", "spring", "june", "july4", "watermelon", "sailboats", "fish", "schoolbuses", "footballs", "apples", "corn", "leaves", "pumpkins", "acorns", "mugs", "plaid", "pies", "turkeys", "christmas"]) {
     for (const sky of ["day", "night"]) {
       const s = at(12, { force: [sky, "clear", holiday] });
       assert.equal(s.holiday, holiday);
