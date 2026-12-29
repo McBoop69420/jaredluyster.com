@@ -152,10 +152,12 @@ test("the wide yard fills its canvas, and only the pine's end moves", () => {
     const boxes = [];
     draw({ fillRect: (...box) => boxes.push(box) }, at(12, { force: look.split(" ") }), 57, 0, WIDE);
     assert.ok(boxes.every(([x, y]) => Number.isInteger(x) && Number.isInteger(y)), look);
-    for (const y of [0, 17, 34, 52]) assert.ok(boxes.some(([x, top, w]) => x === 0 && top === y && w === WIDE), `${look} leaves a gap at ${y}`);
+    for (let y = 0; y < WIDE.height; y++) {
+      assert.ok(boxes.some(([x, top, w, h]) => x === 0 && w === WIDE.width && top <= y && top + h > y), `${look} leaves a gap at ${y}`);
+    }
     const has = (...box) => assert.ok(boxes.some((b) => String(b) === String(box)), `${look} is missing ${box}`);
-    has(20 + 36, 52, 12, 2);        // the flower bed
-    has(80 + 36 + 28, 53, 6, 4);    // the chopping block
+    has(20 + 15, 52 - WIDE.top, 12, 2);        // the flower bed
+    has(80 + 15 + 12, 53 - WIDE.top, 6, 4);    // the chopping block
   }
 });
 

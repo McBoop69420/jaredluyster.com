@@ -483,10 +483,10 @@ function renderBoardWorld() {
   if (boardWorld.snow === null) boardWorld.snow = s.weather === 'snow' ? 3 : 0;
   if (s.weather === 'snow') boardWorld.snow = Math.min(5, Math.max(1, boardWorld.snow) + 0.002);
   else if (s.thaw) boardWorld.snow = Math.max(0, boardWorld.snow - 0.002);
-  // With no radar the tile takes its place too, and the yard is wider.
-  const width = document.getElementById('board').classList.contains('is-dry') ? TinyWorld.WIDE : TinyWorld.W;
-  if (canvas.width !== width) canvas.width = width;
-  TinyWorld.draw(canvas.getContext('2d'), s, boardWorld.frame++, boardWorld.snow, width);
+  // With no radar the tile takes its place too: a wide, closer view.
+  const view = document.getElementById('board').classList.contains('is-dry') ? TinyWorld.WIDE : TinyWorld.NORMAL;
+  if (canvas.width !== view.width) Object.assign(canvas, { width: view.width, height: view.height });
+  TinyWorld.draw(canvas.getContext('2d'), s, boardWorld.frame++, boardWorld.snow, view);
 }
 
 // The hiragana flash card: a character or word beside its sound, and a

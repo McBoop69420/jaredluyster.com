@@ -317,8 +317,8 @@
 /* Pixel art, drawn small by js/tiny-world.js and shown at 5x with hard edges. */
 .board-tile.board-world { padding: 0; }
 .board-world canvas { display: block; width: 500px; height: 330px; image-rendering: pixelated; }
-/* 200x66 there (WIDE). A little sky and grass are cut off, to fit the tile. */
-.is-dry .board-world canvas { width: 1130px; height: 373px; margin-top: -8px; }
+/* 142x44 there (WIDE), shown at about 8x. */
+.is-dry .board-world canvas { width: 1130px; height: 350px; }
 
 /* === RADAR === */
 .board-radar-tile {

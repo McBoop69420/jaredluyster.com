@@ -5,7 +5,10 @@
 // scene() decides what is happening; draw() paints one frame of it.
 (function (root) {
   const W = 100, H = 66, GROUND = 52;
-  const WIDE = 200;   // the canvas when the yard has a wide tile: more sky and grass, and the pine further off
+  // The canvases it is drawn on. The wide tile is closer in: it starts `top` rows
+  // down, and the sun, moon and clouds come down to where they can be seen.
+  const NORMAL = { width: W, height: H, top: 0 };
+  const WIDE = { width: 142, height: 44, top: 17 };
   const HOURS = 12;
   const LIKELY = 40;     // percent chance from which rain or snow is worth getting ready for
   const TWILIGHT = 40;   // minutes either side of sunrise and sunset
@@ -249,11 +252,12 @@
     '......rrrrrrrrrbb.'
   ];
 
-  // `view` is the canvas's width, W or WIDE. Places are given as on the W canvas:
-  // the view runs from `left`, and what stands at the pine's end is `far` further on.
-  function draw(ctx, s, frame, snow, view = W) {
+  // Places are given as on the NORMAL canvas: the view runs from `left`, and what
+  // stands at the pine's end is `far` further on.
+  function draw(ctx, s, frame, snow, { width: view, top } = NORMAL) {
     const far = Math.round((view - W) * 0.28), left = -Math.round((view - W) * 0.36), times = view / W;
-    const box = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(Math.round(x) - left, Math.round(y), w, h); };
+    const sunX = top ? 117 : 80;   // the sun or moon: past the pine when closer in, clear of the kite
+    const box = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(Math.round(x) - left, Math.round(y) - top, w, h); };
     const across = (x) => left + ((x % view) + view) % view;   // anywhere along the view, coming round at its end
     const sprite = (rows, x, y, colors) => rows.forEach((row, j) => [...row].forEach((c, i) => {
       if (colors[c]) box(x + i, y + j, 1, 1, colors[c]);
@@ -266,12 +270,13 @@
 
     // Sky, in three bands.
     const bands = grey ? GREY[dark ? 'night' : 'day'] : SKIES[s.sky];
-    bands.forEach((color, i) => box(left, i * 17, view, i === 2 ? GROUND - 34 : 17, color));
+    const band = Math.floor(GROUND / 3) - Math.round(top / 3);
+    bands.forEach((color, i) => box(left, top + i * band, view, i === 2 ? GROUND - top - 2 * band : band, color));
 
     if (!grey) {
       if (dark) {
         for (let i = 0; i < 34 * times; i++) {
-          if ((frame + i * 7) % 40 > 2) box(across(i * 37 + 11), (i * 23 + 3) % 34, 1, 1, i % 3 ? '#798ccc' : '#f5f5f5');
+          if ((frame + i * 7) % 40 > 2) box(across(i * 37 + 11), top + (i * 23 + 3) % (34 - top / 2), 1, 1, i % 3 ? '#798ccc' : '#f5f5f5');
         }
         // The moon in tonight's phase: lit from the right while waxing. The unlit
         // part is barely lighter than the sky.
@@ -280,14 +285,14 @@
           const half = Math.round(Math.sqrt(41 - y * y)), edge = k * (half + 0.5);
           for (let x = -half; x <= half; x++) {
             const lit = s.moon < 0.5 ? x >= edge : x <= -edge;
-            box(80 + far + x, 12 + y, 1, 1, !lit ? '#0a1335' : MOON_SEAS[y + 6][x + 6] === 'o' ? '#e0d194' : '#fbf1b9');
+            box(sunX + x, (top ? 26 : 12) + y, 1, 1, !lit ? '#0a1335' : MOON_SEAS[y + 6][x + 6] === 'o' ? '#e0d194' : '#fbf1b9');
           }
         }
       } else {
-        const y = s.sky === 'day' ? 10 : 27;
-        box(77 + far, y - 4, 7, 9, '#ffd450');
-        box(76 + far, y - 3, 9, 7, '#ffd450');
-        if (s.sky === 'day') [[80, y - 8], [80, y + 7], [72, y], [88, y]].forEach(([x, py]) => box(x + far, py, 1, 2, '#ffe48a'));
+        const y = s.sky === 'day' ? (top ? 26 : 10) : top ? 36 : 27;
+        box(sunX - 3, y - 4, 7, 9, '#ffd450');
+        box(sunX - 4, y - 3, 9, 7, '#ffd450');
+        if (s.sky === 'day') [[0, y - 8], [0, y + 7], [-8, y], [8, y]].forEach(([x, py]) => box(sunX + x, py, 1, 2, '#ffe48a'));
       }
     }
 
@@ -296,9 +301,9 @@
       [[0, 6, 1], [38, 12, 0.7], [70, 4, 0.85], [104, 16, 0.6]].slice(0, grey || s.amount > 1 ? 4 : 2).forEach(([at, y, speed]) => {
         for (let i = 0; i < times; i++) {
           const x = left + ((at + (W + 28) * i + frame * speed * (0.06 + lean * 0.12)) % ((W + 28) * times)) - 24;
-          box(x, y + 3, 24, 4, cloud);
-          box(x + 4, y + 1, 9, 3, cloud);
-          box(x + 11, y, 8, 4, cloud);
+          box(x, top + y + 3, 24, 4, cloud);
+          box(x + 4, top + y + 1, 9, 3, cloud);
+          box(x + 11, top + y, 8, 4, cloud);
         }
       });
     }
@@ -525,7 +530,7 @@
     }
   }
 
-  const api = { W, H, WIDE, scene, draw, clockMinutes, skyAt, weatherOf, lookAhead, moonPhase, holidayOn };
+  const api = { W, H, NORMAL, WIDE, scene, draw, clockMinutes, skyAt, weatherOf, lookAhead, moonPhase, holidayOn };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TinyWorld = api;
 })(typeof self !== 'undefined' ? self : this);
