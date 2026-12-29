@@ -1,11 +1,33 @@
 import { cardsOf, createDraft, makeSeed, pickCard, picksRemaining } from "./draft.js";
 import { fetchCubeCards, parseCubeId } from "./cube.js";
-import { clearDraft, clearSeat, loadDraft, loadSeat, saveDraft, saveSeat } from "./storage.js";
+import {
+  clearDraft,
+  clearQueue,
+  clearSeat,
+  loadDraft,
+  loadQueue,
+  loadSeat,
+  saveDraft,
+  saveQueue,
+  saveSeat,
+} from "./storage.js";
+import {
+  isFiltered,
+  moveUp,
+  NO_FILTER,
+  pruneQueue,
+  toggleQueued,
+  TurnWatch,
+  viewBoard,
+} from "./board-view.js";
+import { alertsOn, callToTable, markTitle, setAlerts } from "./alerts.js";
 import {
   decklistText,
   plural,
   renderCardGrid,
   renderPool,
+  renderQueue,
+  renderTable,
   sortForResults,
 } from "./render.js";
 
@@ -52,11 +74,41 @@ const els = {
   copyDecklist: document.querySelector("#copy-decklist"),
   copySeedLink: document.querySelector("#copy-seed-link"),
   cardTemplate: document.querySelector("#card-template"),
+  turnBanner: document.querySelector("#turn-banner"),
+  turnAlerts: document.querySelector("#turn-alerts"),
+  filterText: document.querySelector("#filter-text"),
+  filterGroups: document.querySelector("#filter-groups"),
+  filterType: document.querySelector("#filter-type"),
+  filterCmc: document.querySelector("#filter-cmc"),
+  filterSort: document.querySelector("#filter-sort"),
+  filterClear: document.querySelector("#filter-clear"),
+  filterCount: document.querySelector("#filter-count"),
+  tabs: [...document.querySelectorAll(".side-tabs [role=tab]")],
+  tabQueue: document.querySelector("#tab-queue"),
+  tabTable: document.querySelector("#tab-table"),
+  tabPool: document.querySelector("#tab-pool"),
+  queueHint: document.querySelector("#queue-hint"),
+  queuePick: document.querySelector("#queue-pick"),
+  queueAuto: document.querySelector("#queue-auto"),
+  queueAutoField: document.querySelector("#queue-auto-field"),
+  queueList: document.querySelector("#queue-list"),
+  queueGone: document.querySelector("#queue-gone"),
+  tableList: document.querySelector("#table-list"),
 };
 
 let draft = null;
 let mode = "solo";
 let room = null;
+
+// The board on screen, solo or live: what the filters, queue and grid all work from.
+let table = null;
+let filter = { ...NO_FILTER };
+let queue = { refs: [], auto: false };
+let goneFromQueue = [];
+let gridKey = "";
+let autoTried = null;
+let turnWatch = new TurnWatch();
+const openSeats = new Set();
 
 init();
 
@@ -73,6 +125,7 @@ function init() {
   els.modeSolo.addEventListener("click", () => setMode("solo"));
   els.modeFriends.addEventListener("click", () => setMode("friends"));
 
+  bindDraftTools();
   applyUrlParams();
   syncDoublePicksVisibility();
 
@@ -86,6 +139,7 @@ function init() {
   const saved = loadDraft();
   if (saved) {
     draft = saved;
+    openTable("solo");
     resumeDraft();
   }
 }
@@ -179,6 +233,8 @@ async function onSetupSubmit(event) {
 
     draft = createDraft(config, cards);
     saveDraft(draft);
+    clearQueue("solo");
+    openTable("solo");
     resumeDraft();
     setSetupStatus("");
   } catch (error) {
@@ -260,6 +316,7 @@ async function joinRoom(code, undersized = false) {
   }
 
   room?.close();
+  openTable(code);
   room = new RoomClient({
     code,
     token: saved?.token,
@@ -290,6 +347,8 @@ function onRoomEvent(event) {
       setSetupStatus(event.message, true);
       return;
     }
+    // Whatever the automatic pick tried did not happen, so it may try again.
+    autoTried = null;
     setLobbyStatus(event.message, true);
   }
 }
@@ -298,12 +357,16 @@ function renderRoom(client) {
   renderConnection(client.status);
 
   if (client.done) {
+    clearQueue(client.code);
+    markTitle(false);
     showView("results");
     renderRoomResults(client);
     return;
   }
 
   if (client.phase === "lobby") {
+    // Counts as not being up, so the first drafter is called when the host starts.
+    if (client.room) turnWatch.update(false);
     showView("lobby");
     renderSeatList(client);
     return;
@@ -353,7 +416,9 @@ function renderRoomDraft(client) {
   const turnSeat = turn ? client.room?.seats?.[turn.currentSeat] : null;
   const myTurn = Boolean(turn) && turn.currentSeat === client.seat;
 
-  els.boardHeading.textContent = turn
+  els.boardHeading.textContent = myTurn
+    ? "Your turn"
+    : turn
     ? `${turnSeat ? turnSeat.name : `Seat ${turn.currentSeat + 1}`}'s pick`
     : "Waiting for the table";
 
@@ -369,15 +434,41 @@ function renderRoomDraft(client) {
 
   els.progress.textContent = turn ? `${board.length} cards left in the pool` : "";
 
-  const canPick = myTurn && client.remaining > 0 && client.pendingPick === null;
-  renderCardGrid(
-    els.boardGrid,
-    els.cardTemplate,
-    board,
-    canPick ? (index) => client.pick(index) : null
-  );
+  const seats = client.room?.seats || [];
   renderPool(els.poolList, els.poolCount, client.cards(client.pool));
+  els.tabPool.textContent = `Yours ${client.pool.length}`;
   renderTableStatus(client);
+
+  table = {
+    id: client.code,
+    catalog: client.catalog,
+    refs: client.board,
+    // A turn frame only arrives with a board, so before one the board is not empty, just unknown.
+    known: Boolean(turn) && client.catalogComplete,
+    myTurn,
+    canPick: myTurn && client.remaining > 0 && client.pendingPick === null,
+    pick: (index) => client.pick(index),
+    // A room server from before this was added sends no picks; the tab then stays away.
+    seats: turn?.pools?.map((refs, seat) => ({
+      seat,
+      name: seat === client.seat ? "You" : seats[seat]?.name || `Seat ${seat + 1}`,
+      cards: client.cards(refs),
+    })),
+  };
+  renderBoardTools();
+
+  const auto = queue.auto && queue.refs.length > 0;
+  if (turnWatch.update(myTurn) && !auto) {
+    callToTable(client.remaining > 1 ? `You have ${client.remaining} picks.` : "The table is waiting on you.");
+  }
+
+  // One try per owed card: a stray frame while a pick is in flight must not send another.
+  if (client.status !== "connected") {
+    autoTried = null;
+  } else if (auto && table.canPick && autoTried !== client.seq) {
+    autoTried = client.seq;
+    pickFromQueue();
+  }
 }
 
 function renderTableStatus(client) {
@@ -393,12 +484,12 @@ function renderTableStatus(client) {
     chip.className = "seat-chip";
 
     const isTurn = Boolean(turn) && turn.currentSeat === seat.seat;
-    if (isTurn) chip.classList.add("is-waiting");
+    if (isTurn) chip.classList.add("is-turn");
     if (seat.seat === client.seat) chip.classList.add("is-you");
     if (!seat.connected && seat.kind === "human") chip.classList.add("is-away");
 
     chip.textContent = `${seat.name} · ${sizes[seat.seat] ?? 0}`;
-    chip.title = isTurn ? `${seat.name} is picking` : `${seat.name} has picked`;
+    if (isTurn) chip.title = `${seat.name} is picking`;
 
     // The host can hand an abandoned seat to a bot rather than let it stall the table.
     if (client.isHost && seat.kind === "human" && !seat.connected) {
@@ -427,7 +518,7 @@ function renderRoomResults(client) {
     `${plural(seats.filter((seat) => seat.kind === "human").length, "drafter")} — ` +
     `${plural(creatures, "creature")}.`;
 
-  renderCardGrid(els.resultsGrid, els.cardTemplate, sortForResults(mine), null);
+  renderCardGrid(els.resultsGrid, els.cardTemplate, viewBoard(sortForResults(mine), NO_FILTER), null);
   els.copySeedLink.hidden = true;
 
   // Everyone's pool is public once the draft is over — that is the payoff.
@@ -523,6 +614,7 @@ function showView(name) {
   els.resultsView.hidden = name !== "results";
   els.restart.hidden = name === "setup";
   els.progress.hidden = name !== "draft";
+  if (name !== "draft") els.turnAlerts.hidden = name !== "lobby";
 }
 
 function renderDraft() {
@@ -534,13 +626,206 @@ function renderDraft() {
     remaining > 1 ? `Choose ${remaining} cards — click them one at a time.` : "Choose a card.";
   els.progress.textContent = `${board.length} cards left in the pool`;
 
-  renderCardGrid(els.boardGrid, els.cardTemplate, cardsOf(draft.catalog, board), onCardPicked);
   renderPool(els.poolList, els.poolCount, cardsOf(draft.catalog, draft.pools[0]));
+  els.tabPool.textContent = `Yours ${draft.pools[0].length}`;
+
+  table = {
+    id: "solo",
+    catalog: draft.catalog,
+    refs: board,
+    known: true,
+    myTurn: true,
+    canPick: true,
+    pick: onCardPicked,
+    seats: draft.pools.map((refs, seat) => ({
+      seat,
+      name: seat === 0 ? "You" : `Bot ${seat + 1}`,
+      cards: cardsOf(draft.catalog, refs),
+    })),
+  };
+  renderBoardTools();
+}
+
+/* ---------- board tools: filters, queue, everyone's picks ---------- */
+
+function bindDraftTools() {
+  els.filterText.addEventListener("input", readFilter);
+  for (const select of [els.filterType, els.filterCmc, els.filterSort]) {
+    select.addEventListener("change", readFilter);
+  }
+  els.filterGroups.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-group]");
+    if (!button) return;
+    button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
+    readFilter();
+  });
+  els.filterClear.addEventListener("click", () => {
+    clearFilter();
+    renderBoardTools();
+    els.filterText.focus();
+  });
+
+  for (const tab of els.tabs) {
+    tab.addEventListener("click", () => showTab(tab));
+  }
+
+  els.queuePick.addEventListener("click", pickFromQueue);
+  els.queueAuto.addEventListener("change", () => {
+    setQueue({ ...queue, auto: els.queueAuto.checked });
+    // Switched on during my turn, it should act on this turn.
+    if (room) renderRoom(room);
+  });
+
+  els.turnAlerts.addEventListener("click", async () => {
+    const asked = setAlerts(!alertsOn());
+    renderAlertsButton();
+    await asked;
+  });
+  renderAlertsButton();
+}
+
+// Starts the tools afresh for a table, with whatever queue was saved for it.
+function openTable(id) {
+  table = null;
+  queue = loadQueue(id);
+  goneFromQueue = [];
+  gridKey = "";
+  autoTried = null;
+  turnWatch = new TurnWatch();
+  openSeats.clear();
+  clearFilter();
+  showTab(els.tabPool);
+}
+
+function readFilter() {
+  filter = {
+    text: els.filterText.value,
+    groups: [...els.filterGroups.querySelectorAll("[aria-pressed=true]")].map((b) => b.dataset.group),
+    type: els.filterType.value,
+    cmc: els.filterCmc.value,
+    sort: els.filterSort.value,
+  };
+  renderBoardTools();
+}
+
+// The order is a preference rather than a filter, so clearing leaves it.
+function clearFilter() {
+  els.filterText.value = "";
+  els.filterType.value = "";
+  els.filterCmc.value = "";
+  for (const button of els.filterGroups.children) button.setAttribute("aria-pressed", "false");
+  filter = { ...NO_FILTER, sort: els.filterSort.value };
+}
+
+function showTab(chosen) {
+  for (const tab of els.tabs) {
+    const selected = tab === chosen;
+    tab.setAttribute("aria-selected", String(selected));
+    document.getElementById(tab.getAttribute("aria-controls")).hidden = !selected;
+  }
+}
+
+function renderAlertsButton() {
+  els.turnAlerts.textContent = `Turn alerts: ${alertsOn() ? "on" : "off"}`;
+  els.turnAlerts.setAttribute("aria-pressed", String(alertsOn()));
+}
+
+function setQueue(next) {
+  queue = next;
+  if (table) saveQueue(table.id, queue);
+}
+
+function pickFromQueue() {
+  const index = table && table.canPick ? table.refs.indexOf(queue.refs[0]) : -1;
+  if (index !== -1) table.pick(index);
+}
+
+function renderBoardTools() {
+  if (!table) return;
+
+  if (table.known) {
+    const { queue: refs, gone } = pruneQueue(queue.refs, table.refs);
+    if (gone.length) {
+      // My own picks leave the queue too, but those are no surprise.
+      const mine = new Set(room ? room.pool : draft.pools[0]);
+      goneFromQueue = gone.filter((ref) => !mine.has(ref));
+      setQueue({ ...queue, refs });
+    }
+  }
+
+  renderGrid();
+  renderQueuePanel();
+
+  els.turnBanner.classList.toggle("is-mine", Boolean(room) && table.myTurn);
+  // Solo, it is always your turn.
+  markTitle(Boolean(room) && table.myTurn);
+  els.turnAlerts.hidden = !room;
+
+  els.tabTable.hidden = !table.seats;
+  if (table.seats) renderTable(els.tableList, table.seats, openSeats);
+}
+
+function renderGrid() {
+  const { refs, catalog, canPick } = table;
+  const entries = table.known ? viewBoard(cardsOf(catalog, refs), filter) : [];
+
+  els.filterClear.hidden = !isFiltered(filter);
+  els.filterCount.textContent = !isFiltered(filter)
+    ? ""
+    : entries.length
+    ? `${entries.length} of ${refs.length}`
+    : "No cards match";
+
+  // A live table sends several frames a pick. Rebuilding hundreds of images for each
+  // would flicker and lose the scroll, so only do it when the grid would differ.
+  const key = JSON.stringify([
+    table.id,
+    canPick,
+    entries.map(({ index }) => [index, refs[index], queue.refs.includes(refs[index])]),
+  ]);
+  if (key === gridKey) return;
+  gridKey = key;
+
+  renderCardGrid(els.boardGrid, els.cardTemplate, entries, canPick ? (index) => table.pick(index) : null, {
+    has: (index) => queue.refs.includes(refs[index]),
+    toggle: (index) => {
+      goneFromQueue = [];
+      setQueue({ ...queue, refs: toggleQueued(queue.refs, refs[index]) });
+      renderBoardTools();
+    },
+  });
+}
+
+function renderQueuePanel() {
+  const cards = table.known ? queue.refs.map((ref) => ({ ref, card: table.catalog[ref] })) : [];
+
+  els.tabQueue.textContent = `Queue ${cards.length}`;
+  els.queueHint.hidden = cards.length > 0;
+  els.queuePick.hidden = cards.length === 0;
+  els.queuePick.disabled = !table.canPick;
+  els.queueAutoField.hidden = !room;
+  els.queueAuto.checked = queue.auto;
+  els.queueGone.textContent = goneFromQueue.length
+    ? `Taken from your queue: ${goneFromQueue.map((ref) => table.catalog[ref].name).join(", ")}.`
+    : "";
+
+  renderQueue(els.queueList, cards, {
+    onRemove: (ref) => {
+      setQueue({ ...queue, refs: toggleQueued(queue.refs, ref) });
+      renderBoardTools();
+    },
+    onUp: (ref) => {
+      setQueue({ ...queue, refs: moveUp(queue.refs, ref) });
+      renderBoardTools();
+    },
+  });
 }
 
 function renderResults() {
   // Drop the spent board so its tiles stop carrying live pick handlers.
   els.boardGrid.textContent = "";
+  gridKey = "";
+  clearQueue("solo");
 
   const pool = cardsOf(draft.catalog, draft.pools[0]);
   const creatures = pool.filter((card) => card.isCreature).length;
@@ -550,14 +835,17 @@ function renderResults() {
     `${plural(pool.length, "card")} at ${article} ${draft.config.players}-player table — ` +
     `${plural(creatures, "creature")}. Seed: ${draft.config.seed}`;
 
-  renderCardGrid(els.resultsGrid, els.cardTemplate, sortForResults(pool), null);
+  renderCardGrid(els.resultsGrid, els.cardTemplate, viewBoard(sortForResults(pool), NO_FILTER), null);
 }
 
 /* ---------- actions ---------- */
 
 function onRestart() {
   clearDraft();
+  clearQueue("solo");
   draft = null;
+  table = null;
+  markTitle(false);
 
   room?.close();
   room = null;

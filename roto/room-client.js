@@ -3,8 +3,8 @@
 //
 // This module never runs the draft engine. Everything it knows arrives from the server,
 // which is why a bug here cannot corrupt a draft. The draft is snake-style, so the
-// shared `board` (the pool of pickable cards) is public — every seat sees the same one —
-// while each seat's own drafted `pool` stays private until the reveal.
+// shared `board` (the pool of pickable cards) is public, and so is what each seat has taken
+// from it (`turn.pools`).
 
 const API = "/roto/api/rooms";
 const PROTOCOL = 1;

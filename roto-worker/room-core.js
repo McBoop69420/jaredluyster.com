@@ -81,7 +81,7 @@ export function roomFrame(state) {
 }
 
 // Broadcast, not unicast: in a snake draft the pool is public — every seat sees the
-// same cards. Only what each seat has already drafted (the `pool` frame) stays private.
+// same cards.
 export function boardFrame(state) {
   return {
     t: "board",
@@ -89,6 +89,7 @@ export function boardFrame(state) {
   };
 }
 
+// Carries everyone's picks: they all came off a face-up pool, so they are public too.
 export function turnFrame(state) {
   const { draft } = state;
 
@@ -99,6 +100,7 @@ export function turnFrame(state) {
     picksOwed: picksRemaining(draft, draft.currentSeat),
     seq: draft.pools[draft.currentSeat].length,
     poolSizes: draft.pools.map((pool) => pool.length),
+    pools: draft.pools.map((pool) => pool.slice()),
   };
 }
 

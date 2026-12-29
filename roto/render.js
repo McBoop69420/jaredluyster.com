@@ -26,12 +26,14 @@ export function costLabel(card) {
   return `${card.cmc} · ${card.colors.length ? card.colors.join("") : "C"}`;
 }
 
-// `onPick` receives the array position, never the card id: an undersized cube can deal
-// the same card twice into the pool, so position is the only unambiguous handle.
-export function renderCardGrid(container, template, cards, onPick) {
+// Takes `{ card, index }` entries. `onPick` receives the index — the card's position on the
+// whole board, never its id: an undersized cube can deal the same card twice into the pool,
+// so position is the only unambiguous handle. `queue` adds a queue button to each tile:
+// `{ has(index), toggle(index) }`.
+export function renderCardGrid(container, template, entries, onPick, queue = null) {
   container.textContent = "";
 
-  cards.forEach((card, index) => {
+  entries.forEach(({ card, index }) => {
     const tile = template.content.cloneNode(true);
     const button = tile.querySelector(".card-button");
     const image = tile.querySelector("img");
@@ -46,6 +48,16 @@ export function renderCardGrid(container, template, cards, onPick) {
       button.addEventListener("click", () => onPick(index));
     } else {
       button.disabled = true;
+    }
+
+    if (queue) {
+      const queued = queue.has(index);
+      const queueButton = tile.querySelector(".queue-button");
+      queueButton.hidden = false;
+      queueButton.textContent = queued ? "Queued" : "+ Queue";
+      queueButton.setAttribute("aria-pressed", String(queued));
+      queueButton.setAttribute("aria-label", `${queued ? "Take" : "Put"} ${card.name} ${queued ? "out of" : "in"} your queue`);
+      queueButton.addEventListener("click", () => queue.toggle(index));
     }
 
     container.append(tile);
@@ -96,6 +108,67 @@ function groupPool(cards) {
   }
 
   return [...groups].sort((a, b) => GROUP_ORDER.indexOf(a[0]) - GROUP_ORDER.indexOf(b[0]));
+}
+
+// Everyone's picks so far, a fold-out per seat. `open` is the set of seats left open, kept
+// by the caller because the list is rebuilt on every pick.
+export function renderTable(container, seats, open) {
+  container.textContent = "";
+
+  for (const { seat, name, cards } of seats) {
+    const fold = document.createElement("details");
+    fold.className = "table-seat";
+    fold.open = open.has(seat);
+    fold.addEventListener("toggle", () => {
+      if (fold.open) open.add(seat);
+      else open.delete(seat);
+    });
+
+    const summary = document.createElement("summary");
+    const title = document.createElement("strong");
+    title.textContent = `${name} · ${cards.length}`;
+    summary.append(title);
+
+    const last = document.createElement("span");
+    last.className = "muted-line";
+    last.textContent = cards.length ? `Last: ${cards[cards.length - 1].name}` : "No picks yet";
+    summary.append(last);
+
+    const list = document.createElement("div");
+    list.className = "pool-list";
+    renderPool(list, null, cards);
+
+    fold.append(summary, list);
+    container.append(fold);
+  }
+}
+
+export function renderQueue(container, cards, { onRemove, onUp }) {
+  container.textContent = "";
+
+  cards.forEach(({ ref, card }, place) => {
+    const item = document.createElement("li");
+
+    const name = document.createElement("span");
+    name.className = "queue-name";
+    name.textContent = card.name;
+    name.title = `${card.name} — ${costLabel(card)}`;
+    item.append(name);
+
+    // Floated right, so the first one ends up outermost.
+    item.append(queueAction("×", `Take ${card.name} out of your queue`, () => onRemove(ref)));
+    if (place > 0) item.append(queueAction("↑", `Move ${card.name} up`, () => onUp(ref)));
+    container.append(item);
+  });
+}
+
+function queueAction(text, label, onClick) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = text;
+  button.setAttribute("aria-label", label);
+  button.addEventListener("click", onClick);
+  return button;
 }
 
 export function sortForResults(cards) {

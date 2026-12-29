@@ -178,6 +178,101 @@ h3 {
 
 .card-cost { color: var(--muted); white-space: nowrap; }
 
+.queue-button {
+  display: block;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px;
+  font-size: 0.75rem;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-top: 1px solid #4a444a;
+  cursor: pointer;
+}
+
+.queue-button:hover { color: var(--text); }
+.queue-button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); font-weight: 700; }
+
+/* Turn notice */
+.turn-banner.is-mine { padding: 12px 16px; color: var(--accent-ink); background: var(--accent); }
+.turn-banner.is-mine .muted-line { color: inherit; }
+
+/* Search and filter */
+.board-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.board-filters input,
+.board-filters select,
+.filter-groups button {
+  min-height: 40px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--text);
+  background: #0e0e0e;
+  border: 2px solid #6b646b;
+  border-radius: 0;
+}
+
+/* 16px, or iPhones zoom the page in when it is tapped. */
+.board-filters input { flex: 1 1 200px; min-width: 0; font-size: 1rem; }
+.board-filters :is(input, select):focus { outline: none; border-color: var(--accent); }
+.filter-groups { display: flex; flex-wrap: wrap; gap: 4px; }
+.filter-groups button { min-width: 40px; cursor: pointer; }
+.filter-groups button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.board-filters .muted-line { margin: 0; }
+
+.link-button {
+  min-height: 40px;
+  padding: 0 4px;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* Sidebar: yours, queue, table */
+.side-tabs { display: flex; gap: 4px; margin-bottom: 14px; }
+
+.side-tabs button {
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 0 6px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid #4a444a;
+  cursor: pointer;
+}
+
+.side-tabs button[aria-selected="true"] { color: var(--text); font-weight: 700; border-color: var(--accent); }
+.pool-list { margin-top: 14px; }
+
+.queue-list { margin: 14px 0 0; padding-left: 24px; font-size: 0.85rem; }
+.queue-list li { padding-left: 2px; }
+.queue-list li::marker { color: var(--muted); }
+.queue-list li > * { vertical-align: middle; }
+.queue-name { display: inline-block; width: calc(100% - 76px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.queue-list button { float: right; width: 36px; height: 36px; background: transparent; border: 0; cursor: pointer; }
+.queue-list button:hover { color: var(--accent); }
+.queue-list li { min-height: 36px; line-height: 36px; }
+#queue-pick { width: 100%; }
+#queue-pick:disabled { opacity: 0.45; cursor: default; }
+.queue-auto { align-items: flex-start; margin-top: 12px; font-size: 0.8rem; line-height: 1.4; }
+.queue-auto input { flex: none; }
+
+.table-seat { padding: 10px 0; border-bottom: 1px solid #4a444a; }
+.table-seat summary { cursor: pointer; font-size: 0.88rem; }
+.table-seat summary .muted-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* Pool sidebar */
 .pool-column {
   position: sticky;
@@ -310,7 +405,7 @@ h3 {
 }
 
 .seat-chip.is-you { color: var(--text); border-color: var(--border-strong); }
-.seat-chip.is-waiting { opacity: 0.55; }
+.seat-chip.is-turn { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
 .seat-chip.is-away { border-style: dashed; }
 
 .seat-botify {
@@ -340,10 +435,12 @@ h3 {
 
 @media (max-width: 900px) {
   .draft-layout { grid-template-columns: minmax(0, 1fr); }
-  .pool-column { position: static; max-height: none; }
+  /* Above the board, not under hundreds of cards, and short enough to leave it in sight. */
+  .pool-column { position: static; order: -1; max-height: 300px; }
 }
 
 @media (max-width: 720px) {
   .shell { width: min(100%, calc(100% - 20px)); }
+  .topbar-inner, .topbar-actions { flex-wrap: wrap; gap: 8px; }
   .card-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 }

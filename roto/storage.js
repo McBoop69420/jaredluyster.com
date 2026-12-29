@@ -8,6 +8,7 @@ const DRAFT_KEY = "roto.draft.v2";
 const CATALOG_KEY = "roto.catalog.v2";
 const LEGACY_KEYS = ["roto.draft.v1"];
 const SEAT_PREFIX = "roto.seat.";
+const QUEUE_PREFIX = "roto.queue.";
 
 export function saveDraft(draft) {
   try {
@@ -62,6 +63,29 @@ export function loadSeat(code) {
 
 export function clearSeat(code) {
   window.localStorage.removeItem(SEAT_PREFIX + code);
+}
+
+/* ---------- pick queues ---------- */
+
+// Kept per table: `id` is a room code, or "solo".
+export function saveQueue(id, queue) {
+  try {
+    window.localStorage.setItem(QUEUE_PREFIX + id, JSON.stringify(queue));
+  } catch (error) {
+    console.warn("Could not save the pick queue", error);
+  }
+}
+
+export function loadQueue(id) {
+  const saved = readJson(QUEUE_PREFIX + id);
+  return {
+    refs: Array.isArray(saved?.refs) ? saved.refs.filter(Number.isInteger) : [],
+    auto: saved?.auto === true,
+  };
+}
+
+export function clearQueue(id) {
+  window.localStorage.removeItem(QUEUE_PREFIX + id);
 }
 
 function readJson(key) {

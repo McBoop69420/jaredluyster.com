@@ -310,12 +310,12 @@ test("picks are refused before the draft starts", () => {
   assert.equal(effects.find((e) => e.msg.t === "err").msg.code, "not-drafting");
 });
 
-/* ---------- privacy ---------- */
+/* ---------- who is told what ---------- */
 
-// A snake draft's board is public by design — every seat sees the same pool, so
-// broadcasting `refs` on a "board" frame is correct, not a leak. What must still stay
-// private until the reveal is each seat's own drafted `pool`.
-test("a seat's own drafted pool is never shown to anyone else before the reveal", () => {
+// A snake draft's board is public by design — every seat sees the same pool — and so is
+// what each seat took from it, on the "turn" frame. The "pool" frame is the exception: a
+// client takes it for its own seat's cards, so it must only ever go to that seat.
+test("a pool frame only goes to the seat it belongs to", () => {
   const room = new Harness({ players: 4, cardsPerPlayer: 8 });
   for (const name of ["Ann", "Ben", "Cy", "Dee"]) room.join(name);
   room.send(0, { t: "start" });
@@ -348,16 +348,17 @@ test("the shared board is broadcast identically to every seat", () => {
   }
 });
 
-test("broadcast frames never carry every seat's pool before the reveal", () => {
+test("everyone is told every seat's picks as they happen", () => {
   const room = new Harness();
   for (const name of ["Ann", "Ben", "Cy", "Dee"]) room.join(name);
   room.send(0, { t: "start" });
-  room.send(0, room.pickFor(0));
+  const pick = room.pickFor(0);
+  const effects = room.send(0, pick);
 
-  for (const { to, msg } of room.log) {
-    if (to !== "all" || msg.t === "done") continue;
-    assert.equal("pools" in msg, false, `${msg.t} broadcast every seat's pool`);
-  }
+  const turn = effects.find((e) => e.msg.t === "turn");
+  assert.equal(turn.to, "all");
+  assert.deepEqual(turn.msg.pools, [[pick.ref], [], [], []]);
+  assert.notEqual(turn.msg.pools[0], room.state.draft.pools[0], "a copy, not the live state");
 });
 
 test("the room roster never carries seat tokens", () => {
