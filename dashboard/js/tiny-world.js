@@ -75,6 +75,7 @@
     if (hour >= 23 || hour < 6) return 'sleep';
     if (weather === 'snow') return dryIn >= 0 ? 'snowman' : 'shovel';
     if (WET.includes(weather)) return weather === 'rain' && dryIn === 0 ? 'puddles' : 'spell';
+    if (weather === 'fog') return 'lantern';
     if (next === 'rain' || next === 'storm') return 'laundry';
     const evening = sky === 'night' || hour >= 17;
     if (now !== null && now >= 85 && !evening) return 'lemonade';
@@ -317,6 +318,16 @@
     '......rrrrrrrrrbb.'
   ];
 
+  // Lost in the fog: up the yard, a look both ways, and back again.
+  const STROLL = 200, LOOK = 48;   // frames spent on each
+  function strollAt(frame) {
+    const t = frame % (2 * (STROLL + LOOK)), back = t >= STROLL + LOOK, u = t % (STROLL + LOOK);
+    const walking = u < STROLL, along = Math.round(32 * Math.min(1, u / STROLL));
+    // Looking about, he turns every 12 frames, and ends up facing the way he goes next.
+    const turned = walking ? false : Math.floor((u - STROLL) / 12) % 2 === 1;
+    return { x: 38 + (back ? 32 - along : along), left: back !== turned, walking };
+  }
+
   // Places are given as on the NORMAL canvas: the view runs from `left`, and what
   // stands at the pine's end is `far` further on.
   function draw(ctx, s, frame, snow, { width: view, top } = NORMAL) {
@@ -462,6 +473,12 @@
     const colors = { h: '#4731c5', y: '#ffd450', s: '#ffb278', k: '#151520', w: '#ece4d0', r: '#332295', b: '#271611' };
     const bob = frame % 16 < 8 ? 0 : 1;
     const wizard = (x) => sprite(WIZARD, x, 43 + Math.min(1, Math.floor(snow)), colors);
+    // Nearer than the fire pit, so he walks in front of it.
+    const lostInFog = (rows = WIZARD.length) => {
+      const { x, left: faces, walking } = strollAt(frame), y = 46 - (walking && frame % 10 < 5 ? 1 : 0);
+      sprite((faces ? WIZARD.map((row) => [...row].reverse().join('')) : WIZARD).slice(0, rows), x, y, colors);
+      return { x: faces ? x - 3 : x + 10, y: y + 5, hand: faces ? x : x + 9 };
+    };
     let shield = null;   // where the rain spell is, when it is up
     const wizardFacingLeft = (x) => sprite(WIZARD.map((row) => [...row].reverse().join('')), x, 43 + Math.min(1, Math.floor(snow)), colors);
 
@@ -522,6 +539,8 @@
       box(x + 11, y + 2 - bob, 3, 1, '#f5f5f5');
       box(x + 13, y - bob, 1, 3, '#ff4c6f');
       box(x + 10, y + 6 - bob, 1, 2, colors.s);
+    } else if (s.activity === 'lantern') {
+      lostInFog();
     } else if (s.activity === 'kite') {
       wizard(44);
       const kx = 68 + Math.round(Math.sin(frame / 7) * 3), ky = 24 + Math.round(Math.sin(frame / 5) * 2);
@@ -601,7 +620,28 @@
         box(across(i * 19 + Math.sin((frame + i * 9) / 8) * 3 - y * lean * 0.4), y, 1, 1, '#f5f5f5');
       }
     } else if (s.weather === 'fog') {
+      const mist = (alpha) => dark ? `rgba(96,110,142,${alpha})` : `rgba(210,218,228,${alpha})`;
+      if (s.activity === 'lantern') {
+        // Thick enough to lose the yard in, and thicker toward the ground.
+        box(left, 30, view, 14, mist(0.3));
+        box(left, 44, view, H - 44, mist(0.5));
+      }
       [30, 41, 50].forEach((y, i) => box(left + ((frame * 0.15 * (i + 1)) % 30) - 30, y, view + 30, 4, 'rgba(210,218,228,0.35)'));
+      if (s.activity === 'lantern') {
+        // Only his hat and face and the lantern stand out of it.
+        const lamp = lostInFog(8);
+        [9 + (frame >> 3) % 2, 6, 4].forEach((r) => {
+          for (let dy = -r; dy <= r; dy++) {
+            const half = Math.round(Math.sqrt(r * r - dy * dy));
+            box(lamp.x + 1 - half, lamp.y + 4 + dy, half * 2 + 1, 1, 'rgba(255,205,107,0.2)');
+          }
+        });
+        box(lamp.hand, lamp.y + 1, 1, 1, colors.s);
+        box(lamp.x, lamp.y + 1, 3, 1, '#372218');
+        box(lamp.x, lamp.y + 2, 3, 4, '#ffcd6b');
+        box(lamp.x + 1, lamp.y + 3, 1, 2, frame % 8 < 4 ? '#ffffff' : '#fff3c0');
+        box(lamp.x, lamp.y + 6, 3, 1, '#372218');
+      }
     }
   }
 

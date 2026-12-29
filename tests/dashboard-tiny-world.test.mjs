@@ -67,6 +67,17 @@ test("the wizard gets ready for what is coming", () => {
   assert.equal(does(2, { hourly: forecast({ 3: { icon: 11, chance: 70 } }) }), "sleep");
 });
 
+test("in fog the wizard is out with a lantern, except in bed", () => {
+  assert.equal(does(8, { icon: 20 }), "lantern");
+  assert.equal(does(13, { icon: 20 }), "lantern");
+  assert.equal(does(21, { icon: 20 }), "lantern");
+  assert.equal(does(16, { icon: 20, hourly: forecast({ 3: { icon: 11, chance: 70 } }) }), "lantern");
+  assert.equal(does(2, { icon: 20 }), "sleep");
+  // All the way there and back, looks included.
+  const ctx = { fillRect: (x, y) => assert.ok(Number.isInteger(x) && Number.isInteger(y)), set fillStyle(v) { assert.ok(v); } };
+  for (let frame = 0; frame < 500; frame += 3) draw(ctx, at(13, { force: ["day", "fog"] }), frame, 0, WIDE);
+});
+
 test("rain that is unlikely or past 12 hours changes nothing", () => {
   assert.equal(lookAhead(forecast({ 3: { icon: 11, chance: 30 }, 14: { icon: 11, chance: 90 } })).next, null);
   assert.equal(does(13, { hourly: forecast({ 3: { icon: 11, chance: 30 } }) }), "garden");
@@ -101,7 +112,7 @@ test("every look draws inside whole pixels", () => {
 test("the yard never changes with the scene", () => {
   const yard = [[20, 52, 12, 2], [60, 54, 9, 2], [80, 53, 6, 4], [90, 54, 3, 3], [94, 54, 3, 3], [92, 51, 3, 3]];
   const looks = ["day rainsoon", "day stormsoon", "day hot", "day windy", "day mild", "dawn clear", "dusk clear",
-    "night clear", "sleep clear", "day rain", "day rain ending", "day snow", "day snow ending"];
+    "night clear", "sleep clear", "day rain", "day rain ending", "day snow", "day snow ending", "day fog"];
   for (const look of looks) {
     const boxes = new Set();
     draw({ fillRect: (...box) => boxes.add(String(box)) }, at(12, { force: look.split(" ") }), 0, 0);
