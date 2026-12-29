@@ -526,9 +526,10 @@ function mountRadarView(container, mode, overlayImage, onDry) {
     return stop;
   }
 
-  // On a slide, the view is on screen from now until the panel moves on, one
-  // weatherCycleTime later; the loop counts from now so it fits that evenly.
-  const startedAt = performance.now();
+  // The board gives each view a turn on the clock (BOARD_OUTLOOK_ROTATE_MS, a whole
+  // number of loops), so the loop keeps to the clock too and each turn opens on the
+  // newest frame.
+  const startedAt = performance.now() - (Date.now() % RADAR_LOOP_MS);
   const canvas = document.createElement('canvas');
   canvas.className = 'dashboard-radar-canvas';
   canvas.width = DASHBOARD_RADAR_WIDTH;

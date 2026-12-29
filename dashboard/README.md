@@ -48,8 +48,8 @@ radar tiles for a day), so a screen refreshing constantly costs the upstreams on
 ## No radar when it's dry
 
 When the newest radar frame shows no rain or snow (`radarPixelsShowRain` in `js/radar-frames.js`) the
-radar leaves the board and the words and bird of the day take its place; it comes back with the first frame that shows some.
-`?radar=off` or `?radar=on` holds either layout.
+radar isn't shown. With the first frame that shows some, it takes turns with the hourly and 5-day forecasts.
+`?radar=off` or `?radar=on` holds it out or in.
 
 ## Words and bird of the day
 
@@ -58,7 +58,7 @@ Lexington that month. Each has a handful of photos in `js/bird-photos.js` (file 
 and a different one goes up each time the bird's turn comes round. A bird with none there gets the photo on
 its Wikipedia page, so a new bird's name must be a page title there. The
 Japanese word shows its hiragana, sound and meaning together, in a font (Klee One) from Google Fonts.
-With the radar up they all take turns with the two forecasts, above it.
+They take turns in the tile under the forecasts.
 
 ## Weekends and holidays
 

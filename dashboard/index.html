@@ -20,7 +20,7 @@
     <link rel="preload" as="script" href="js/data.js?v=20261226j" />
     <link rel="preload" as="script" href="js/dashboard-core.js?v=20261217b" />
     <link rel="preload" as="script" href="js/dashboard-sports.js?v=20261221b" />
-    <link rel="preload" as="script" href="js/dashboard-weather.js?v=20261228a" />
+    <link rel="preload" as="script" href="js/dashboard-weather.js?v=20261229-radarturn" />
     <link rel="preload" as="script" href="js/dashboard-calendar.js?v=20261217b" />
     <link rel="preload" as="script" href="js/dashboard-news.js?v=20261217b" />
     <link rel="preload" as="script" href="js/dashboard.js?v=20261217b" />
@@ -43,7 +43,7 @@
 
     <link rel="stylesheet" href="weatherscan.css?v=20261217b" />
     <link rel="stylesheet" href="dashboard.css?v=20261217b" />
-    <link rel="stylesheet" href="board.css?v=20261229-nofacts" />
+    <link rel="stylesheet" href="board.css?v=20261229-radarturn" />
   </head>
   <body>
     <script type="text/javascript" src="utilities/jquery-3.7.1.min.js"></script>
@@ -61,7 +61,7 @@
     <script type="text/javascript" src="js/data.js?v=20261226j"></script>
     <script type="text/javascript" src="js/dashboard-core.js?v=20261217b"></script>
     <script type="text/javascript" src="js/dashboard-sports.js?v=20261221b"></script>
-    <script type="text/javascript" src="js/dashboard-weather.js?v=20261228a"></script>
+    <script type="text/javascript" src="js/dashboard-weather.js?v=20261229-radarturn"></script>
     <script type="text/javascript" src="js/dashboard-calendar.js?v=20261217b"></script>
     <script type="text/javascript" src="js/dashboard-news.js?v=20261217b"></script>
     <script type="text/javascript" src="js/dashboard.js?v=20261217b"></script>
@@ -75,7 +75,7 @@
     <script type="text/javascript" src="js/hourly-chart.js?v=20261226o"></script>
     <script type="text/javascript" src="js/game-stub.js?v=20261226k"></script>
     <script type="text/javascript" src="js/self-update.js?v=20261227b"></script>
-    <script type="text/javascript" src="js/board.js?v=20261229-nofacts"></script>
+    <script type="text/javascript" src="js/board.js?v=20261229-radarturn"></script>
     <script type="text/javascript" src="js/fullscreen.js?v=20261228a"></script>
 
     <div id="settingspanel">
@@ -468,11 +468,11 @@
         <section class="board-tile board-outlook">
           <div class="board-hourly"><div class="board-body"></div></div>
           <div class="board-forecast" hidden><div class="board-body"></div></div>
+          <div class="board-radar" hidden></div>
           <div class="board-word" hidden><div class="board-body"></div></div>
           <div class="board-japanese" hidden><div class="board-body"></div></div>
           <div class="board-bird" hidden><div class="board-body"></div></div>
         </section>
-        <section class="board-tile board-radar-tile"><div class="board-radar"></div></section>
         <section class="board-tile board-world"><canvas width="142" height="44"></canvas></section>
         <section class="board-tile board-sports"><div class="board-close"></div><h2 class="board-pin"><div class="board-tag"><span>Sports</span></div></h2><div class="board-body"></div></section>
         <section class="board-tile board-news"><div class="board-statement"><h2></h2><div class="board-statement-text"></div></div><h2 class="board-pin"><div class="board-tag"><span>Headlines</span></div></h2><div class="board-body"></div></section>
