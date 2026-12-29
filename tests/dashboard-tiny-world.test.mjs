@@ -78,6 +78,25 @@ test("in fog the wizard is out with a lantern, except in bed", () => {
   for (let frame = 0; frame < 500; frame += 3) draw(ctx, at(13, { force: ["day", "fog"] }), frame, 0, WIDE);
 });
 
+test("in a thunderstorm the wizard catches lightning, except in bed", () => {
+  const rain = forecast({ 0: { icon: 11, chance: 90 }, 1: { icon: 11, chance: 90 } });
+  assert.equal(does(13, { icon: 4 }), "lightning");
+  assert.equal(does(21, { icon: 4, hourly: rain }), "lightning");
+  assert.equal(does(2, { icon: 4 }), "sleep");
+  // Every strike, from either side, ends on the staff.
+  for (const size of [undefined, WIDE]) {
+    for (let frame = 0; frame < 180; frame++) {
+      const bolt = [], ctx = { fillRect(x, y, w, h) {
+        assert.ok(Number.isInteger(x) && Number.isInteger(y));
+        if (this.fillStyle === "#ffe48a" && w === 3 && h === 1) bolt.push([x + 1, y]);
+      } };
+      draw(ctx, at(13, { force: ["day", "storm"] }), frame, 0, size);
+      assert.equal(bolt.length > 0, frame % 90 < 6 && frame % 90 !== 3, `frame ${frame}`);
+      if (bolt.length) assert.deepEqual(bolt.at(-1), size ? [53 + 15, 35 - WIDE.top] : [53, 35]);
+    }
+  }
+});
+
 test("rain that is unlikely or past 12 hours changes nothing", () => {
   assert.equal(lookAhead(forecast({ 3: { icon: 11, chance: 30 }, 14: { icon: 11, chance: 90 } })).next, null);
   assert.equal(does(13, { hourly: forecast({ 3: { icon: 11, chance: 30 } }) }), "garden");
@@ -112,7 +131,7 @@ test("every look draws inside whole pixels", () => {
 test("the yard never changes with the scene", () => {
   const yard = [[20, 52, 12, 2], [60, 54, 9, 2], [80, 53, 6, 4], [90, 54, 3, 3], [94, 54, 3, 3], [92, 51, 3, 3]];
   const looks = ["day rainsoon", "day stormsoon", "day hot", "day windy", "day mild", "dawn clear", "dusk clear",
-    "night clear", "sleep clear", "day rain", "day rain ending", "day snow", "day snow ending", "day fog"];
+    "night clear", "sleep clear", "day rain", "day rain ending", "day snow", "day snow ending", "day fog", "day storm"];
   for (const look of looks) {
     const boxes = new Set();
     draw({ fillRect: (...box) => boxes.add(String(box)) }, at(12, { force: look.split(" ") }), 0, 0);

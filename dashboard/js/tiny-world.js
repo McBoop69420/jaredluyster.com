@@ -74,6 +74,7 @@
     const now = isNumber(temp) ? Number(temp) : null;
     if (hour >= 23 || hour < 6) return 'sleep';
     if (weather === 'snow') return dryIn >= 0 ? 'snowman' : 'shovel';
+    if (weather === 'storm') return 'lightning';
     if (WET.includes(weather)) return weather === 'rain' && dryIn === 0 ? 'puddles' : 'spell';
     if (weather === 'fog') return 'lantern';
     if (next === 'rain' || next === 'storm') return 'laundry';
@@ -318,6 +319,8 @@
     '......rrrrrrrrrbb.'
   ];
 
+  const STRIKE = 90;   // frames from one lightning to the next
+
   // Lost in the fog: up the yard, a look both ways, and back again.
   const STROLL = 200, LOOK = 48;   // frames spent on each
   function strollAt(frame) {
@@ -479,7 +482,15 @@
       sprite((faces ? WIZARD.map((row) => [...row].reverse().join('')) : WIZARD).slice(0, rows), x, y, colors);
       return { x: faces ? x - 3 : x + 10, y: y + 5, hand: faces ? x : x + 9 };
     };
-    let shield = null;   // where the rain spell is, when it is up
+    let shield = null;   // where the rain spell is, when it is up. The rain below stops at it.
+    const raiseShield = (x) => {
+      shield = { x, y: 49, r: 13 };
+      for (let dy = -shield.r; dy <= 7; dy++) {
+        const half = Math.round(Math.sqrt(shield.r ** 2 - dy ** 2));
+        box(x - half, shield.y + dy, half * 2 + 1, 1, 'rgba(150,225,255,0.2)');
+      }
+    };
+    const strike = frame % STRIKE;   // frames since the last lightning
     const wizardFacingLeft = (x) => sprite(WIZARD.map((row) => [...row].reverse().join('')), x, 43 + Math.min(1, Math.floor(snow)), colors);
 
     if (asleep) {
@@ -492,13 +503,9 @@
         box(x, y + size - 1, size, 1, '#b5c6fd');
       }
     } else if (s.activity === 'spell') {
-      // Rain that is staying: a spell that repels water. The rain below stops at the shield.
+      // Rain that is staying: a spell that repels water.
       const x = 42 + Math.round(Math.sin(frame / 30) * 4);
-      shield = { x: x + 5, y: 49, r: 13 };
-      for (let dy = -shield.r; dy <= 7; dy++) {
-        const half = Math.round(Math.sqrt(shield.r ** 2 - dy ** 2));
-        box(shield.x - half, shield.y + dy, half * 2 + 1, 1, 'rgba(150,225,255,0.2)');
-      }
+      raiseShield(x + 5);
       wizard(x);
       // A raised hand, with the magic sparking off it.
       box(x + 9, 47, 1, 6, colors.r);
@@ -508,6 +515,17 @@
       box(x + 9, 43, 1, 1, spark);
       if (frame % 8 < 4) box(x + 8, 44, 3, 1, spark);
       else [[8, 43], [10, 43], [9, 44]].forEach(([dx, y]) => box(x + dx, y, 1, 1, spark));
+    } else if (s.activity === 'lightning') {
+      // A thunderstorm: under the same spell, with a staff held up through it to catch the lightning.
+      const x = 42, y = 43 + Math.min(1, Math.floor(snow));
+      raiseShield(x + 5);
+      const lit = strike < 3 ? { h: '#f5f5f5', r: '#d6f1ff', b: '#a5daff', w: '#ffffff' } :
+        strike < 12 && strike % 4 < 3 ? { h: '#8f7dff', r: '#7565ee' } : {};
+      sprite(WIZARD, x, y, { ...colors, ...lit });
+      box(x + 9, 46, 1, 7, lit.r || colors.r);
+      box(x + 8, 51, 1, 2, lit.r || colors.r);
+      box(x + 11, 37, 1, 19, strike < 3 ? '#f5f5f5' : '#a0622c');
+      box(x + 10, 45, 2, 1, colors.s);
     } else if (s.activity === 'puddles') {
       // The rain is nearly over: jumping in what it left.
       const jump = [0, 2, 4, 5, 4, 2, 0, 0, 0, 0][frame % 10];
@@ -612,8 +630,40 @@
           box(shield.x + Math.cos(a) * out, shield.y + Math.sin(a) * out + age * age * 0.12, 1, 1, '#d6f1ff');
         }
       }
-      // A flash every so often.
-      if (s.weather === 'storm' && frame % 90 < 2) box(left, 0, view, H, 'rgba(235,240,255,0.55)');
+      // Lightning every so often.
+      if (s.weather === 'storm' && strike < 2) box(left, 0, view, H, 'rgba(235,240,255,0.55)');
+      if (s.activity === 'lightning') {
+        const x = 53, y = 35;   // the stone on the staff
+        // The bolt comes down to it from one side or the other, and flickers once.
+        if (strike < 6 && strike !== 3) {
+          const side = Math.floor(frame / STRIKE) % 2 ? -1 : 1;
+          const path = [[15, top - 1], [9, top + 6], [12, top + 6], [4, top + 12], [7, top + 12], [0, y]];
+          const bolt = (from, to) => {
+            const steps = Math.max(Math.abs(to[0] - from[0]), to[1] - from[1]);
+            for (let i = 0; i <= steps; i++) {
+              const bx = x + Math.round(side * (from[0] + (to[0] - from[0]) * i / steps)), by = Math.round(from[1] + (to[1] - from[1]) * i / steps);
+              box(bx - 1, by, 3, 1, '#ffe48a');
+              box(bx, by, 1, 1, '#ffffff');
+            }
+          };
+          path.slice(1).forEach((to, i) => bolt(path[i], to));
+        }
+        // The stone holds the light a while, and crackles again just before the next.
+        const charge = strike < 40 ? 1 - strike / 40 : 0;
+        [7, 5, 3].forEach((r) => {
+          for (let dy = -r; charge > 0 && dy <= r; dy++) {
+            const half = Math.round(Math.sqrt(r * r - dy * dy));
+            box(x - half, y + dy, half * 2 + 1, 1, `rgba(255,228,138,${(0.35 * charge).toFixed(3)})`);
+          }
+        });
+        box(x - 1, y - 1, 3, 3, charge > 0.5 ? '#ffffff' : charge > 0 ? '#ffe48a' : '#6fdcff');
+        box(x, y, 1, 1, '#ffffff');
+        if (strike < 24 || strike > STRIKE - 16) {
+          [[-3, -2], [3, 1], [-2, 3], [3, -3], [-4, 1], [0, -4]].forEach(([dx, dy], i) => {
+            if ((frame + i) % 3 === 0) box(x + dx, y + dy, 1, 1, i % 2 ? '#ffffff' : '#ffd450');
+          });
+        }
+      }
     } else if (s.weather === 'snow') {
       for (let i = 0; i < [0, 22, 48, 80][s.amount] * times; i++) {
         const y = (i * 31 + frame * (i % 2 ? 1 : 0.6)) % GROUND;
