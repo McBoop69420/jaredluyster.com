@@ -87,6 +87,7 @@
     if (hour < 10) return 'coffee';
     if (evening) return sky === 'night' && weather === 'clear' ? 'telescope' : 'fire';
     if (fall && (now === null || now >= 40)) return 'rake';
+    if (now !== null && now <= 32) return 'skate';
     return now === null || now >= 50 ? 'garden' : 'fire';
   }
 
@@ -337,6 +338,9 @@
 
   // Raking: the pile grows, he jumps into it, sits a while, and hops out of what is left.
   const RAKED = 200, READY = 212, LANDED = 222, OUT = 278, BACK = 286, RAKING = 300;   // the frame each part ends on
+
+  // Skating: he freezes some ice, goes round it three times, spins, and lets it melt.
+  const FROZEN = 24, ROUND = 88, SPIN = FROZEN + 3 * ROUND, MELT = SPIN + 28, SKATING = MELT + 24;   // the frame each part starts on, but ROUND
 
   // Places are given as on the NORMAL canvas: the view runs from `left`, and what
   // stands at the pine's end is `far` further on.
@@ -654,6 +658,49 @@
           pile();
         } else sprite(WIZARD, spot, 44, colors);
       }
+    } else if (s.activity === 'skate') {
+      const t = frame % SKATING, middle = 60, y = 45;
+      const size = t < FROZEN ? t / FROZEN : t < MELT ? 1 : 1 - (t - MELT) / (SKATING - MELT);
+      // The ice, nearer than the fire pit.
+      [18, 22, 22, 19].forEach((half, j) => {
+        const reach = Math.round(half * size);
+        if (reach) box(middle - reach, 57 + j, reach * 2 + 1, 1, j === 0 ? '#eefaff' : j === 3 ? '#8cc4e8' : '#bfe6fa');
+      });
+      if (size === 1) [[-15, 58, 5], [-3, 59, 7], [10, 58, 4], [14, 59, 3]].forEach(([dx, py, w]) => box(middle + dx, py, w, 1, '#eefaff'));
+      const turn = (t - FROZEN) / ROUND * 2 * Math.PI, gliding = t >= FROZEN && t < SPIN, spinning = t >= SPIN && t < MELT;
+      const x = middle - 5 + (gliding ? Math.round(15 * Math.sin(turn)) : 0);
+      const faces = gliding ? Math.cos(turn) < 0 : spinning && t % 6 >= 3;   // to the left
+      // On the second time round he nearly goes over.
+      const wobble = t >= FROZEN + ROUND + 12 && t < FROZEN + ROUND + 40;
+      const tilt = wobble ? [2, 1, -1, -2, -1, 1][(t >> 1) % 6] : gliding && Math.abs(Math.cos(turn)) > 0.5 ? (faces ? -1 : 1) : 0;
+      const put = (col, row, color) => box(x + (faces ? 9 - col : col) + Math.round(tilt * (13 - row) / 13), y + row, 1, 1, color);
+      WIZARD.forEach((line, row) => [...line].forEach((c, col) => { if (colors[c]) put(col, row, colors[c]); }));
+      for (let col = 2; col < 7; col++) put(col, 8, '#fb190c');
+      if (gliding) [[1, 8], [0, 8 + (t >> 2) % 2], [-1, 8 + (t >> 2) % 2]].forEach(([col, row]) => put(col, row, '#fb190c'));
+      if (t >= FROZEN && t < MELT) [0, 1, 2, 3, 6, 7, 8, 9].forEach((col) => put(col, 14, '#5f7f9e'));
+      if (wobble || spinning) {
+        // Arms out.
+        const up = wobble ? (t >> 1) % 2 : 0;
+        [[-1, 9 - up], [0, 10 - up], [9, 9 + up], [10, 8 + up]].forEach(([col, row]) => put(col, row, colors.r));
+        [[-2, 9 - up], [11, 8 + up]].forEach(([col, row]) => put(col, row, colors.s));
+      }
+      if (spinning) [0, 1, 2, 3].forEach((i) => {
+        const a = t / 2 + i * Math.PI / 2;
+        box(middle + Math.cos(a) * 9, 58 + Math.sin(a) * 2, 1, 1, '#ffffff');
+      });
+      if (t < FROZEN) {
+        // The spell that makes it, sparking at the ice's edges.
+        put(9, 8, colors.r);
+        put(10, 7, colors.s);
+        const reach = Math.round(22 * size);
+        [-1, 1].forEach((side) => [0, 1, 2].forEach((i) => {
+          if ((t + i) % 3) box(middle + side * (reach + i), 57 - (t + i * 2) % 5, 1, 1, i % 2 ? '#ffffff' : '#6fdcff');
+        }));
+        box(x + 11, y + 5 + t % 2, 1, 1, '#6fdcff');
+      }
+      // His breath in the cold.
+      const puff = t % 32;
+      if (puff < 10 && !spinning) box(faces ? x - 1 - puff / 4 : x + 9 + puff / 4, y + 7 - puff / 5, 2, 1, `rgba(255,255,255,${0.7 - puff / 16})`);
     } else if (s.activity === 'telescope') {
       wizard(41);
       for (let i = 0; i < 9; i++) box(51 + i, 47 - i * 0.6, 2, 3, '#e0a739');
