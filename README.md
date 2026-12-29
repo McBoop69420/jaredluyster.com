@@ -19,7 +19,7 @@ allowlists) lives in Cloudflare R2 and Pages secrets, never in a commit.
 | Cloudflare Worker `roto-draft-room` | `roto-worker/`, the Roto multiplayer Durable Object | By hand: `npx wrangler deploy --config roto-worker/wrangler.toml` |
 
 Not in this repo: the radio stream (private `radio-service` repo, self-hosted behind a Cloudflare
-Tunnel; `radio/` here is only the player page), `bcs.jaredluyster.com` (`bcs-website` repo) and
+Tunnel; `radio/` here is only the player page), the BCS site (`bcs-website` repo) and
 `bluegrasstcg.online` (`bluegrasstcg` repo).
 
 ## Tool subdomains on the root project
