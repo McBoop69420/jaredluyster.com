@@ -247,6 +247,16 @@ test("board big news leaves out crime, however one outlet words it, but not wars
   assert.deepEqual(titles(big), same);
 });
 
+test("no board section shows a story over 12 hours old", () => {
+  const items = [story("Lexington library opens late", 11), story("Lexington library opens early", 13)];
+  const articles = items.map((i) => ({ headline: i.title, type: "Story", published: i.pubDate, categories: [{ type: "team", teamId: 4 }] }));
+  const fresh = ["Lexington library opens late"];
+  assert.deepEqual(titles(picks.pickLocal(items, NOW)), fresh);
+  assert.deepEqual(titles(picks.pickBig([{ name: "NPR", items }], NOW)), fresh);
+  assert.deepEqual(titles(picks.pickTeams([{ team: { label: "Bengals", id: 4 }, articles }], NOW)), fresh);
+  assert.deepEqual(titles(picks.pickTopics([{ name: "NPR", label: "Science", items, max: 5 }], NOW)), fresh);
+});
+
 test("board team news leaves out videos and league-wide lists", () => {
   const article = (headline, type, ids) => ({ headline, type, published: new Date(NOW - 3600e3).toISOString(), categories: ids.map((teamId) => ({ type: "team", teamId })) });
   const team = { label: "Bengals", id: 4 };

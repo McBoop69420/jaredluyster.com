@@ -3,6 +3,8 @@
 // picking over items already fetched (espn-news.mjs does the fetching), so it is easy to test.
 
 const HOUR = 60 * 60 * 1000;
+// Nothing older than this goes up, even if a section is short or empty for a while.
+const MAX_AGE_HOURS = 12;
 
 // ESPN team news. `path` and `id` are ESPN's; the teams are the ones the sports tile follows
 // (DEFAULT_FOLLOWED_TEAMS in dashboard/js/dashboard-sports.js).
@@ -49,7 +51,7 @@ const STOP_WORDS = new Set(('a an and are as at be been but by for from had has 
 
 const time = (item) => Date.parse(item.pubDate) || 0;
 const newest = (a, b) => time(b) - time(a);
-const recent = (item, now, hours) => time(item) > now - hours * HOUR && time(item) < now + HOUR;
+const recent = (item, now) => time(item) >= now - MAX_AGE_HOURS * HOUR && time(item) < now + HOUR;
 
 // Google News titles end " - Publisher".
 export function cleanTitle(item) {
@@ -68,7 +70,7 @@ function dedupe(items) {
 
 export function pickLocal(items, now, limit = 5) {
   const kept = items
-    .filter((item) => recent(item, now, 48) && !NOT_NEWS.test(item.title))
+    .filter((item) => recent(item, now) && !NOT_NEWS.test(item.title))
     .filter((item) => !LOCAL_DROP.test(item.title) || ROAD_SHUT.test(item.title))
     .filter((item) => NEARBY.test(item.title) || !FAR.test(item.title))
     .map((item) => ({ item, near: NEARBY.test(item.title) ? 1 : 0, useful: LOCAL_USEFUL.test(item.title) ? 2 : 0 }))
@@ -93,7 +95,7 @@ export function pickBig(outlets, now, limit = 5) {
   for (const { name, items } of outlets) {
     for (const raw of items) {
       const item = { ...raw, title: cleanTitle(raw), source: raw.source && name === 'Google' ? raw.source : name };
-      if (!recent(item, now, 36) || NOT_NEWS.test(item.title)) continue;
+      if (!recent(item, now) || NOT_NEWS.test(item.title)) continue;
       const own = words(item.title);
       const group = groups.find((g) => [...own].filter((word) => g.words.has(word)).length >= 2);
       if (group) {
@@ -122,7 +124,7 @@ export function pickTeams(results, now, limit = 6) {
         return ids.has(team.id) && ids.size <= 2;
       })
       .map((article) => ({ title: article.headline || '', pubDate: article.published, source: 'ESPN', label: team.label }))
-      .filter((item) => item.title && recent(item, now, 72) && !/as it happened|transfer rumou?rs/i.test(item.title));
+      .filter((item) => item.title && recent(item, now) && !/as it happened|transfer rumou?rs/i.test(item.title));
     return mine.sort(newest).slice(0, 2);
   });
   return dedupe(items.sort(newest)).slice(0, limit);
@@ -136,7 +138,7 @@ export function pickTopics(sources, now, limit = 6) {
   const picked = sources.flatMap(({ name, label, items, max, only }) => items
     .map((item) => ({ ...item, title: cleanTitle(item), source: name, label }))
     // The gaming sites write some very long headlines; they'd be small type on the board.
-    .filter((item) => recent(item, now, 96) && item.title.length <= 110 && !NOT_NEWS.test(item.title))
+    .filter((item) => recent(item, now) && item.title.length <= 110 && !NOT_NEWS.test(item.title))
     .filter((item) => !only || only.test(item.title))
     .sort(newest)
     .slice(0, max));
