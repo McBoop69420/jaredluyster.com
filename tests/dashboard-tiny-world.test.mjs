@@ -178,16 +178,17 @@ test("the moon is round, all lit when full and all dark when new", () => {
 
 test("the sign on the roof complains below 32 and above 85", () => {
   const sign = (temp, day = new Date(2027, 1, 10, 13)) => at(13, { temp, date: day }).sign;
+  assert.equal(sign(-5), "bitter");
+  assert.equal(sign(19), "bitter");
+  assert.equal(sign(20), "cold");
   assert.equal(sign(31), "cold");
   assert.equal(sign(32), null);
   assert.equal(sign(85), null);
   assert.equal(sign(86), "heat");
+  assert.equal(sign(95), "heat");
+  assert.equal(sign(96), "scorching");
   assert.equal(sign(null), null);
   assert.equal(sign(20, new Date(2026, 11, 28, 13)), null);   // the year stays up at New Year
   const ctx = { fillRect: (x, y) => assert.ok(Number.isInteger(x) && Number.isInteger(y)), set fillStyle(v) { assert.ok(v); } };
-  const turns = [10, 11].map((day) => at(13, { date: new Date(2027, 1, day, 13) }).signTurn);
-  assert.deepEqual([...turns].sort(), [0, 1]);   // two words, a day each
-  for (const look of ["icy", "hot"]) for (const day of [10, 11]) {
-    draw(ctx, at(13, { date: new Date(2027, 1, day, 13), force: [look, "clear", "fish"] }), 9, 0);
-  }
+  for (const temp of [10, 25, 90, 100]) draw(ctx, at(13, { temp }), 9, 0);
 });

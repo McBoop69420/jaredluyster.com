@@ -162,8 +162,7 @@
       cold: known ? Number(degrees) <= 45 : weather === 'snow',
       freezing: known && Number(degrees) <= 32,
       thaw: known && Number(degrees) > 34,
-      sign: !known || holiday === 'newyear' ? null : Number(degrees) < 32 ? 'cold' : Number(degrees) > 85 ? 'heat' : null,
-      signTurn: Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000 % 2,   // the sign's two words swap daily
+      sign: !known || holiday === 'newyear' ? null : signFor(Number(degrees)),
       growing: isGrowing(date.getMonth()),
       holiday,
       newYear: date.getFullYear() + (date.getMonth() > 5 ? 1 : 0),   // the one just begun, or about to
@@ -220,11 +219,14 @@
   // What the banner says when it is below 32 or above 85, whatever the season has there,
   // except the year at New Year.
   const SIGNS = {
-    cold: ['BRRR', 'WHY'].map((text) => ({ text, paper: '#f5f5f5', ink: '#2f6bff' })),
-    heat: ['TOO HOT', 'WHY'].map((text) => ({ text, paper: '#fff0c2', ink: '#e8301c' }))
+    cold: { text: 'BRRR', paper: '#f5f5f5', ink: '#2f6bff' },
+    bitter: { text: 'WHY', paper: '#f5f5f5', ink: '#2f6bff' },
+    heat: { text: 'TOO HOT', paper: '#fff0c2', ink: '#e8301c' },
+    scorching: { text: 'WHY', paper: '#fff0c2', ink: '#e8301c' }
   };
+  const signFor = (temp) => temp < 20 ? 'bitter' : temp < 32 ? 'cold' : temp > 95 ? 'scorching' : temp > 85 ? 'heat' : null;
   const DECOR = {
-    winter: { banner: SIGNS.cold[0], ...streamers('#2f6bff', '#f5f5f5', '#2fd0d6') },
+    winter: { banner: SIGNS.cold, ...streamers('#2f6bff', '#f5f5f5', '#2fd0d6') },
     spring: hung(['..r..', '.rrr.', 'rxxxr', '.xkx.', '.xxx.'],
       ['#e8143c', '#2f6bff', '#8a3ffc', '#ff7a1a', '#1fb545'].map((r) => ({ r, x: '#fff0c2', k: '#151520' })), FIVE),
     watermelon: hung(['rrrrrrr', 'rkrrrkr', 'wrrkrrw', 'gwwwwwg', '.ggggg.'], { r: '#ff3b5c', k: '#151520', w: '#d8f5b0', g: '#1f9a3a' }, FOUR),
@@ -402,7 +404,7 @@
     const decor = DECOR[s.holiday];
     const hang = ([shape, ...shades], spots) => spots.forEach(([x, y], i) =>
       sprite(shape, x, y, { x: shades[(i + (shape === DOT && lamps ? frame >> 3 : 0)) % shades.length] }));
-    const banner = s.sign ? SIGNS[s.sign][s.signTurn] : decor.banner;
+    const banner = SIGNS[s.sign] || decor.banner;
     if (banner) {
       // Letters are five rows tall and as wide as they need; the sign is centred on the roof.
       const letters = [...String(banner.text || s.newYear)].map((c) => GLYPHS[c].match(new RegExp(`.{${GLYPHS[c].length / 5}}`, 'g')));
