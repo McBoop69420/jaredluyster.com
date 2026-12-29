@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { W, H, scene, draw, clockMinutes, skyAt, weatherOf, lookAhead, holidayOn } = createRequire(import.meta.url)("../dashboard/js/tiny-world.js");
+const { W, H, WIDE, scene, draw, clockMinutes, skyAt, weatherOf, lookAhead, holidayOn } = createRequire(import.meta.url)("../dashboard/js/tiny-world.js");
 
 const at = (hour, extra = {}) => scene({ date: new Date(2026, 11, 28, hour), icon: 32, temp: 50, sunrise: "7:55 am", sunset: "5:25 pm", ...extra });
 
@@ -145,4 +145,16 @@ test("every holiday draws, day and night", () => {
 test("the New Year banner names the year that is starting", () => {
   assert.equal(at(13).newYear, 2027);
   assert.equal(at(13, { date: new Date(2027, 0, 1, 13) }).newYear, 2027);
+});
+
+test("the wide yard fills its canvas, and only the pine's end moves", () => {
+  for (const look of ["day clear", "night clear", "day cloudy", "day rain", "day snow", "night storm", "dusk fog"]) {
+    const boxes = [];
+    draw({ fillRect: (...box) => boxes.push(box) }, at(12, { force: look.split(" ") }), 57, 0, WIDE);
+    assert.ok(boxes.every(([x, y]) => Number.isInteger(x) && Number.isInteger(y)), look);
+    for (const y of [0, 17, 34, 52]) assert.ok(boxes.some(([x, top, w]) => x === 0 && top === y && w === WIDE), `${look} leaves a gap at ${y}`);
+    const has = (...box) => assert.ok(boxes.some((b) => String(b) === String(box)), `${look} is missing ${box}`);
+    has(20 + 36, 52, 12, 2);        // the flower bed
+    has(80 + 36 + 28, 53, 6, 4);    // the chopping block
+  }
 });

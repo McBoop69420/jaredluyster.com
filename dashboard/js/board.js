@@ -177,7 +177,7 @@ function renderBoardCurrent() {
       <div class="board-current-temp${wide}">${boardEscape(cc.temp)}°</div>
       ${next ? `<div class="board-current-next is-${next.label.toLowerCase()}"><span>${next.label}</span>${next.temp}°</div>` : ''}
     </div>
-    <div class="board-current-cond${/\S{12}/.test(cc.cond) ? ' is-long' : ''}">${boardIcon(cc.icon)}<span>${boardEscape(cc.cond)}</span></div>
+    <div class="board-current-cond">${boardIcon(cc.icon)}<span>${boardEscape(cc.cond)}</span></div>
     <dl class="board-current-details">
       ${details.map(([k, v]) => `<div><dt>${k}</dt><dd>${boardEscape(v)}</dd></div>`).join('')}
     </dl>
@@ -483,7 +483,10 @@ function renderBoardWorld() {
   if (boardWorld.snow === null) boardWorld.snow = s.weather === 'snow' ? 3 : 0;
   if (s.weather === 'snow') boardWorld.snow = Math.min(5, Math.max(1, boardWorld.snow) + 0.002);
   else if (s.thaw) boardWorld.snow = Math.max(0, boardWorld.snow - 0.002);
-  TinyWorld.draw(canvas.getContext('2d'), s, boardWorld.frame++, boardWorld.snow);
+  // With no radar the tile takes its place too, and the yard is wider.
+  const width = document.getElementById('board').classList.contains('is-dry') ? TinyWorld.WIDE : TinyWorld.W;
+  if (canvas.width !== width) canvas.width = width;
+  TinyWorld.draw(canvas.getContext('2d'), s, boardWorld.frame++, boardWorld.snow, width);
 }
 
 // The hiragana flash card: a character or word beside its sound, and a
@@ -619,8 +622,8 @@ async function refreshBoardNews() {
   renderBoardNews();
 }
 
-// With no rain or snow on the radar it leaves the board, and everything else is
-// larger (#board.is-dry in board.css). The radar still plays unseen, so it is
+// With no rain or snow on the radar it leaves the board, and the wizard's yard
+// takes its place (#board.is-dry in board.css). The radar still plays unseen, so it is
 // back with the first frame that shows some. /board?radar=off (or on) holds it.
 function setBoardDry(dry) {
   const held = new URLSearchParams(window.location.search).get('radar');

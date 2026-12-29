@@ -5,6 +5,7 @@
 // scene() decides what is happening; draw() paints one frame of it.
 (function (root) {
   const W = 100, H = 66, GROUND = 52;
+  const WIDE = 200;   // the canvas when the yard has a wide tile: more sky and grass, and the pine further off
   const HOURS = 12;
   const LIKELY = 40;     // percent chance from which rain or snow is worth getting ready for
   const TWILIGHT = 40;   // minutes either side of sunrise and sunset
@@ -230,8 +231,12 @@
     '......rrrrrrrrrbb.'
   ];
 
-  function draw(ctx, s, frame, snow) {
-    const box = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
+  // `view` is the canvas's width, W or WIDE. Places are given as on the W canvas:
+  // the view runs from `left`, and what stands at the pine's end is `far` further on.
+  function draw(ctx, s, frame, snow, view = W) {
+    const far = Math.round((view - W) * 0.28), left = -Math.round((view - W) * 0.36), times = view / W;
+    const box = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(Math.round(x) - left, Math.round(y), w, h); };
+    const across = (x) => left + ((x % view) + view) % view;   // anywhere along the view, coming round at its end
     const sprite = (rows, x, y, colors) => rows.forEach((row, j) => [...row].forEach((c, i) => {
       if (colors[c]) box(x + i, y + j, 1, 1, colors[c]);
     }));
@@ -243,12 +248,12 @@
 
     // Sky, in three bands.
     const bands = grey ? GREY[dark ? 'night' : 'day'] : SKIES[s.sky];
-    bands.forEach((color, i) => box(0, i * 17, W, i === 2 ? GROUND - 34 : 17, color));
+    bands.forEach((color, i) => box(left, i * 17, view, i === 2 ? GROUND - 34 : 17, color));
 
     if (!grey) {
       if (dark) {
-        for (let i = 0; i < 34; i++) {
-          if ((frame + i * 7) % 40 > 2) box((i * 37 + 11) % W, (i * 23 + 3) % 34, 1, 1, i % 3 ? '#798ccc' : '#f5f5f5');
+        for (let i = 0; i < 34 * times; i++) {
+          if ((frame + i * 7) % 40 > 2) box(across(i * 37 + 11), (i * 23 + 3) % 34, 1, 1, i % 3 ? '#798ccc' : '#f5f5f5');
         }
         // The moon in tonight's phase: lit from the right while waxing.
         const r = 6, k = Math.cos(2 * Math.PI * s.moon);
@@ -256,39 +261,41 @@
           const half = Math.round(Math.sqrt(r * r - y * y));
           for (let x = -half; x <= half; x++) {
             const lit = s.moon < 0.5 ? x >= k * half : x <= -k * half;
-            box(80 + x, 12 + y, 1, 1, lit ? '#fbf1b9' : '#162146');
+            box(80 + far + x, 12 + y, 1, 1, lit ? '#fbf1b9' : '#162146');
           }
         }
       } else {
         const y = s.sky === 'day' ? 10 : 27;
-        box(77, y - 4, 7, 9, '#ffd450');
-        box(76, y - 3, 9, 7, '#ffd450');
-        if (s.sky === 'day') [[80, y - 8], [80, y + 7], [72, y], [88, y]].forEach(([x, py]) => box(x, py, 1, 2, '#ffe48a'));
+        box(77 + far, y - 4, 7, 9, '#ffd450');
+        box(76 + far, y - 3, 9, 7, '#ffd450');
+        if (s.sky === 'day') [[80, y - 8], [80, y + 7], [72, y], [88, y]].forEach(([x, py]) => box(x + far, py, 1, 2, '#ffe48a'));
       }
     }
 
     if (s.weather !== 'clear') {
       const cloud = grey ? (dark ? '#253049' : '#b4c3d4') : (dark ? '#1c2852' : '#e0ecf8');
       [[0, 6, 1], [38, 12, 0.7], [70, 4, 0.85], [104, 16, 0.6]].slice(0, grey || s.amount > 1 ? 4 : 2).forEach(([at, y, speed]) => {
-        const x = ((at + frame * speed * (0.06 + lean * 0.12)) % (W + 28)) - 24;
-        box(x, y + 3, 24, 4, cloud);
-        box(x + 4, y + 1, 9, 3, cloud);
-        box(x + 11, y, 8, 4, cloud);
+        for (let i = 0; i < times; i++) {
+          const x = left + ((at + (W + 28) * i + frame * speed * (0.06 + lean * 0.12)) % ((W + 28) * times)) - 24;
+          box(x, y + 3, 24, 4, cloud);
+          box(x + 4, y + 1, 9, 3, cloud);
+          box(x + 11, y, 8, 4, cloud);
+        }
       });
     }
 
     // Far hills.
-    for (let x = 0; x < W; x++) {
+    for (let x = left; x < left + view; x++) {
       const top = Math.round(42 + 4 * Math.sin(x / 13) + 2 * Math.sin(x / 5.5));
       box(x, top, 1, GROUND - top, dark ? '#0a1c39' : s.sky === 'day' ? '#467e68' : '#39395e');
     }
 
     // Ground, and the snow lying on it.
-    box(0, GROUND, W, H - GROUND, dark ? '#133726' : '#3a822d');
-    box(0, GROUND, W, 2, dark ? '#1d4a2e' : '#62bc3c');
-    for (let i = 0; i < 26; i++) box((i * 41 + 5) % W, GROUND + 4 + (i * 7) % 9, 1, 2, s.freezing ? (dark ? '#6d8bb3' : '#c8e6f4') : dark ? '#1d4a2e' : '#62bc3c');
+    box(left, GROUND, view, H - GROUND, dark ? '#133726' : '#3a822d');
+    box(left, GROUND, view, 2, dark ? '#1d4a2e' : '#62bc3c');
+    for (let i = 0; i < 26 * times; i++) box(across(i * 41 + 5), GROUND + 4 + (i * 7) % 9, 1, 2, s.freezing ? (dark ? '#6d8bb3' : '#c8e6f4') : dark ? '#1d4a2e' : '#62bc3c');
     const white = dark ? '#9aafdb' : '#d9e9fd';
-    if (snow > 0) box(0, GROUND, W, Math.min(H - GROUND, Math.ceil(snow)), white);
+    if (snow > 0) box(left, GROUND, view, Math.min(H - GROUND, Math.ceil(snow)), white);
 
     // The cottage.
     box(8, 36, 26, 17, dark ? '#503c46' : '#c8854f');
@@ -325,13 +332,13 @@
 
     // A pine tree.
     for (let tier = 0; tier < 3; tier++) {
-      for (let i = 0; i < 7; i++) box(88 - i - tier, 28 + tier * 7 + i, i * 2 + 1 + tier * 2, 1, dark ? '#072f1a' : '#1c662c');
-      if (snow > 0) box(87 - tier, 28 + tier * 7, 3 + tier * 2, 1, white);
+      for (let i = 0; i < 7; i++) box(88 + far - i - tier, 28 + tier * 7 + i, i * 2 + 1 + tier * 2, 1, dark ? '#072f1a' : '#1c662c');
+      if (snow > 0) box(87 + far - tier, 28 + tier * 7, 3 + tier * 2, 1, white);
     }
-    box(87, 49, 3, 4, '#472415');
-    hang(decor.tree, decor.treeAt || (decor.tree[0] === DOT ? [[88, 31], [86, 34], [90, 33], [88, 37], [91, 39], [85, 40], [88, 44], [84, 46], [92, 47], [88, 48]]
-      : [[87, 31], [85, 38], [89, 37], [82, 45], [87, 44], [91, 45]]));
-    if (decor.top) sprite(decor.top[0], 88 - (decor.top[0][0].length >> 1), 28 - decor.top[0].length + (decor.top[0] === STAR ? 1 : 0), decor.top[1]);
+    box(87 + far, 49, 3, 4, '#472415');
+    hang(decor.tree, (decor.treeAt || (decor.tree[0] === DOT ? [[88, 31], [86, 34], [90, 33], [88, 37], [91, 39], [85, 40], [88, 44], [84, 46], [92, 47], [88, 48]]
+      : [[87, 31], [85, 38], [89, 37], [82, 45], [87, 44], [91, 45]])).map(([x, y]) => [x + far, y]));
+    if (decor.top) sprite(decor.top[0], 88 + far - (decor.top[0][0].length >> 1), 28 - decor.top[0].length + (decor.top[0] === STAR ? 1 : 0), decor.top[1]);
 
     // The yard, the same in every scene: flowers under the window, the fire pit, and the chopping block and woodpile by the pine.
     const wood = dark ? '#4a2a1c' : '#7d4526', cut = dark ? '#8a6a48' : '#e0a765';
@@ -343,9 +350,9 @@
     if (snow > 0) box(20, 52, 12, 1, white);
     box(60, 54, 9, 2, wood);
     [59, 62, 65, 68].forEach((x) => box(x, 55, 2, 2, dark ? '#3d4450' : '#8a94a0'));
-    box(80, 53, 6, 4, wood);
-    box(80, 53, 6, 1, snow > 0 ? white : cut);
-    [[90, 54], [94, 54], [92, 51]].forEach(([x, y]) => {
+    box(80 + far, 53, 6, 4, wood);
+    box(80 + far, 53, 6, 1, snow > 0 ? white : cut);
+    [[90 + far, 54], [94 + far, 54], [92 + far, 51]].forEach(([x, y]) => {
       box(x, y, 3, 3, wood);
       box(x + 1, y + 1, 1, 1, cut);
       if (snow > 0) box(x, y, 3, 1, white);
@@ -468,9 +475,9 @@
 
     // Weather in front of everything.
     if (wet) {
-      for (let i = 0; i < [0, 20, 46, 80][s.amount]; i++) {
+      for (let i = 0; i < [0, 20, 46, 80][s.amount] * times; i++) {
         const y = (i * 29 + frame * 4) % GROUND;
-        const x = Math.round((i * 17 + 3 - y * (0.1 + lean * 0.3) + W * 2) % W);
+        const x = Math.round(across(i * 17 + 3 - y * (0.1 + lean * 0.3)));
         if (shield && Math.hypot(x - shield.x, y + 2 - shield.y) <= shield.r + 1) continue;
         box(x, y, 1, 3, 'rgba(160,200,255,0.75)');
       }
@@ -487,18 +494,18 @@
         }
       }
       // A flash every so often.
-      if (s.weather === 'storm' && frame % 90 < 2) box(0, 0, W, H, 'rgba(235,240,255,0.55)');
+      if (s.weather === 'storm' && frame % 90 < 2) box(left, 0, view, H, 'rgba(235,240,255,0.55)');
     } else if (s.weather === 'snow') {
-      for (let i = 0; i < [0, 22, 48, 80][s.amount]; i++) {
+      for (let i = 0; i < [0, 22, 48, 80][s.amount] * times; i++) {
         const y = (i * 31 + frame * (i % 2 ? 1 : 0.6)) % GROUND;
-        box((i * 19 + Math.sin((frame + i * 9) / 8) * 3 - y * lean * 0.4 + W * 2) % W, y, 1, 1, '#f5f5f5');
+        box(across(i * 19 + Math.sin((frame + i * 9) / 8) * 3 - y * lean * 0.4), y, 1, 1, '#f5f5f5');
       }
     } else if (s.weather === 'fog') {
-      [30, 41, 50].forEach((y, i) => box(((frame * 0.15 * (i + 1)) % 30) - 30, y, W + 30, 4, 'rgba(210,218,228,0.35)'));
+      [30, 41, 50].forEach((y, i) => box(left + ((frame * 0.15 * (i + 1)) % 30) - 30, y, view + 30, 4, 'rgba(210,218,228,0.35)'));
     }
   }
 
-  const api = { W, H, scene, draw, clockMinutes, skyAt, weatherOf, lookAhead, moonPhase, holidayOn };
+  const api = { W, H, WIDE, scene, draw, clockMinutes, skyAt, weatherOf, lookAhead, moonPhase, holidayOn };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TinyWorld = api;
 })(typeof self !== 'undefined' ? self : this);

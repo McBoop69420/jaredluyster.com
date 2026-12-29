@@ -10,17 +10,14 @@
    radar 420      | hiragana 400 | headlines
         630             500           790
 
-   With no rain or snow on the radar (#board.is-dry) the radar goes and the rest
-   grows into its place:
+   With no rain or snow on the radar (#board.is-dry) the radar goes and the world
+   takes its place:
 
-   clock 285      | outlook 350  | sports
-   conditions 795 | world 320    |
-                  | hiragana 410 | headlines
-        530             520           870
+   clock 214      | outlook 344  | sports
+   conditions 520 | hiragana 390 |
+   world 346 ------------------- | headlines
+        630             500           790
 
-   Only the sports/headlines split changes with the time of day
-   (#board[data-layout]): 480/600 morning, 540/540 midday, 700/380 evening.
-   Sports and headlines scroll, a league's games or the day's stories at a time.
    ======================================== */
 
 #board {
@@ -73,8 +70,8 @@
 .board-outlook    { left: 630px; top: 0;     width: 500px; height: 350px; }
 .board-world      { left: 630px; top: 350px; width: 500px; height: 330px; }
 .board-hiragana   { left: 630px; top: 680px; width: 500px; height: 400px; }
-.board-sports     { left: 1130px; width: 790px; top: 0; height: calc(var(--split) / var(--z, 1)); }
-.board-news       { left: 1130px; width: 790px; top: calc(var(--split) / var(--z, 1)); height: calc((1080px - var(--split)) / var(--z, 1)); }
+.board-sports     { left: 1130px; width: 790px; top: 0; height: var(--split); }
+.board-news       { left: 1130px; width: 790px; top: var(--split); height: calc(1080px - var(--split)); }
 
 /* Only the right-hand column changes: headlines lead in the morning, the two
    share it at midday, and sports leads in the evening. */
@@ -82,15 +79,13 @@
 #board[data-layout="morning"] { --split: 480px; }
 #board[data-layout="evening"] { --split: 700px; }
 
-/* No radar. --z enlarges a whole tile, so its own box is divided by it. */
+/* No radar: the tiny world runs along the foot of both left-hand columns. */
 .is-dry .board-radar-tile { display: none; }
-.is-dry .board-header     { width: 530px; height: 285px; }
-.is-dry .board-current    { top: 285px; width: 530px; height: 795px; }
-.is-dry .board-world      { left: 530px; width: 520px; height: 320px; }
-.is-dry :is(.board-outlook, .board-hiragana) { --z: 1.04; zoom: var(--z); left: calc(530px / var(--z)); width: calc(520px / var(--z)); }
-.is-dry .board-outlook    { height: calc(350px / var(--z)); }
-.is-dry .board-hiragana   { top: calc(670px / var(--z)); height: calc(410px / var(--z)); }
-.is-dry :is(.board-sports, .board-news) { --z: 1.1; zoom: var(--z); left: calc(1050px / var(--z)); width: calc(870px / var(--z)); }
+.is-dry .board-header     { height: 214px; }
+.is-dry .board-current    { top: 214px; height: 520px; }
+.is-dry .board-outlook    { height: 344px; }
+.is-dry .board-hiragana   { top: 344px; height: 390px; }
+.is-dry .board-world      { left: 0; top: 734px; width: 1130px; height: 346px; }
 
 /* === HEADER === */
 .board-header {
@@ -159,17 +154,7 @@
 
 .board-alert-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
-/* With no radar the date goes under the time, and both are larger. */
-.is-dry .board-clock { flex-direction: column; align-items: flex-start; justify-content: center; gap: 22px; }
-.is-dry .board-time { font-size: 190px; }
-.is-dry .board-date { font-size: 74px; line-height: 1; }
-.is-dry .board-date span { display: inline; margin-left: 20px; font-size: inherit; }
-.is-dry .board-header.has-alert .board-clock { height: 195px; gap: 12px; }
-.is-dry .board-header.has-alert .board-time { font-size: 136px; }
-.is-dry .board-header.has-alert .board-alert { height: 88px; line-height: 1.15; }
-.is-dry .board-alert-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; text-align: center; }
-.is-dry .board-header.has-alert .board-date { font-size: 58px; }
-.is-dry .board-header.has-alert .board-date span { font-size: inherit; }
+.is-dry .board-header.has-alert .board-clock { height: 148px; }
 
 /* === TILES === */
 .board-tile {
@@ -294,20 +279,17 @@
 .board-current-details dt { color: #9fb0c6; }
 .board-current-details dd { margin: 0; font-weight: 700; }
 
-/* With no radar the tile is tall: one thing to a line, all of it larger. */
-.is-dry .board-current-main { display: block; }
-.is-dry .board-current-temp { font-size: 290px; line-height: 0.9; }
-.is-dry .board-current-temp.is-wide { font-size: 225px; }
-.is-dry .board-current-next { display: flex; align-items: baseline; gap: 20px; margin-top: 14px; font-size: 104px; }
-.is-dry .board-current-next span { font-size: 56px; }
-.is-dry .board-current-cond { margin-top: 14px; gap: 12px; font-size: 58px; }
-.is-dry .board-current-cond.is-long { font-size: 49px; }   /* "Thunderstorms" on one line */
-.is-dry .board-current-cond .board-icon { width: 100px; height: 100px; }
-.is-dry .board-current-details { grid-template-columns: 1fr; gap: 6px; margin-top: 18px; font-size: 44px; line-height: 1.15; }
+/* With no radar the tile is a little taller. */
+.is-dry .board-current-temp { font-size: 240px; }
+.is-dry .board-current-temp.is-wide { font-size: 195px; }
+.is-dry .board-current-next { font-size: 96px; }
+.is-dry .board-current-cond { font-size: 58px; }
+.is-dry .board-current-cond .board-icon { width: 96px; height: 96px; }
 
 /* === OUTLOOK === */
 /* The next 12 hours and the next 5 days take turns (renderBoardOutlook). */
 .board-tile.board-outlook { padding: 16px 10px; }
+.is-dry .board-tile.board-outlook { padding: 13px 10px; }
 .board-outlook > div { height: 100%; }
 
 /* === HOURLY FORECAST === */
@@ -335,8 +317,8 @@
 /* Pixel art, drawn small by js/tiny-world.js and shown at 5x with hard edges. */
 .board-tile.board-world { padding: 0; }
 .board-world canvas { display: block; width: 500px; height: 330px; image-rendering: pixelated; }
-/* A little sky and grass are cut off, to keep the tile's shape. */
-.is-dry .board-world canvas { width: 520px; height: 343px; margin-top: -5px; }
+/* 200x66 there (WIDE). A little sky and grass are cut off, to fit the tile. */
+.is-dry .board-world canvas { width: 1130px; height: 373px; margin-top: -8px; }
 
 /* === RADAR === */
 .board-radar-tile {
