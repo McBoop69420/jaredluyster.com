@@ -288,14 +288,14 @@ function renderBoardDaily() {
       <b ${fit(word, 84, 640)}>${boardEscape(word)}</b><i>${part}</i><span>${boardEscape(meaning)}</span>
     </div>`);
 
-  // All of it at once: this one is for picking up by eye, not a quiz. The hiragana
-  // leads; the kanji is small and named, so it isn't taken for hiragana.
+  // All of it at once: this one is for picking up by eye, not a quiz. Only
+  // hiragana, never the kanji.
   const japanese = Daily.japaneseOn(new Date());
   const says = `${japanese.sound} · ${japanese.meaning}`;
   boardSet('.board-japanese .board-body', `
     ${boardTag('Japanese word')}
     <div class="board-word-card" lang="ja">
-      <b${japanese.kana.length > 4 ? ` style="font-size:${Math.floor(385 / japanese.kana.length)}px"` : ''}>${boardEscape(japanese.kana)}</b><span ${fit(says, 38, 680)}>${boardEscape(says)}</span><i><small>Kanji</small>${boardEscape(japanese.written)}</i>
+      <b ${fit(japanese.kana, 110, 385)}>${boardEscape(japanese.kana)}</b><span ${fit(says, 38, 680)}>${boardEscape(says)}</span>
     </div>`);
 
   const { name, note } = Daily.birdOn(new Date());

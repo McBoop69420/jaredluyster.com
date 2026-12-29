@@ -382,14 +382,9 @@
 .board-word-card span { margin-top: 6px; font-size: 34px; font-weight: 700; line-height: 1.15; }
 .is-dry .board-word-card span { margin-top: 10px; font-size: 38px; }
 
-/* In hiragana, then the sound and the meaning, then the kanji it is usually written with. */
-.board-japanese .board-word-card :is(b, i) { font-family: 'Klee One', 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif; font-weight: 600; font-style: normal; letter-spacing: 0; white-space: nowrap; }
-.board-japanese .board-word-card b { font-size: 84px; line-height: 1.15; }
-.board-japanese .board-word-card i { margin-top: 6px; font-size: 40px; line-height: 1.2; }
-.board-japanese .board-word-card i small { margin-right: 14px; font-family: 'Board Sans', Arial, sans-serif; font-size: 26px; }
-#board .board-japanese .board-word-card :is(i, small) { color: #6b5a50; }
+/* In hiragana, then the sound and the meaning. */
+.board-japanese .board-word-card b { line-height: 1.2; font-family: 'Klee One', 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif; font-weight: 600; font-style: normal; letter-spacing: 0; white-space: nowrap; }
 .board-japanese .board-word-card span { margin-top: 2px; white-space: nowrap; }
-.is-dry .board-japanese .board-word-card b { font-size: 96px; }
 
 .board-bird .board-body { position: relative; height: 100%; background: #14301f; }
 .board-bird img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
