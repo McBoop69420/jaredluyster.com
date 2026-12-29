@@ -48,7 +48,7 @@ radar tiles for a day), so a screen refreshing constantly costs the upstreams on
 ## No radar when it's dry
 
 When the newest radar frame shows no rain or snow (`radarPixelsShowRain` in `js/radar-frames.js`) the
-radar leaves the board and the wizard's yard widens into its place; it comes back with the first frame that shows some.
+radar leaves the board and both forecasts show at once in its place; it comes back with the first frame that shows some.
 `?radar=off` or `?radar=on` holds either layout.
 
 ## High or low

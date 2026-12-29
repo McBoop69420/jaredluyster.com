@@ -224,14 +224,16 @@ function renderBoardForecast() {
     : '<div class="board-empty">Loading forecast…</div>');
 }
 
-// The 12-hour and 5-day forecasts share a tile, one at a time.
+// The 12-hour and 5-day forecasts share a tile, one at a time, or both when there is
+// no radar.
 function renderBoardOutlook() {
   const days = Math.floor(Date.now() / BOARD_OUTLOOK_ROTATE_MS) % 2 === 1;
   const hourly = document.querySelector('.board-hourly');
   const forecast = document.querySelector('.board-forecast');
   if (!hourly || !forecast) return;
-  hourly.hidden = days;
-  forecast.hidden = !days;
+  const both = document.getElementById('board').classList.contains('is-dry');
+  hourly.hidden = days && !both;
+  forecast.hidden = !days && !both;
 }
 
 // Followed teams' leagues, fetched unfiltered: the main feed keeps only top-25
@@ -483,25 +485,7 @@ function renderBoardWorld() {
   if (boardWorld.snow === null) boardWorld.snow = s.weather === 'snow' ? 3 : 0;
   if (s.weather === 'snow') boardWorld.snow = Math.min(5, Math.max(1, boardWorld.snow) + 0.002);
   else if (s.thaw) boardWorld.snow = Math.max(0, boardWorld.snow - 0.002);
-  // With no radar the tile takes its place too: a wide, closer view.
-  const view = document.getElementById('board').classList.contains('is-dry') ? TinyWorld.WIDE : TinyWorld.NORMAL;
-  if (canvas.width !== view.width) Object.assign(canvas, { width: view.width, height: view.height });
-  TinyWorld.draw(canvas.getContext('2d'), s, boardWorld.frame++, boardWorld.snow, view);
-}
-
-// The hiragana flash card: a character or word beside its sound, and a
-// word's meaning. It teaches and never quizzes, so nothing is held back.
-// boardSet only touches the page when the card turns.
-function renderBoardHiragana() {
-  const { kana, sound, meaning, label } = Hiragana.card();
-  const kanaSize = { 1: 205, 2: 112 }[kana.length] || 75;
-  const soundSize = (meaning ? { 2: 92, 3: 78, 4: 56, 5: 52 } : { 1: 150, 2: 105, 3: 92 })[sound.length] || 44;
-  boardSet('.board-hiragana .board-body', `
-    <div class="board-kana-top">${boardTag('Hiragana')}<small>${label}</small></div>
-    <div class="board-kana" style="--kana:${kanaSize}px;--sound:${soundSize}px">
-      <div class="board-kana-sign">${kana}</div>
-      <div class="board-kana-answer"><b>${sound}</b>${meaning ? `<span>${boardEscape(meaning)}</span>` : ''}</div>
-    </div>`);
+  TinyWorld.draw(canvas.getContext('2d'), s, boardWorld.frame++, boardWorld.snow, TinyWorld.WIDE);
 }
 
 function boardNewsTime(pubDate) {
@@ -622,8 +606,8 @@ async function refreshBoardNews() {
   renderBoardNews();
 }
 
-// With no rain or snow on the radar it leaves the board, and the wizard's yard
-// takes its place (#board.is-dry in board.css). The radar still plays unseen, so it is
+// With no rain or snow on the radar it leaves the board, and both forecasts show at
+// once (#board.is-dry in board.css). The radar still plays unseen, so it is
 // back with the first frame that shows some. /board?radar=off (or on) holds it.
 function setBoardDry(dry) {
   const held = new URLSearchParams(window.location.search).get('radar');
@@ -631,11 +615,10 @@ function setBoardDry(dry) {
   const board = document.getElementById('board');
   if (!board || board.classList.contains('is-dry') === dry) return;
   board.classList.toggle('is-dry', dry);
-  redrawBoardScrolls();
+  renderBoardOutlook();
 }
 
-// The scroll loops are measured when they are drawn: draw them again when the
-// font or the size of the tiles changes.
+// The scroll loops are measured in the board's font: draw them again once it is in.
 function redrawBoardScrolls() {
   document.querySelectorAll('.board-scroll').forEach((el) => { el.__boardHtml = null; });
   renderBoard();
@@ -656,8 +639,6 @@ function initBoard() {
   setInterval(renderBoardClock, 1000);
   renderBoardWorld();
   setInterval(renderBoardWorld, BOARD_WORLD_FRAME_MS);
-  renderBoardHiragana();
-  setInterval(renderBoardHiragana, 1000);
   renderBoard();
   setInterval(renderBoard, BOARD_REFRESH_MS);
   renderBoardOutlook();

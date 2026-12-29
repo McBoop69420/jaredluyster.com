@@ -5,18 +5,13 @@
    is about a quarter of an arcminute, so type under ~35px is a smudge. Nothing
    here is smaller than 24px, and the things worth reading are 40-190px.
 
-   clock 200      | outlook 350  | sports
-   conditions 460 | world 330    |
-   radar 420      | hiragana 400 | headlines
-        630             500           790
-
-   With no rain or snow on the radar (#board.is-dry) the radar goes and the world
-   takes its place:
-
    clock 214      | outlook 344  | sports
-   conditions 520 | hiragana 390 |
+   conditions 520 | radar 390    |
    world 346 ------------------- | headlines
         630             500           790
+
+   With no rain or snow on the radar (#board.is-dry) the radar goes, and the
+   outlook has its place too: both forecasts at once instead of taking turns.
 
    ======================================== */
 
@@ -37,17 +32,6 @@
   src: url('typefaces/inter.woff2') format('woff2');
 }
 
-/* The 46 hiragana, as they are written by hand (Klee One, typefaces/klee-one-OFL.txt).
-   The Pi may have no Japanese font of its own. */
-@font-face {
-  font-family: 'Board Kana';
-  font-style: normal;
-  font-weight: 400 700;
-  font-display: swap;
-  src: url('typefaces/klee-one-hiragana.woff2') format('woff2');
-  unicode-range: U+3042-3093;
-}
-
 .board-mode #board {
   display: block;
   position: absolute;
@@ -64,12 +48,11 @@
 
 #board > * { position: absolute; }
 
-.board-header     { left: 0; top: 0;     width: 630px; height: 200px; }
-.board-current    { left: 0; top: 200px; width: 630px; height: 460px; }
-.board-radar-tile { left: 0; top: 660px; width: 630px; height: 420px; }
-.board-outlook    { left: 630px; top: 0;     width: 500px; height: 350px; }
-.board-world      { left: 630px; top: 350px; width: 500px; height: 330px; }
-.board-hiragana   { left: 630px; top: 680px; width: 500px; height: 400px; }
+.board-header     { left: 0; top: 0;     width: 630px; height: 214px; }
+.board-current    { left: 0; top: 214px; width: 630px; height: 520px; }
+.board-outlook    { left: 630px; top: 0;     width: 500px; height: 344px; }
+.board-radar-tile { left: 630px; top: 344px; width: 500px; height: 390px; }
+.board-world      { left: 0; top: 734px; width: 1130px; height: 346px; }
 .board-sports     { left: 1130px; width: 790px; top: 0; height: var(--split); }
 .board-news       { left: 1130px; width: 790px; top: var(--split); height: calc(1080px - var(--split)); }
 
@@ -79,13 +62,9 @@
 #board[data-layout="morning"] { --split: 480px; }
 #board[data-layout="evening"] { --split: 700px; }
 
-/* No radar: the tiny world runs along the foot of both left-hand columns. */
+/* No radar: the outlook has the whole column. */
 .is-dry .board-radar-tile { display: none; }
-.is-dry .board-header     { height: 214px; }
-.is-dry .board-current    { top: 214px; height: 520px; }
-.is-dry .board-outlook    { height: 344px; }
-.is-dry .board-hiragana   { top: 344px; height: 390px; }
-.is-dry .board-world      { left: 0; top: 734px; width: 1130px; height: 346px; }
+.is-dry .board-outlook    { height: 734px; }
 
 /* === HEADER === */
 .board-header {
@@ -128,7 +107,7 @@
 
 .board-alert { display: none; }
 
-.board-header.has-alert .board-clock { height: 134px; }
+.board-header.has-alert .board-clock { height: 148px; }
 .board-header.has-alert .board-time { font-size: 128px; }
 .board-header.has-alert .board-date { font-size: 52px; }
 .board-header.has-alert .board-date span { font-size: 38px; }
@@ -153,8 +132,6 @@
 .board-header.is-warning .board-alert { background: #b02d20; color: #eef2f7; }
 
 .board-alert-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-
-.is-dry .board-header.has-alert .board-clock { height: 148px; }
 
 /* === TILES === */
 .board-tile {
@@ -215,15 +192,15 @@
 
 .board-current-temp {
   margin-left: -9px;
-  font-size: 215px;
+  font-size: 240px;
   line-height: 0.95;
   letter-spacing: -0.03em;
 }
 
-.board-current-temp.is-wide { font-size: 180px; }
+.board-current-temp.is-wide { font-size: 195px; }
 
 .board-current-next {
-  font-size: 88px;
+  font-size: 96px;
   line-height: 1;
   text-align: right;
 }
@@ -243,14 +220,14 @@
   gap: 14px;
   margin-top: 6px;
   font-weight: 700;
-  font-size: 52px;
+  font-size: 58px;
   line-height: 1.05;
 }
 
 .board-current-cond .board-icon {
   flex: none;
-  width: 84px;
-  height: 84px;
+  width: 96px;
+  height: 96px;
 }
 
 .board-current-cond span {
@@ -279,18 +256,13 @@
 .board-current-details dt { color: #9fb0c6; }
 .board-current-details dd { margin: 0; font-weight: 700; }
 
-/* With no radar the tile is a little taller. */
-.is-dry .board-current-temp { font-size: 240px; }
-.is-dry .board-current-temp.is-wide { font-size: 195px; }
-.is-dry .board-current-next { font-size: 96px; }
-.is-dry .board-current-cond { font-size: 58px; }
-.is-dry .board-current-cond .board-icon { width: 96px; height: 96px; }
-
 /* === OUTLOOK === */
 /* The next 12 hours and the next 5 days take turns (renderBoardOutlook). */
-.board-tile.board-outlook { padding: 16px 10px; }
-.is-dry .board-tile.board-outlook { padding: 13px 10px; }
+.board-tile.board-outlook { padding: 13px 10px; }
 .board-outlook > div { height: 100%; }
+.is-dry .board-outlook > div { box-sizing: border-box; height: 50%; }
+.is-dry .board-outlook .board-hourly { padding-top: 8px; }
+.is-dry .board-outlook .board-forecast { padding: 22px 0 8px; border-top: 2px solid rgba(255, 255, 255, 0.08); }
 
 /* === HOURLY FORECAST === */
 /* Drawn by js/hourly-chart.js on a 450x316 canvas. */
@@ -314,11 +286,9 @@
 .board-chart .chart-dry { fill: #8292a8; font-size: 29px; }
 
 /* === TINY WORLD === */
-/* Pixel art, drawn small by js/tiny-world.js and shown at 5x with hard edges. */
+/* Pixel art, drawn small by js/tiny-world.js and shown at about 8x with hard edges. */
 .board-tile.board-world { padding: 0; }
-.board-world canvas { display: block; width: 500px; height: 330px; image-rendering: pixelated; }
-/* 142x44 there (WIDE), shown at about 8x. */
-.is-dry .board-world canvas { width: 1130px; height: 350px; }
+.board-world canvas { display: block; width: 1130px; height: 350px; image-rendering: pixelated; }
 
 /* === RADAR === */
 .board-radar-tile {
@@ -327,19 +297,19 @@
 
 .board-radar {
   position: relative;
-  width: 630px;
-  height: 420px;
+  width: 500px;
+  height: 390px;
   overflow: hidden;
 }
 
 /* mountRadarView builds the radar on a 1620x1080 stage (the map artwork's
-   size); fit it to the tile, which has the same 3:2 shape. */
+   size). It fills the tile's height, and a little is cut off each side. */
 .board-radar .dashboard-radar-stage {
-  transform: translate(-50%, -50%) scale(calc(630 / 1620));
+  transform: translate(-50%, -50%) scale(calc(390 / 1080));
 }
 
 /* Only the banner and colour key at the top of the Weatherscan art. */
-.board-radar .dashboard-radar-overlay { clip-path: inset(0 0 50% 0); }
+.board-radar .dashboard-radar-overlay { height: 333px; clip-path: inset(0 0 50% 0); }
 
 .board-radar .dashboard-radar-timestamp {
   left: 16px;
@@ -381,55 +351,6 @@
 .board-day-pop { height: 1.12em; font-size: 31px; color: #7cc4ff; }
 .board-day-temp { font-size: 40px; letter-spacing: -0.03em; margin-right: -0.25em; }   /* centred on the digits, not the degree sign */
 .board-day-temp.is-low { color: #8fb4e0; }
-
-/* === HIRAGANA (js/hiragana.js picks the card) === */
-.board-tile.board-hiragana { padding: 10px 24px; }
-
-.board-kana-top { display: flex; justify-content: space-between; align-items: center; height: 72px; }
-.board-kana-top small { font-size: 27px; font-weight: 700; white-space: nowrap; color: #b9c6d8; }
-
-.board-kana {
-  box-sizing: border-box;
-  display: flex;
-  align-items: stretch;
-  height: 280px;
-  margin: 6px 6px 0 0;
-  font-weight: 700;
-  background: repeating-linear-gradient(0deg, rgba(70, 50, 20, 0.05) 0 1px, transparent 1px 3px), #f8f4ea;
-  border: 3px solid #f3ede0;
-  box-shadow: 6px 6px 0 #000;
-}
-
-/* The board makes all its text light; on the card it is ink. */
-#board .board-kana,
-#board .board-kana :is(div, b, span) { color: #131113; text-shadow: none; }
-
-.board-kana-sign {
-  flex: none;
-  width: 236px;
-  display: grid;
-  place-items: center;
-  font-family: 'Board Kana', sans-serif;
-  font-size: var(--kana);
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.board-kana-answer {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 0 10px;
-  text-align: center;
-  border-left: 3px dashed #131113;
-}
-
-.board-kana-answer b { font-size: var(--sound); line-height: 1; }
-.board-kana-answer span { font-size: 34px; line-height: 1.18; }
 
 /* === SPORTS === */
 /* Zine scoreboard, after sports.jaredluyster.com, a game to a line: a black
@@ -629,7 +550,6 @@
   transform: rotate(-1.1deg);
 }
 
-.board-hiragana,
 .board-sports,
 .board-news { --tag-h: 72px; }
 
