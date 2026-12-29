@@ -11,7 +11,7 @@ import { onRequest } from "../../functions/dvr/api/[[path]].ts";
 import { addVideo, applyPatch, emptyQueue, followShow, importPlaylist, syncShows, unfollowShow, isThumbName, MAX_ITEMS, normalizePlaylist, normalizePlexPlay, normalizeQueue, parsePatch, parseYouTubeId, removeVideo } from "../../functions/dvr/_lib/dvr.ts";
 import { SHOWS } from "../../functions/dvr/_lib/shows.ts";
 import { CATCH_UP, parseDateText, parseStreams, parseFeed, feedUrl, readLive, FEED_SHOWS, PABLO, TASKMASTER, SNL, ZASLOW } from "../../functions/dvr/_lib/live.ts";
-import { describe, describeEp } from "../../scripts/dvr-show-catalog.mjs";
+import { describe, describeEp, parseDropout } from "../../scripts/dvr-show-catalog.mjs";
 
 function fakeR2() {
   const store = new Map();
@@ -396,6 +396,36 @@ test("shows over the API: follow, watch to advance, skip, stop", async () => {
   assert.equal((await call(e, "shows/taskmaster", { method: "DELETE" })).status, 404);
 });
 
+test("a Dropout show: followed, watched in order, never played on the page", () => {
+  const t = new Date("2026-12-29T18:00:00Z");
+  const glad = SHOWS.find((s) => s.key === "gladlands");
+  assert.deepEqual(glad.episodes.map((e) => e.label), ["Ep 1", "Ep 2", "Ep 3", "Ep 4", "Ep 5", "Ep 6"]);
+  assert.ok(glad.episodes.every((e) => e.url.startsWith("https://watch.dropout.tv/") && e.image.startsWith("https://vhx.imgix.net/") && e.duration > 3600));
+  const [one, two] = glad.episodes;
+  let q = followShow(emptyQueue(), SHOWS, "gladlands", one.id, t);
+  assert.equal(q.items[0].title, "Gladlands Ep 1: Welcome to the Wastes");
+  assert.equal(q.items[0].embeddable, false);
+  q = syncShows(applyPatch(q, one.id, { watched: true }, t), SHOWS, t);
+  assert.equal(q.shows[0].current, two.id);
+  // Saved and read back, the place holds.
+  const back = normalizeQueue(JSON.parse(JSON.stringify(q)));
+  assert.deepEqual(back.shows, q.shows);
+  assert.deepEqual(back.items.map((i) => i.id), [two.id, one.id]);
+});
+
+test("a Dropout season page: numbered episodes only, and never a cut-short list", () => {
+  const li = (id, sub) => `<li\n  class="js-collection-item x" data-item-id="${id}">
+    <a href="https://watch.dropout.tv/show/season:1/videos/v${id}"><img src="https://vhx.imgix.net/a/${id}.jpg?auto=format" />
+    <div class="duration-container is-locked"> 1:45:32 </div></a><strong title="Q&amp;A it&#39;s ${id}">x</strong>${sub}</li>`;
+  const ep = (n) => `<span class='media-identifier media-episode'>Episode ${n}</span>`;
+  const page = (total) => `<h2>${total} Episodes</h2>` + li(100001, ep(1)) + li(100002, "") + li(100003, ep(2));
+  const eps = parseDropout(page(2));
+  assert.deepEqual(eps.map((e) => [e.id, e.label, e.duration]), [["dropout-100001", "Ep 1", 6332], ["dropout-100003", "Ep 2", 6332]]);
+  assert.equal(eps[0].title, "Q&A it's 100001");
+  assert.equal(eps[0].url, "https://watch.dropout.tv/show/season:1/videos/v100001");
+  assert.throws(() => parseDropout(page(30)), /read 2 of 30/);
+});
+
 test("show catalog: titles read right, ids unique", () => {
   assert.deepEqual(describe("Season 6, Episode 5 - 'H.' | Full Episode | Taskmaster"), { label: "S6E5", name: "H." });
   assert.deepEqual(describe("Season 2, Episode 5 - 'There's Strength in Arches.' | Full Episode | Taskmaster"), { label: "S2E5", name: "There's Strength in Arches." });
@@ -416,7 +446,7 @@ test("show catalog: titles read right, ids unique", () => {
   for (const show of SHOWS) {
     const ids = show.episodes.map((e) => e.id);
     assert.equal(new Set(ids).size, ids.length, `${show.key}: an episode twice`);
-    assert.ok(ids.every((id) => /^[A-Za-z0-9_-]{11}$/.test(id)));
+    assert.ok(show.episodes.every((e) => (e.url ? /^dropout-\d+$/ : /^[A-Za-z0-9_-]{11}$/).test(e.id)));
     assert.ok(show.episodes.every((e) => e.label), `${show.key}: an episode without a label`);
     const labels = show.episodes.map((e) => e.label);
     assert.equal(new Set(labels).size, labels.length, `${show.key}: two episodes with one label`);

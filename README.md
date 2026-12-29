@@ -87,6 +87,11 @@ were caught up on picks up the new episodes by itself. DamiLee is a fixed list: 
 "What Happens when Humans are gone?" to "The Hut Behind the Deadly Race to the South Pole". Newer ones go in the queue instead. A show with `loop: true` in that script (Taskmaster and Road Quest) start over from their first episode
 after the last, instead of waiting.
 
+Dropout shows work the same way (Gladlands is the first), except that an episode opens on Dropout in a new tab: Dropout
+lets no other site play its videos. Press Watched when you're done and the next one comes up. To add one, give
+`scripts/dvr-show-catalog.mjs` an entry with `dropout: "<the season page's address after watch.dropout.tv/>"` and run
+`node scripts/dvr-show-catalog.mjs <key>`, which leaves the other shows as they are.
+
 ## Tests
 
 Node's built-in runner, no install needed:

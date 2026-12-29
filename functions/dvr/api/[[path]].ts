@@ -38,7 +38,7 @@ import {
   importPlaylist,
   isMachineId,
   isThumbName,
-  isVideoId,
+  isItemId,
   normalizePlaylist,
   normalizePlexPlay,
   normalizeQueue,
@@ -155,7 +155,7 @@ export const onRequest = async (context: Context): Promise<Response> => {
     return json({ ok: true, ...result!, queue: saved }, result!.existed ? 200 : 201);
   }
 
-  if (seg.length === 2 && seg[0] === "queue" && isVideoId(seg[1])) {
+  if (seg.length === 2 && seg[0] === "queue" && isItemId(seg[1])) {
     const id = seg[1];
     if (method === "PATCH") {
       const patch = parsePatch(await readBody(request));
@@ -189,7 +189,7 @@ export const onRequest = async (context: Context): Promise<Response> => {
     if (method === "POST") {
       const body = await readBody(request);
       const episode = body && typeof body === "object" ? (body as { episode?: unknown }).episode : null;
-      if (!isVideoId(episode) || !SHOWS.find((s) => s.key === key)!.episodes.some((e) => e.id === episode)) {
+      if (!isItemId(episode) || !SHOWS.find((s) => s.key === key)!.episodes.some((e) => e.id === episode)) {
         return json({ error: "not-an-episode" }, 400);
       }
       const saved = await mutate(bucket, (queue) => followShow(queue, SHOWS, key, episode, new Date()));

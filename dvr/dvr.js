@@ -1,8 +1,8 @@
 // DVR: one place to keep up with what to watch. YouTube videos you paste play here in YouTube's
-// own player (with your place saved); shows on YouTube you follow put their next episode in the
-// queue; Plex movies and shows come from a snapshot the server syncs. A friend's shared server's
-// movies and shows play here, streamed from that server; the rest open in Plex. Nothing is
-// recorded. Talks to /dvr/api/* (functions/dvr/api/[[path]].ts).
+// own player (with your place saved); shows you follow put their next episode in the queue, YouTube
+// ones played here and Dropout ones opened on Dropout; Plex movies and shows come from a snapshot the
+// server syncs. A friend's shared server's movies and shows play here, streamed from that server; the
+// rest open in Plex. Nothing is recorded. Talks to /dvr/api/* (functions/dvr/api/[[path]].ts).
 (function () {
   "use strict";
 
@@ -187,6 +187,21 @@
     var caughtUp = !!f && (!ep || (item && item.watched && idx === eps.length - 1));
     return { eps: eps, f: f, idx: Math.max(0, idx), ep: ep, item: item, caughtUp: caughtUp, left: caughtUp ? 0 : eps.length - Math.max(0, idx) };
   }
+  // An episode watched on its own site (Dropout), which lets no other site play it: a link that opens
+  // there in a new tab. Opening one that isn't up yet makes it the one that's up. "Watched" on the
+  // show's card then brings up the next.
+  function awayLink(show, ep, attrs) {
+    attrs.href = ep.url;
+    attrs.target = "_blank";
+    attrs.rel = "noopener";
+    attrs.onclick = function () {
+      var s = showState(show);
+      if (!(s.f && s.f.current === ep.id && s.item && !s.item.watched)) follow(show.key, ep.id);
+    };
+    return attrs;
+  }
+  function epThumb(ep) { return ep && ep.image ? ep.image : ytThumb(ep && ep.id); }
+
   function showByKey(key) { return state.shows.filter(function (s) { return s.key === key; })[0] || null; }
 
   // Whether a queue video is the episode its show's card already holds.
@@ -204,12 +219,15 @@
     var ep = s.ep;
     var canPlay = ep && !s.caughtUp;
     var resume = s.item && inProgress(s.item);
-    var thumb = h(canPlay ? "button" : "span", canPlay
-      ? { type: "button", class: "thumb", "aria-label": "Play " + show.title + " " + epName(ep), onclick: function () { playEpisode(show, ep); } }
+    var away = canPlay && ep.url;
+    var thumb = h(away ? "a" : canPlay ? "button" : "span", away
+      ? awayLink(show, ep, { class: "thumb", "aria-label": "Watch " + show.title + " " + epName(ep) + " on " + show.channel })
+      : canPlay ? { type: "button", class: "thumb", "aria-label": "Play " + show.title + " " + epName(ep), onclick: function () { playEpisode(show, ep); } }
       : { class: "thumb" },
-      h("img", { src: ytThumb((ep || s.eps[s.eps.length - 1] || {}).id), alt: "", loading: "lazy" }),
+      h("img", { src: epThumb(ep || s.eps[s.eps.length - 1]), alt: "", loading: "lazy" }),
       canPlay ? h("span", { class: "play" }) : null,
       canPlay ? h("span", { class: "tag", text: resume ? clock(s.item.position) + " in" : s.f ? ep.label : "Start" }) : h("span", { class: "tag dark", text: "Caught up" }),
+      away ? h("span", { class: "tag dark away", text: show.channel }) : null,
       s.item && s.item.duration && resume ? h("span", { class: "bar" }, h("span", { style: "width:" + Math.min(100, (s.item.position / s.item.duration) * 100).toFixed(1) + "%" })) : null);
     var open = openShow === show.key;
     var actions = h("div", { class: "actions" });
@@ -243,12 +261,15 @@
       var isUp = !!s.f && !s.caughtUp && at === s.idx;
       var resume = isUp && s.item && inProgress(s.item);
       list.appendChild(h("li", { class: isUp ? "up" : s.f && (at < s.idx || s.caughtUp) ? "past" : null },
-        h("button", { type: "button", class: "pl-thumb", "aria-label": "Play " + epName(e), onclick: function () { playEpisode(show, e); } },
-          h("img", { src: ytThumb(e.id), alt: "", loading: "lazy" })),
+        h(e.url ? "a" : "button", e.url
+          ? awayLink(show, e, { class: "pl-thumb", "aria-label": "Watch " + epName(e) + " on " + show.channel })
+          : { type: "button", class: "pl-thumb", "aria-label": "Play " + epName(e), onclick: function () { playEpisode(show, e); } },
+          h("img", { src: epThumb(e), alt: "", loading: "lazy" })),
         h("span", { class: "pl-label", text: e.label }),
         h("span", { class: "pl-title", text: e.title || "" }),
         h("span", { class: "meta pl-meta", text: isUp ? "Up next" + (resume ? " · " + clock(s.item.position) + " in" : "") : (e.duration ? length(e.duration) : "") }),
-        h("button", { type: "button", class: "btn small" + (isUp ? " primary" : ""), text: resume ? "Resume" : "Play", onclick: function () { playEpisode(show, e); } })));
+        e.url ? h("a", awayLink(show, e, { class: "btn small" + (isUp ? " primary" : ""), text: "Watch" }))
+          : h("button", { type: "button", class: "btn small" + (isUp ? " primary" : ""), text: resume ? "Resume" : "Play", onclick: function () { playEpisode(show, e); } })));
     });
     var tools = h("div", { class: "tools" },
       s.f ? h("button", { type: "button", class: "btn small danger", text: "Stop following", onclick: function () {
@@ -332,6 +353,11 @@
   }
 
   function watchUrl(item) {
+    if (/^dropout-/.test(item.id)) {
+      var show = showByKey(item.show);
+      var ep = show && show.episodes.filter(function (e) { return e.id === item.id; })[0];
+      return ep && ep.url || "https://watch.dropout.tv/";
+    }
     return "https://www.youtube.com/watch?v=" + encodeURIComponent(item.id) + (item.position > 5 ? "&t=" + Math.floor(item.position) + "s" : "");
   }
 

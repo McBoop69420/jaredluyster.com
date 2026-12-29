@@ -1,12 +1,14 @@
-// Builds the DVR's show catalog (functions/dvr/_lib/shows.ts) from public YouTube playlists: the
+// Builds the DVR's show catalog (functions/dvr/_lib/shows.ts) from public YouTube playlists and
+// Dropout's public season pages: the
 // episode list a show card in dvr.jaredluyster.com walks through one at a time. Reads YouTube's
-// public playlist pages (no key, no sign-in); writes nothing anywhere but that one file.
+// public playlist pages and Dropout's (no key, no sign-in); writes nothing anywhere but that one file.
 //
-// Run: node scripts/dvr-show-catalog.mjs
+// Run: node scripts/dvr-show-catalog.mjs            (every show)
+//      node scripts/dvr-show-catalog.mjs gladlands  (only the named ones; the rest stay as they are)
 // Then check the diff (a new series shows up as new lines), run the DVR tests, commit and push.
 // Progress is saved by video id, so a regenerated list never moves anyone's place.
 
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 // Each show: its playlists, read in order; a video already seen in an earlier playlist is skipped.
@@ -23,6 +25,8 @@ import { fileURLToPath } from "node:url";
 // episode labelled `after` (or before the one labelled `before`). An extra can give its own `label`
 // and `name` when its title doesn't read like the show's others. `labels` fixes episodes whose
 // YouTube title doesn't say enough.
+// `dropout` is a season on Dropout instead of playlists: the part of its page's address after
+// watch.dropout.tv/. Its episodes open there, as Dropout lets no other site play them.
 const SHOWS = [
   {
     key: "taskmaster",
@@ -107,6 +111,13 @@ const SHOWS = [
     keep: () => true,
     describe: (raw) => ({ label: "", name: raw.replace(/\s+/g, " ").trim() }),
   },
+  {
+    key: "gladlands",
+    title: "Gladlands",
+    channel: "Dropout",
+    channelUrl: "https://watch.dropout.tv/dimension-20-the-complete-series/season:28",
+    dropout: "dimension-20-the-complete-series/season:28", // Dimension 20, season 28
+  },
 ];
 
 const OUT = fileURLToPath(new URL("../functions/dvr/_lib/shows.ts", import.meta.url));
@@ -181,7 +192,47 @@ function collect(data, out) {
   })(data);
 }
 
+// The episodes on a Dropout season page. Only numbered ones: a season can also list a trailer.
+export function parseDropout(html) {
+  const text = (s) => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+  const episodes = [];
+  for (const chunk of html.split(/<li\s+class="js-collection-item/).slice(1)) {
+    const id = chunk.match(/data-item-id="(\d+)"/)?.[1];
+    const url = chunk.match(/href="(https:\/\/watch\.dropout\.tv\/[^"]+\/videos\/[^"]+)"/)?.[1];
+    const number = chunk.match(/media-episode'>\s*Episode (\d+)/)?.[1];
+    const title = chunk.match(/<strong title="([^"]*)"/)?.[1];
+    const image = chunk.match(/src="(https:\/\/vhx\.imgix\.net\/[^"?]+)/)?.[1];
+    const length = chunk.match(/class="duration-container[^>]*>\s*([\d:]+)/)?.[1] ?? "";
+    if (!id || !url || !number || !title) continue;
+    episodes.push({
+      id: `dropout-${id}`, label: `Ep ${+number}`, title: text(title),
+      duration: length.split(":").reduce((a, n) => a * 60 + +n, 0),
+      url: text(url), ...(image ? { image: `${image}?auto=format%2Ccompress&fit=crop&h=360&q=70&w=640` } : {}),
+    });
+  }
+  // The page says how many there are; a longer season than one page holds must not be cut short.
+  const total = +(html.match(/(\d+) Episodes?\b/)?.[1] ?? 0);
+  if (!episodes.length || episodes.length < total) throw new Error(`Dropout page: read ${episodes.length} of ${total} episodes`);
+  return episodes;
+}
+
+async function buildDropout(show) {
+  const res = await fetch(`https://watch.dropout.tv/${show.dropout}`, { headers: UA });
+  if (!res.ok) throw new Error(`${show.key}: Dropout answered HTTP ${res.status}`);
+  const episodes = parseDropout(await res.text());
+  return { key: show.key, title: show.title, channel: show.channel, channelUrl: show.channelUrl, episodes };
+}
+
+// The catalog as last written, by show key, for a run that rebuilds only some shows.
+function written() {
+  const file = readFileSync(OUT, "utf8");
+  const start = "export const SHOWS: Show[] = ";
+  return new Map(JSON.parse(file.slice(file.indexOf(start) + start.length).replace(/;\s*$/, "")).map((s) => [s.key, s]));
+}
+
 async function build(show) {
+  if (show.dropout) return buildDropout(show);
   const seen = new Set();
   const episodes = [];
   for (const id of show.playlists) {
@@ -224,12 +275,16 @@ async function build(show) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const only = process.argv.slice(2);
+  const unknown = only.filter((key) => !SHOWS.some((s) => s.key === key));
+  if (unknown.length) throw new Error(`no show called ${unknown.join(", ")}`);
+  const kept = only.length ? written() : new Map();
   const shows = [];
-  for (const show of SHOWS) shows.push(await build(show));
+  for (const show of SHOWS) shows.push((!only.includes(show.key) && kept.get(show.key)) || await build(show));
   const body = [
-    "// GENERATED by scripts/dvr-show-catalog.mjs from the shows' public YouTube playlists. Edit that",
+    "// GENERATED by scripts/dvr-show-catalog.mjs from the shows' public YouTube playlists and Dropout pages. Edit that",
     "// script, not this file. Shows in the DVR walk these lists one episode at a time",
-    "// (functions/dvr/_lib/dvr.ts syncShows). Public data only: video ids and episode titles.",
+    "// (functions/dvr/_lib/dvr.ts syncShows). Public data only: video ids, links and episode titles.",
     "",
     'import type { Show } from "./dvr.ts";',
     "",

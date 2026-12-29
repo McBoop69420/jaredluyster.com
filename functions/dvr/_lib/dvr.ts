@@ -10,7 +10,7 @@
 // exports helpers only (no onRequest*), so Pages doesn't turn it into a route.
 
 export type QueueItem = {
-  id: string; // the 11-character YouTube video id
+  id: string; // the 11-character YouTube video id, or "dropout-" and Dropout's number for an episode there
   title: string;
   channel: string;
   channelUrl: string;
@@ -20,7 +20,7 @@ export type QueueItem = {
   watchedAt: string; // ISO time, "" while unwatched
   position: number; // seconds into the video, for resuming
   duration: number; // seconds, 0 until the player reports it
-  embeddable: boolean; // false when the uploader blocks embedding: the page links out instead
+  embeddable: boolean; // false when it can't play on another site (the uploader blocks it, or it's on Dropout): the page links out instead
   show: string; // the followed show this episode was queued for (a SHOWS key), "" for anything else
 };
 
@@ -51,6 +51,13 @@ const YOUTUBE_HOSTS = new Set([
 
 export function isVideoId(v: unknown): v is string {
   return typeof v === "string" && VIDEO_ID.test(v);
+}
+
+// Anything the queue can hold: a YouTube video, or a show's episode on Dropout. Dropout's come only
+// from the catalog in shows.ts, never from a pasted link.
+const DROPOUT_ID = /^dropout-\d{5,10}$/;
+export function isItemId(v: unknown): v is string {
+  return isVideoId(v) || (typeof v === "string" && DROPOUT_ID.test(v));
 }
 
 // Accepts any of the link shapes YouTube hands out (watch, youtu.be, shorts, live, embed) and a
@@ -108,7 +115,7 @@ export function emptyQueue(): Queue {
 export function normalizeItem(raw: unknown): QueueItem | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
-  if (!isVideoId(r.id)) return null;
+  if (!isItemId(r.id)) return null;
   const watched = r.watched === true;
   return {
     id: r.id,
@@ -147,7 +154,7 @@ function cleanFollows(raw: unknown): Follow[] {
   for (const f of Array.isArray(raw) ? raw : []) {
     if (!f || typeof f !== "object") continue;
     const { key, current, queued } = f as Record<string, unknown>;
-    if (typeof key !== "string" || !SHOW_KEY.test(key) || !isVideoId(current) || out.some((o) => o.key === key)) continue;
+    if (typeof key !== "string" || !SHOW_KEY.test(key) || !isItemId(current) || out.some((o) => o.key === key)) continue;
     out.push({ key, current, queued: queued === true });
     if (out.length >= MAX_FOLLOWS) break;
   }
@@ -359,9 +366,11 @@ export function importPlaylist(queue: Queue, playlist: Playlist, now: Date): { q
   return { queue: { ...queue, items: trim(items), imported }, added };
 }
 
-// ---------- shows: a YouTube series watched in order, one episode in the queue at a time ----------
+// ---------- shows: a series watched in order, one episode in the queue at a time ----------
 
-export type Episode = { id: string; label: string; title: string; duration: number };
+// An episode with a `url` is watched there, not here (Dropout lets no other site play its videos), and
+// brings its own `image`. One without is a YouTube video, played on the page.
+export type Episode = { id: string; label: string; title: string; duration: number; url?: string; image?: string };
 // `loop`: after the last episode the show starts over from the first, rather than waiting.
 export type Show = { key: string; title: string; channel: string; channelUrl: string; episodes: Episode[]; loop?: boolean };
 
@@ -371,7 +380,7 @@ function episodeItem(show: Show, ep: Episode): VideoInfo {
     title: ep.title ? `${name}: ${ep.title}` : name,
     channel: show.channel || show.title,
     channelUrl: show.channelUrl,
-    embeddable: true,
+    embeddable: !ep.url,
   };
 }
 
@@ -444,6 +453,6 @@ export function catalogView(catalog: Show[]) {
     title: show.title,
     channel: show.channel,
     channelUrl: show.channelUrl,
-    episodes: show.episodes.map((e) => ({ id: e.id, label: e.label, title: e.title, duration: e.duration })),
+    episodes: show.episodes.map((e) => ({ id: e.id, label: e.label, title: e.title, duration: e.duration, url: e.url, image: e.image })),
   }));
 }

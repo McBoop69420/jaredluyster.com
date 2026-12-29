@@ -143,6 +143,7 @@ h3.sub { font: 400 1.35rem var(--marker); margin: 30px 0 8px; }
 .thumb:hover .play, .thumb:focus-visible .play { opacity: 1; }
 .tag { position: absolute; top: 6px; left: 6px; background: var(--gold); color: #131113; border: 2px solid #131113; box-shadow: 2px 2px 0 #131113; font: 700 .68rem var(--font-body); padding: 0 6px; text-transform: uppercase; letter-spacing: .04em; transform: rotate(-4deg); }
 .tag.dark { background: var(--blue); color: #fff; }
+.tag.away { left: auto; right: 6px; transform: rotate(3deg); } /* opens on this site, not here */
 .dur { position: absolute; right: 6px; bottom: 8px; background: #131113; color: #f3ede0; font: 500 .72rem "JetBrains Mono", ui-monospace, Consolas, monospace; padding: 1px 5px; }
 .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: rgba(243, 237, 224, .35); }
 .bar > span { display: block; height: 100%; background: var(--accent); }
