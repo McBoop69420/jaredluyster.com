@@ -374,24 +374,20 @@
 #board .board-japanese-word span { margin: 0; font-size: 42px; line-height: 1.05; color: #8a1f3a; }
 #board .board-word-card .board-japanese-meaning { flex: none; margin: 0; line-height: 66px; color: #fff; background: #6b1a2e; }
 
-.board-bird .board-body { position: relative; height: 100%; background: #14301f; }
-.board-bird img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
-/* Low on the photo, clear of the bird's head. */
-.board-bird .board-tag { position: absolute; left: 10px; bottom: 100%; height: auto; }
-.board-bird .board-tag span { padding: 2px 12px; font-size: 22px; letter-spacing: 2px; }
+/* The photo, then the words under it: nothing goes over the photo, or it hides the bird. */
+.board-bird .board-body { display: flex; flex-direction: column; height: 100%; background: #14301f; }
+.board-bird img { flex: 1; min-height: 0; width: 100%; object-fit: cover; object-position: 50% 35%; }
 
 .board-bird-label {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  margin-top: auto;
   display: flex;
   flex-direction: column;
   padding: 8px 20px 6px;
   white-space: nowrap;
-  background: rgba(8, 15, 27, 0.85);
+  background: #080f1b;
 }
 
+.board-bird-label i { font-size: 20px; font-style: normal; font-weight: 700; line-height: 1.2; color: #ffd27a; }
 .board-bird-label b { line-height: 1.1; letter-spacing: -0.02em; }
 /* The photographer's due, not something to read from across the room. */
 .board-bird-label small { overflow: hidden; text-overflow: ellipsis; font-size: 13px; line-height: 1.3; color: #9fb0c6; }

@@ -311,7 +311,7 @@ function renderBoardDaily() {
   const photo = boardBird.photos[boardBirdTurn % boardBird.photos.length];
   boardSet('.board-bird .board-body', `
     ${photo ? `<img src="${boardEscape(photo.url)}" alt="">` : ''}
-    <div class="board-bird-label">${boardTag('Bird of the day')}<b ${fit(name, 56, 780)}>${boardEscape(name)}</b>${photo ? `<small>${boardEscape(photo.credit)}</small>` : ''}</div>`);
+    <div class="board-bird-label"><i>Bird of the day</i><b ${fit(name, 56, 780)}>${boardEscape(name)}</b>${photo ? `<small>${boardEscape(photo.credit)}</small>` : ''}</div>`);
 }
 
 // Two places, each with its own turns: the forecasts in the upper one, joined by the
