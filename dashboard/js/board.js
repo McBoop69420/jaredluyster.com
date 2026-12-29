@@ -291,11 +291,11 @@ function renderBoardDaily() {
   // All of it at once: this one is for picking up by eye, not a quiz. Only
   // hiragana, never the kanji.
   const japanese = Daily.japaneseOn(new Date());
-  const says = `${japanese.sound} · ${japanese.meaning}`;
   boardSet('.board-japanese .board-body', `
     ${boardTag('Japanese word')}
-    <div class="board-word-card" lang="ja">
-      <b ${fit(japanese.kana, 110, 385)}>${boardEscape(japanese.kana)}</b><span ${fit(says, 38, 680)}>${boardEscape(says)}</span>
+    <div class="board-word-card">
+      <div class="board-japanese-word"><b lang="ja" ${fit(japanese.kana, 130, 416)}>${boardEscape(japanese.kana)}</b><span>${boardEscape(japanese.sound)}</span></div>
+      <span class="board-japanese-meaning" ${fit(japanese.meaning, 44, 740)}>${boardEscape(japanese.meaning)}</span>
     </div>`);
 
   const { name } = Daily.birdOn(new Date());
