@@ -5,14 +5,13 @@
    is about a quarter of an arcminute, so type under ~35px is a smudge. Nothing
    here is smaller than 24px, and the things worth reading are 40-190px.
 
-   clock 214      | outlook 344  | sports
-   conditions 520 | radar 390    |
+   clock 214      | outlook 734  | sports
+   conditions 520 |              |
    world 346 ------------------- | headlines
         630             500           790
 
-   The outlook is the two forecasts and the words and bird of the day, in turn. With
-   no rain or snow on the radar (#board.is-dry) the radar goes: the forecasts take
-   turns above, and the words and the bird in the radar's place.
+   The outlook is in two parts. The two forecasts take turns in the upper one, with the
+   radar when it shows rain or snow, and the words and bird of the day in the lower.
 
    ======================================== */
 
@@ -51,8 +50,7 @@
 
 .board-header     { left: 0; top: 0;     width: 630px; height: 214px; }
 .board-current    { left: 0; top: 214px; width: 630px; height: 520px; }
-.board-outlook    { left: 630px; top: 0;     width: 500px; height: 344px; }
-.board-radar-tile { left: 630px; top: 344px; width: 500px; height: 390px; }
+.board-outlook    { left: 630px; top: 0;     width: 500px; height: 734px; }
 .board-world      { left: 0; top: 734px; width: 1130px; height: 346px; }
 .board-sports     { left: 1130px; width: 790px; top: 0; height: var(--split); }
 .board-news       { left: 1130px; width: 790px; top: var(--split); height: calc(1080px - var(--split)); }
@@ -62,10 +60,6 @@
 #board { --split: 540px; }
 #board[data-layout="morning"] { --split: 480px; }
 #board[data-layout="evening"] { --split: 700px; }
-
-/* No radar: the outlook has the whole column, in two parts. */
-.is-dry .board-radar-tile { display: none; }
-.is-dry .board-outlook    { height: 734px; }
 
 /* === HEADER === */
 .board-header {
@@ -258,13 +252,13 @@
 .board-current-details dd { margin: 0; font-weight: 700; }
 
 /* === OUTLOOK === */
-/* The forecasts, the word and the bird, laid over each other; renderBoardOutlook
-   shows whose turn it is. */
+/* The panes of each part are laid over each other; renderBoardOutlook shows whose
+   turn it is. */
 .board-tile.board-outlook { padding: 0; }
 .board-outlook > div { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 100%; height: 342px; padding: 13px 10px; }
+.board-outlook > :is(.board-word, .board-japanese, .board-bird) { top: 344px; height: 388px; }
 .board-outlook > :is(.board-word, .board-japanese) { padding: 10px 24px 16px; }
-.board-outlook > .board-bird { padding: 0; }
-.is-dry .board-outlook > :is(.board-word, .board-japanese, .board-bird) { top: 344px; height: 388px; }
+.board-outlook > :is(.board-bird, .board-radar) { padding: 0; }
 
 /* === HOURLY FORECAST === */
 /* Drawn by js/hourly-chart.js on a 450x316 canvas. */
@@ -293,21 +287,12 @@
 .board-world canvas { display: block; width: 1130px; height: 350px; image-rendering: pixelated; }
 
 /* === RADAR === */
-.board-radar-tile {
-  padding: 0;
-}
-
-.board-radar {
-  position: relative;
-  width: 500px;
-  height: 390px;
-  overflow: hidden;
-}
+.board-radar { overflow: hidden; }
 
 /* mountRadarView builds the radar on a 1620x1080 stage (the map artwork's
    size). It fills the tile's height, and a little is cut off each side. */
 .board-radar .dashboard-radar-stage {
-  transform: translate(-50%, -50%) scale(calc(390 / 1080));
+  transform: translate(-50%, -50%) scale(calc(342 / 1080));
 }
 
 /* Only the banner and colour key at the top of the Weatherscan art. */
@@ -379,8 +364,7 @@
 #board .board-word-card :is(b, i, span) { color: #131113; text-shadow: none; }
 .board-word-card b { line-height: 1.1; letter-spacing: -0.02em; white-space: nowrap; }
 .board-word-card i { font-size: 28px; font-weight: 500; line-height: 1.2; }
-.board-word-card span { margin-top: 6px; font-size: 34px; font-weight: 700; line-height: 1.15; }
-.is-dry .board-word-card span { margin-top: 10px; font-size: 38px; }
+.board-word-card span { margin-top: 10px; font-size: 38px; font-weight: 700; line-height: 1.15; }
 
 /* In hiragana, then the sound and the meaning. */
 .board-japanese .board-word-card b { line-height: 1.2; font-family: 'Klee One', 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif; font-weight: 600; font-style: normal; letter-spacing: 0; white-space: nowrap; }
@@ -649,11 +633,6 @@
 .board-news .board-statement { flex: none; }
 /* One story at a time, under the sticker, in the middle of the room there is. */
 .board-news .board-body {
-  animation: board-story-in 0.5s ease-out;
-}
-
-@keyframes board-story-in {
-  from { opacity: 0; transform: translateY(24px); }
   flex: 1;
   min-height: 0;
   box-sizing: border-box;
@@ -670,6 +649,11 @@
   --torn: polygon(0 0, 100% 0, 100% calc(100% - 6px), 94% 100%, 87% calc(100% - 7px), 79% calc(100% - 1px), 70% calc(100% - 8px), 61% calc(100% - 2px), 52% calc(100% - 7px), 43% 100%, 33% calc(100% - 6px), 24% calc(100% - 1px), 14% calc(100% - 8px), 6% calc(100% - 2px), 0 calc(100% - 7px));
   flex: none;
   position: relative;
+  animation: board-story-in 0.5s ease-out;
+}
+
+@keyframes board-story-in {
+  from { opacity: 0; transform: translateY(24px); }
 }
 
 .board-story::before {
@@ -704,7 +688,6 @@
   white-space: nowrap;
 }
 
-/* The size is set to fit, in js/board.js (fitBoardStory). */
 .board-story-meta b {
   min-width: 0;
   overflow: hidden;
@@ -721,6 +704,7 @@
   transform: rotate(-1.5deg);
 }
 
+/* The size is set to fit, in js/board.js (fitBoardStory). */
 .board-story-title {
   font-weight: 700;
   line-height: 1.16;

@@ -314,21 +314,19 @@ function renderBoardDaily() {
     <div class="board-bird-label">${boardTag('Bird of the day')}<b ${fit(name, 56, 780)}>${boardEscape(name)}</b>${photo ? `<small>${boardEscape(photo.credit)}</small>` : ''}</div>`);
 }
 
-// The forecasts, the words and the bird take turns. With the radar up all five share
-// the tile above it. With no radar there are two places: the forecasts take turns in
-// the upper one, and the words and the bird in the lower.
+// Two places, each with its own turns: the forecasts in the upper one, joined by the
+// radar while it shows rain or snow, and the words and the bird in the lower.
+var boardRadarUp = false;   // see setBoardDry
 function renderBoardOutlook() {
   const bird = document.querySelector('.board-bird');
   const birdWasUp = !bird.hidden;
   const turn = Math.floor(Date.now() / BOARD_OUTLOOK_ROTATE_MS);
-  const dry = document.getElementById('board').classList.contains('is-dry');
-  const forecasts = ['.board-hourly', '.board-forecast'];
-  const daily = ['.board-word', '.board-bird', '.board-japanese'];
   const takeTurns = (panes) => panes.forEach((pane, i) => {
     document.querySelector(pane).hidden = i !== turn % panes.length;
   });
-  if (dry) { takeTurns(forecasts); takeTurns(daily); }
-  else takeTurns([...forecasts, ...daily]);
+  takeTurns(['.board-hourly', '.board-forecast', ...(boardRadarUp ? ['.board-radar'] : [])]);
+  if (!boardRadarUp) document.querySelector('.board-radar').hidden = true;
+  takeTurns(['.board-word', '.board-bird', '.board-japanese']);
   // Its next photo goes in as it leaves, so that has loaded by its next turn.
   if (birdWasUp && bird.hidden) {
     boardBirdTurn++;
@@ -639,6 +637,8 @@ function renderBoardStatement() {
   const pages = Math.max(1, Math.ceil(box.scrollHeight / page));
   box.style.setProperty('--tail', `${pages * page - Math.min(box.scrollHeight, pages * page)}px`);
   box.scrollTop = (Math.floor(turn / alerts.length) % pages) * page;
+}
+
 // The headlines tile shows one story at a time, in full, in the largest type it fits.
 // The server picks and orders the stories (functions/dashboard/_lib/board-news.mjs).
 var boardStories = [];
@@ -646,8 +646,6 @@ var boardStoryIndex = 0;
 
 function boardStoryKey(story) {
   return story ? `${story.label}|${story.title}` : '';
-}
-
 }
 
 function renderBoardNews() {
@@ -742,15 +740,14 @@ async function refreshBoardNews() {
   renderBoardNews();
 }
 
-// With no rain or snow on the radar it leaves the board, and the word and bird of the
-// day have its place (#board.is-dry in board.css). The radar still plays unseen, so it is
-// back with the first frame that shows some. /board?radar=off (or on) holds it.
+// With no rain or snow on the radar it has no turn among the forecasts. It still plays
+// unseen, so it is back with the first frame that shows some. /board?radar=off (or on)
+// holds it.
 function setBoardDry(dry) {
   const held = new URLSearchParams(window.location.search).get('radar');
   if (held === 'on' || held === 'off') dry = held === 'off';
-  const board = document.getElementById('board');
-  if (!board || board.classList.contains('is-dry') === dry) return;
-  board.classList.toggle('is-dry', dry);
+  if (boardRadarUp === !dry) return;
+  boardRadarUp = !dry;
   renderBoardOutlook();
 }
 
@@ -769,7 +766,7 @@ function initBoard() {
   });
 
   document.fonts?.ready.then(redrawBoardScrolls);
-  setBoardDry(false);   // until the radar's first frame says
+  setBoardDry(true);   // until the radar's first frame says
 
   renderBoardClock();
   setInterval(renderBoardClock, 1000);
@@ -785,10 +782,10 @@ function initBoard() {
   setInterval(renderBoardStatement, BOARD_SPORTS_ROTATE_MS);
   // The first fetch can run before the location is known, which leaves out
   // local news; fetch again once it should be.
-  setInterval(nextBoardStory, BOARD_STORY_MS);
   refreshBoardNews();
   setTimeout(refreshBoardNews, 30 * 1000);
   setInterval(refreshBoardNews, BOARD_NEWS_REFRESH_MS);
+  setInterval(nextBoardStory, BOARD_STORY_MS);
 
   refreshBoardHourly();
   setInterval(refreshBoardHourly, BOARD_HOURLY_REFRESH_MS);
