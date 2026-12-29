@@ -45,6 +45,12 @@ radar tiles for a day), so a screen refreshing constantly costs the upstreams on
   (`js/self-update.js`), so an edit with no new stamp isn't picked up. It holds off while the
   fullscreen button is on, since a reload would drop out of full screen.
 
+## No radar when it's dry
+
+When the newest radar frame shows no rain or snow (`radarPixelsShowRain` in `js/radar-frames.js`) the
+radar leaves the board and every other tile grows; it comes back with the first frame that shows some.
+`?radar=off` or `?radar=on` holds either layout.
+
 ## High or low
 
 Beside the current temperature the board shows the day's high from 5 AM to 4 PM, then the overnight low

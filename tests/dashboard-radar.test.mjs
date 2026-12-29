@@ -1,4 +1,4 @@
-// Tests for the wall dashboard's "No rain or snow nearby" check (dashboard/js/radar-frames.js).
+// Tests for the wall dashboard's check for rain or snow on the radar (dashboard/js/radar-frames.js).
 // Run: node --test tests/*.test.mjs
 
 import test from "node:test";

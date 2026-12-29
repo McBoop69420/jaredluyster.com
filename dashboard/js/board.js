@@ -177,7 +177,7 @@ function renderBoardCurrent() {
       <div class="board-current-temp${wide}">${boardEscape(cc.temp)}°</div>
       ${next ? `<div class="board-current-next is-${next.label.toLowerCase()}"><span>${next.label}</span>${next.temp}°</div>` : ''}
     </div>
-    <div class="board-current-cond">${boardIcon(cc.icon)}<span>${boardEscape(cc.cond)}</span></div>
+    <div class="board-current-cond${/\S{12}/.test(cc.cond) ? ' is-long' : ''}">${boardIcon(cc.icon)}<span>${boardEscape(cc.cond)}</span></div>
     <dl class="board-current-details">
       ${details.map(([k, v]) => `<div><dt>${k}</dt><dd>${boardEscape(v)}</dd></div>`).join('')}
     </dl>
@@ -619,19 +619,35 @@ async function refreshBoardNews() {
   renderBoardNews();
 }
 
+// With no rain or snow on the radar it leaves the board, and everything else is
+// larger (#board.is-dry in board.css). The radar still plays unseen, so it is
+// back with the first frame that shows some. /board?radar=off (or on) holds it.
+function setBoardDry(dry) {
+  const held = new URLSearchParams(window.location.search).get('radar');
+  if (held === 'on' || held === 'off') dry = held === 'off';
+  const board = document.getElementById('board');
+  if (!board || board.classList.contains('is-dry') === dry) return;
+  board.classList.toggle('is-dry', dry);
+  redrawBoardScrolls();
+}
+
+// The scroll loops are measured when they are drawn: draw them again when the
+// font or the size of the tiles changes.
+function redrawBoardScrolls() {
+  document.querySelectorAll('.board-scroll').forEach((el) => { el.__boardHtml = null; });
+  renderBoard();
+}
+
 function initBoard() {
   document.body.classList.add('board-mode');
   // Only the local radar is on the board; don't draw the regional frames.
   // Wait for the map art so the radar mounts with it (without it the view has no basemap).
   Promise.resolve(buildDashboardRadarArt()).then(() => {
-    mountRadarView(document.querySelector('.board-radar'), 'local', 'images/skeletons/forecast/radar-doppler.png');
+    mountRadarView(document.querySelector('.board-radar'), 'local', 'images/skeletons/forecast/radar-doppler.png', setBoardDry);
   });
 
-  // The scroll loops are measured in the board's font; measure again once it is in.
-  document.fonts?.ready.then(() => {
-    document.querySelectorAll('.board-scroll').forEach((el) => { el.__boardHtml = null; });
-    renderBoard();
-  });
+  document.fonts?.ready.then(redrawBoardScrolls);
+  setBoardDry(false);   // until the radar's first frame says
 
   renderBoardClock();
   setInterval(renderBoardClock, 1000);

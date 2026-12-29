@@ -214,7 +214,7 @@ function locationJS() {
   locationConfig.golf.courses = []
   locationConfig.golf.resorts = []
 // A query string names the place to show, apart from the board's ?layout=.
-var queryname = window.location.search.slice(1).split("&").filter((part) => !part.startsWith("layout=")).join("&")
+var queryname = window.location.search.slice(1).split("&").filter((part) => !/^(layout|world|radar)=/.test(part)).join("&")
 function locationGrab() {
   if (locationSettings.mainCity.autoFind == false) {
     if (locationSettings.mainCity.type == "postalKey") {

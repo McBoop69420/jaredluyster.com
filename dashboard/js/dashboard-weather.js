@@ -454,7 +454,8 @@ function drawDashboardRadarArt(art, root) {
 // pre-rendered frames (radar-frames.js), the Weatherscan overlay and the frame
 // time. Returns a function that stops it. Used by the radar slides and by the
 // board (board.js), which sizes it with CSS.
-function mountRadarView(container, mode, overlayImage) {
+// onDry(true or false), if given, hears whether the newest frame is free of rain and snow.
+function mountRadarView(container, mode, overlayImage, onDry) {
   const radarMode = mode === 'regional' ? 'regional' : 'local';
   const shellClass = radarMode === 'regional' ? 'dashboard-radar-shell dashboard-radar-shell--regional' : 'dashboard-radar-shell dashboard-radar-shell--local';
   const art = getReadyDashboardRadarArt(radarMode);
@@ -494,7 +495,7 @@ function mountRadarView(container, mode, overlayImage) {
         </div>
       </div>
       <div class="dashboard-radar-timestamp">
-        <span class="dashboard-radar-timestamp-value">--</span><span class="dashboard-radar-dry" hidden> · No rain or snow nearby</span>
+        <span class="dashboard-radar-timestamp-value">--</span>
       </div>
     </div>
   `;
@@ -505,12 +506,12 @@ function mountRadarView(container, mode, overlayImage) {
   const setTimestamp = (timestamp) => {
     $root.find('.dashboard-radar-timestamp-value').text(formatDashboardRadarTimestamp(timestamp) || '--');
   };
-  // Checked on the newest frame only, once, and kept up while the loop plays.
+  // Checked on the newest frame only, once.
   let checkedFrame = null;
   const checkDry = (ts, bitmap, geometry) => {
-    if (ts === checkedFrame || ts !== radarFrameList.timestamps[radarFrameList.timestamps.length - 1]) return;
+    if (!onDry || ts === checkedFrame || ts !== radarFrameList.timestamps[radarFrameList.timestamps.length - 1]) return;
     checkedFrame = ts;
-    container.querySelector('.dashboard-radar-dry').hidden = radarFrameHasRain(bitmap, geometry, DASHBOARD_RADAR_WIDTH, DASHBOARD_RADAR_HEIGHT);
+    onDry(!radarFrameHasRain(bitmap, geometry, DASHBOARD_RADAR_WIDTH, DASHBOARD_RADAR_HEIGHT));
   };
   let stopped = false;
   let animation = null;
