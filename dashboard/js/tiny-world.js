@@ -165,7 +165,7 @@
   // yard on the grass by the step. eaveAt and treeAt say where to hang things, if not in
   // the usual spots. pins hold up the streamers along the roof, or hang at pinsAt,
   // in one set of colours or taking turns through several. Dots are lights, and twinkle after dark.
-  const DOT = ['x'], FLAG = ['xxx', '.x.'], LEAF = ['.x', 'xx'];
+  const DOT = ['x'], LEAF = ['.x', 'xx'];
   const LANTERN = ['.k.', 'xxx', 'xxx', '.k.'], APPLE = ['.g.', 'xxx', 'xxx'];
   const PAPER = ['x', 'x'], run = (value, n) => Array(n).fill(value);   // one step of a paper streamer
   const THREAD = ['x'];   // one dot of a line or a stripe; unlike DOT, not a light
@@ -205,7 +205,8 @@
     june: { eave: [THREAD, ...RAINBOW.flatMap((color) => run(color, 31))], eaveAt: RAINBOW.flatMap((_, j) => ROOFLINE.map(([x, y]) => [x, y - 1 + j])),
       tree: [THREAD, ...tiers('#e8143c', '#ffd450', '#2f6bff'), ...tiers('#ff8a1e', '#1fb545', '#8a3ffc')], treeAt: [...TIERS, ...TIERS.map(([x, y]) => [x, y + 1])],
       top: [['..g.g..', '.ggggg.', 'kkkkkkk', '.kkkkk.', '.kkkkk.', '..kkk..'], { g: '#ffd450', k: '#151520' }] },
-    july4: { eave: [FLAG, '#ff3b30', '#f5f5f5', '#3d6bff'], tree: [DOT, '#ff4e3d', '#f5f5f5', '#6f95ff'], top: [STAR, { x: '#f5f5f5' }] },
+    july4: { ...streamers('#e8143c', '#f5f5f5', '#1f4fe0'), eaveAt: [], pinsAt: [[5, 36], [16, 36], [27, 36]],
+      pins: [['rrwbbbbwrr', 'rrwwbbwwrr', 'rrwwwwwwrr', '.rrrwwrrr.', '..rrrrrr..'], { r: '#e8143c', w: '#f5f5f5', b: '#1f4fe0' }] },
     halloween: { eave: [DOT, '#ff8a1e', '#b45cff'], tree: [DOT, '#ff8a1e', '#c07bff'],
       top: [['.xxx.', 'xkxkx', 'xxxxx', 'x.x.x'], { x: '#f5f5f5', k: '#151520' }], yard: [PUMPKIN, { o: '#ff7a1a', y: '#ffe250', g: '#2f7a35' }] },
     harvest: { eave: [LEAF, '#ff7a1a', '#ffc23d', '#d8401f'], tree: [LEAF, '#ff8a1e', '#ffc23d', '#e0502a'],
