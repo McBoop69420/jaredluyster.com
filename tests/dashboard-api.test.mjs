@@ -247,10 +247,10 @@ test("board big news leaves out crime, however one outlet words it, but not wars
   assert.deepEqual(titles(big), same);
 });
 
-test("board team news mixes in team sites, two stories a team, without their regular columns", () => {
+test("board team news mixes in other outlets, two stories a team, without their regular columns", () => {
   const items = [story("Burrow returns", 1), story("Bengals News: Tuesday links", 1), story("Bengals sign a guard", 2), story("Bengals lose a tackle", 3)];
-  const got = picks.pickTeams([], NOW, [{ name: "Cincy Jungle", label: "Bengals", items }]);
-  assert.deepEqual(got.map((i) => [i.source, i.title]), [["Cincy Jungle", "Burrow returns"], ["Cincy Jungle", "Bengals sign a guard"]]);
+  const got = picks.pickTeams([], NOW, [{ name: "BBC Sport", label: "Bengals", items }]);
+  assert.deepEqual(got.map((i) => [i.source, i.title]), [["BBC Sport", "Burrow returns"], ["BBC Sport", "Bengals sign a guard"]]);
 });
 
 test("Atom feeds are read, and videos are not news", async () => {

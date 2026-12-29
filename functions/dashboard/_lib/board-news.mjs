@@ -119,11 +119,11 @@ export function pickBig(outlets, now, limit = 5) {
   return picked.slice(0, limit);
 }
 
-// Regular columns on the team sites, and league-wide or gambling pieces.
+// Regular columns, and league-wide or gambling pieces.
 const TEAM_FILLER = /as it happened|transfer rumou?rs|round-?up|news and notes|\bnews:|open thread|discussion|survey|nominations?|predictions?|prognostications|power rankings|\bodds\b|\bbets?\b|podcast|how to watch|what to watch|mailbag/i;
 
-// `results` pairs each TEAM_FEEDS entry with ESPN's articles for it; `sites` are the team
-// sites' items. Two stories a team, so one with a busy site leaves room for the others.
+// `results` pairs each TEAM_FEEDS entry with ESPN's articles for it; `sites` are other
+// outlets' team pages. Two stories a team, so a busy one leaves room for the others.
 export function pickTeams(results, now, sites = [], limit = 6) {
   const espn = results.flatMap(({ team, articles }) => (articles || [])
     .filter((article) => ['Story', 'HeadlineNews', 'Recap'].includes(article.type))
@@ -133,11 +133,11 @@ export function pickTeams(results, now, sites = [], limit = 6) {
       return ids.has(team.id) && ids.size <= 2;
     })
     .map((article) => ({ title: article.headline || '', pubDate: article.published, source: 'ESPN', label: team.label })));
-  const fans = sites.flatMap(({ name, label, items }) => items
+  const others = sites.flatMap(({ name, label, items }) => items
     .filter((item) => !NOT_NEWS.test(item.title))
     .map((item) => ({ title: item.title, pubDate: item.pubDate, source: name, label })));
   const counts = new Map();
-  return dedupe([...espn, ...fans].sort(newest))
+  return dedupe([...espn, ...others].sort(newest))
     .filter((item) => item.title && recent(item, now) && !TEAM_FILLER.test(item.title))
     .filter((item) => {
       counts.set(item.label, (counts.get(item.label) || 0) + 1);

@@ -923,7 +923,7 @@ function extractFirstImageUrl(rawItem, descriptionHtml = '') {
 
 function parseRSSItems(xml, max = 8) {
   const items = [];
-  // RSS items, or Atom entries (The Verge, the SB Nation team sites).
+  // RSS items, or Atom entries (The Verge).
   const re = /<(item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/g;
   let m;
   while ((m = re.exec(xml)) !== null && items.length < max) {
@@ -1191,7 +1191,7 @@ async function fetchStationNews(stations) {
 }
 
 // Sources only the board's headlines use (board-news.mjs). A Worker on the free plan gets 50
-// fetches a request, and /news makes about 45: take one out before adding another.
+// fetches a request, and /news makes about 40: take one out before adding another.
 const BOARD_FEEDS = [
   { id: 'cbs',       name: 'CBS News',     url: 'https://www.cbsnews.com/latest/rss/main' },
   { id: 'bbc',       name: 'BBC',          url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
@@ -1209,14 +1209,9 @@ const BOARD_FEEDS = [
   { id: 'wargamer',  name: 'Wargamer',     url: 'https://www.wargamer.com/feed' },
 ];
 
-// Fan sites and team pages, which post through the day; ESPN has little on most single teams.
+// Team pages from news outlets, beside ESPN's. No fan sites: Jared doesn't want them.
 const TEAM_SITES = [
-  { id: 'aseaofblue',  label: 'Kentucky',   name: 'A Sea of Blue',  url: 'https://www.aseaofblue.com/rss/index.xml' },
-  { id: 'cardchron',   label: 'Louisville', name: 'Card Chronicle', url: 'https://www.cardchronicle.com/rss/index.xml' },
-  { id: 'cincyjungle', label: 'Bengals',    name: 'Cincy Jungle',   url: 'https://www.cincyjungle.com/rss/index.xml' },
-  { id: 'redreporter', label: 'Reds',       name: 'Red Reporter',   url: 'https://www.redreporter.com/rss/index.xml' },
-  { id: 'fieldgulls',  label: 'Seahawks',   name: 'Field Gulls',    url: 'https://www.fieldgulls.com/rss/index.xml' },
-  { id: 'bbcliv',      label: 'Liverpool',  name: 'BBC Sport',      url: 'https://feeds.bbci.co.uk/sport/football/teams/liverpool/rss.xml' },
+  { id: 'bbcliv', label: 'Liverpool', name: 'BBC Sport', url: 'https://feeds.bbci.co.uk/sport/football/teams/liverpool/rss.xml' },
 ];
 
 const teamNewsLastGood = new Map(); // "path/id" -> articles
