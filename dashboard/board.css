@@ -329,7 +329,8 @@
 .board-radar .dashboard-radar-timestamp * { font-family: 'Board Sans', Arial, sans-serif; }
 
 /* === 5-DAY FORECAST === */
-/* A column a day, from tomorrow. */
+/* A column a day, from tomorrow. A weekend has a lighter column and a gold name; a
+   holiday has its day on a sticker and its own name below. */
 .board-forecast .board-body {
   display: flex;
   height: 100%;
@@ -350,6 +351,10 @@
 
 .board-day + .board-day { border-left: 2px solid rgba(255, 255, 255, 0.08); }
 .board-day .board-icon { width: 76px; height: 76px; }
+.board-day.is-weekend { background: rgba(255, 210, 122, 0.12); }
+.is-weekend .board-day-name { color: #ffd27a; }
+.is-holiday .board-day-name { padding: 0 7px; color: #fff; background: #6b1a2e; box-shadow: 0 0 0 2px #f3ede0; transform: rotate(-2deg); }
+.board-day-holiday { height: 52px; margin-top: 4px; line-height: 26px; letter-spacing: -0.02em; text-align: center; color: #ffd27a; }
 .board-day-pop { height: 1.12em; font-size: 31px; color: #7cc4ff; }
 .board-day-temp { font-size: 40px; letter-spacing: -0.03em; margin-right: -0.25em; }   /* centred on the digits, not the degree sign */
 .board-day-temp.is-low { color: #8fb4e0; }

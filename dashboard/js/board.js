@@ -208,14 +208,27 @@ async function refreshBoardHourly() {
   renderBoardCurrent();   // tonight's low comes from the hourly forecast
 }
 
-// The five days after today: today is in the tiles above.
+// The five days after today: today is in the tiles above. Weekends and holidays
+// (js/holidays.js) are marked. When one of the days is a holiday they all make room
+// for its name, so the icons and temperatures stay in line.
 function renderBoardForecast() {
   const today = new Date().toLocaleDateString('en-CA');   // 2026-12-26
-  const days = (weatherData?.extendedForecast?.outlook || []).filter((d) => d.date > today && boardHas(d.high)).slice(0, 5);
+  const days = (weatherData?.extendedForecast?.outlook || []).filter((d) => d.date > today && boardHas(d.high)).slice(0, 5)
+    .map((d) => {
+      const date = new Date(`${d.date}T12:00`);
+      return { ...d, name: date.toLocaleDateString('en-US', { weekday: 'short' }), weekend: date.getDay() % 6 === 0, holiday: Holidays.holidayName(date) };
+    });
+  const holidays = days.some((d) => d.holiday);
+  const holidayLines = (lines) => {
+    // As large as the column allows.
+    const size = Math.min(27, Math.floor(154 / Math.max(...lines.map((line) => line.length))));
+    return `<div class="board-day-holiday" style="font-size:${size}px">${lines.map(boardEscape).join('<br>')}</div>`;
+  };
   boardSet('.board-forecast .board-body', days.length
     ? days.map((d) => `
-      <div class="board-day">
-        <div>${new Date(`${d.date}T12:00`).toLocaleDateString('en-US', { weekday: 'short' })}</div>
+      <div class="board-day${d.weekend ? ' is-weekend' : ''}${d.holiday ? ' is-holiday' : ''}">
+        <div class="board-day-name">${d.name}</div>
+        ${holidays ? holidayLines(d.holiday || ['', '']) : ''}
         ${boardIcon(d.icon)}
         <div class="board-day-pop">${Number(d.precip) >= BOARD_MIN_CHANCE ? `${Math.round(d.precip)}%` : ''}</div>
         <div class="board-day-temp">${boardEscape(d.high)}°</div>

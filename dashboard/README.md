@@ -59,6 +59,10 @@ must be a page title there. The
 Japanese word shows its hiragana, sound and meaning together, in a font (Klee One) from Google Fonts.
 With the radar up they all take turns with the two forecasts, above it.
 
+## Weekends and holidays
+
+The 5-day forecast tints weekends and names the holidays listed in `js/holidays.js`.
+
 ## High or low
 
 Beside the current temperature the board shows the day's high from 5 AM to 4 PM, then the overnight low
