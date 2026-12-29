@@ -5,17 +5,43 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { WORDS, BIRDS, wordOn, birdOn } = createRequire(import.meta.url)("../dashboard/js/daily.js");
+const { WORDS, JAPANESE, BIRDS, wordOn, japaneseOn, birdOn } = createRequire(import.meta.url)("../dashboard/js/daily.js");
 const days = (count) => Array.from({ length: count }, (_, i) => new Date(2026, 11, 28 + i, 12));
 
 test("nothing is listed twice, and it all fits its card", () => {
-  for (const list of [WORDS, BIRDS]) assert.equal(new Set(list.map(([name]) => name)).size, list.length);
+  for (const list of [WORDS, JAPANESE, BIRDS]) assert.equal(new Set(list.map(([name]) => name)).size, list.length);
   for (const [word, , meaning] of WORDS) assert.ok(word.length <= 14 && meaning.length <= 46, word);
   for (const [name, months, note] of BIRDS) assert.ok(name.length <= 25 && months.length && note.length <= 34, name);
 });
 
 test("every word comes round before any repeats", () => {
   assert.equal(new Set(days(WORDS.length).map((d) => wordOn(d).word)).size, WORDS.length);
+});
+
+// Hepburn, from the hiragana.
+function romaji(kana) {
+  const ROWS = { "": "あいうえお", k: "かきくけこ", s: "さしすせそ", t: "たちつてと", n: "なにぬねの", h: "はひふへほ", m: "まみむめも", r: "らりるれろ", g: "がぎぐげご", z: "ざじずぜぞ", d: "だぢづでど", b: "ばびぶべぼ", p: "ぱぴぷぺぽ" };
+  const sound = { や: "ya", ゆ: "yu", よ: "yo", わ: "wa", ん: "n" };
+  for (const [c, row] of Object.entries(ROWS)) [...row].forEach((k, i) => { sound[k] = c + "aiueo"[i]; });
+  Object.assign(sound, { し: "shi", ち: "chi", つ: "tsu", ふ: "fu", じ: "ji" });
+  let out = "";
+  for (const k of kana) {
+    if ("ゃゅょ".includes(k)) out = out.slice(0, -1) + (/(sh|ch|j)i$/.test(out) ? "" : "y") + "auo"["ゃゅょ".indexOf(k)];
+    else if (k === "っ") out += "*";
+    else { assert.ok(sound[k], `${k} in ${kana}`); out += sound[k]; }
+  }
+  return out.replace(/\*(.)/g, "$1$1").replace(/o[ou]/g, "ō").replace(/uu/g, "ū");
+}
+
+test("the Japanese words sound as their hiragana says, and fit the card", () => {
+  for (const [written, kana, sound, meaning] of JAPANESE) {
+    assert.equal(sound, romaji(kana), written);
+    // Any hiragana in the written word is in its reading too, in order.
+    const parts = written.split(/[^ぁ-ん]+/);
+    assert.match(kana, new RegExp(`^${parts.join(".+")}$`), written);
+    assert.ok(written.length <= 4 && kana.length <= 7 && `${sound} · ${meaning}`.length <= 28, written);
+  }
+  assert.equal(new Set(days(JAPANESE.length).map((d) => japaneseOn(d).written)).size, JAPANESE.length);
 });
 
 test("the same all day, whatever was asked before", () => {

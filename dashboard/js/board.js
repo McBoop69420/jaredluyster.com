@@ -9,7 +9,7 @@
 var BOARD_REFRESH_MS = 15 * 1000;
 var BOARD_SPORTS_REFRESH_MS = 30 * 1000;
 var BOARD_SPORTS_ROTATE_MS = 15 * 1000;
-var BOARD_OUTLOOK_ROTATE_MS = 15 * 1000;   // the forecasts and the word and bird of the day take turns
+var BOARD_OUTLOOK_ROTATE_MS = 15 * 1000;   // the forecasts and the words and bird of the day take turns
 // The layout changes with the time of day: morning from midnight, midday from
 // BOARD_MIDDAY_START_HOUR and evening from BOARD_EVENING_START_HOUR. Headlines
 // give way to sports as the day goes on. /board?layout=evening (or morning, midday)
@@ -227,6 +227,11 @@ function renderBoardForecast() {
 // The word and bird of the day (js/daily.js). The bird's photo is the one on its
 // Wikipedia page, looked up once a day; until it is here, or if it can't be had,
 // the name and note stand alone.
+// The Pi may have no Japanese font, so the Japanese word brings its own. Added from
+// here so the board never waits for it.
+document.head.insertAdjacentHTML('beforeend',
+  '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Klee+One:wght@600&display=swap">');
+
 var BOARD_BIRD_RETRY_MS = 5 * 60 * 1000;
 var boardBird = { name: null, photo: null, askedAt: 0 };
 
@@ -258,6 +263,15 @@ function renderBoardDaily() {
       <b ${fit(word, 84, 640)}>${boardEscape(word)}</b><i>${part}</i><span>${boardEscape(meaning)}</span>
     </div>`);
 
+  // All of it at once: this one is for picking up by eye, not a quiz.
+  const japanese = Daily.japaneseOn(new Date());
+  const says = `${japanese.sound} · ${japanese.meaning}`;
+  boardSet('.board-japanese .board-body', `
+    ${boardTag('Japanese word')}
+    <div class="board-word-card" lang="ja">
+      <b>${boardEscape(japanese.written)}</b><i>${boardEscape(japanese.kana)}</i><span ${fit(says, 38, 680)}>${boardEscape(says)}</span>
+    </div>`);
+
   const { name, note } = Daily.birdOn(new Date());
   if (boardBird.name !== name) boardBird = { name, photo: null, askedAt: 0 };
   if (!boardBird.photo && Date.now() - boardBird.askedAt > BOARD_BIRD_RETRY_MS) {
@@ -274,15 +288,19 @@ function renderBoardDaily() {
     <div class="board-bird-label">${boardTag('Bird of the day')}<b ${fit(name, 40, 850)}>${boardEscape(name)}</b><span ${fit(note, 30, 820)}>${boardEscape(note)}</span>${photo ? `<small>${boardEscape(photo.credit)}</small>` : ''}</div>`);
 }
 
-// The forecasts, the word and the bird take turns. With the radar up all four share
+// The forecasts, the words and the bird take turns. With the radar up all five share
 // the tile above it. With no radar there are two places: the forecasts take turns in
-// the upper one, and the word and the bird in the lower.
+// the upper one, and the words and the bird in the lower.
 function renderBoardOutlook() {
   const turn = Math.floor(Date.now() / BOARD_OUTLOOK_ROTATE_MS);
   const dry = document.getElementById('board').classList.contains('is-dry');
-  ['.board-hourly', '.board-forecast', '.board-word', '.board-bird'].forEach((pane, i) => {
-    document.querySelector(pane).hidden = dry ? i % 2 !== turn % 2 : i !== turn % 4;
+  const forecasts = ['.board-hourly', '.board-forecast'];
+  const daily = ['.board-word', '.board-bird', '.board-japanese'];
+  const takeTurns = (panes) => panes.forEach((pane, i) => {
+    document.querySelector(pane).hidden = i !== turn % panes.length;
   });
+  if (dry) { takeTurns(forecasts); takeTurns(daily); }
+  else takeTurns([...forecasts, ...daily]);
 }
 
 // Followed teams' leagues, fetched unfiltered: the main feed keeps only top-25

@@ -10,9 +10,9 @@
    world 346 ------------------- | headlines
         630             500           790
 
-   The outlook is the two forecasts and the word and bird of the day, in turn. With
+   The outlook is the two forecasts and the words and bird of the day, in turn. With
    no rain or snow on the radar (#board.is-dry) the radar goes: the forecasts take
-   turns above, and the word and the bird in the radar's place.
+   turns above, and the words and the bird in the radar's place.
 
    ======================================== */
 
@@ -262,9 +262,9 @@
    shows whose turn it is. */
 .board-tile.board-outlook { padding: 0; }
 .board-outlook > div { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 100%; height: 342px; padding: 13px 10px; }
-.board-outlook > .board-word { padding: 10px 24px 16px; }
+.board-outlook > :is(.board-word, .board-japanese) { padding: 10px 24px 16px; }
 .board-outlook > .board-bird { padding: 0; }
-.is-dry .board-outlook > :is(.board-word, .board-bird) { top: 344px; height: 388px; }
+.is-dry .board-outlook > :is(.board-word, .board-japanese, .board-bird) { top: 344px; height: 388px; }
 
 /* === HOURLY FORECAST === */
 /* Drawn by js/hourly-chart.js on a 450x316 canvas. */
@@ -354,8 +354,8 @@
 .board-day-temp { font-size: 40px; letter-spacing: -0.03em; margin-right: -0.25em; }   /* centred on the digits, not the degree sign */
 .board-day-temp.is-low { color: #8fb4e0; }
 
-/* === WORD AND BIRD OF THE DAY (js/daily.js) === */
-.board-word .board-body { display: flex; flex-direction: column; height: 100%; }
+/* === WORDS AND BIRD OF THE DAY (js/daily.js) === */
+:is(.board-word, .board-japanese) .board-body { display: flex; flex-direction: column; height: 100%; }
 
 .board-word-card {
   flex: 1;
@@ -376,6 +376,14 @@
 .board-word-card i { font-size: 28px; font-weight: 500; line-height: 1.2; }
 .board-word-card span { margin-top: 6px; font-size: 34px; font-weight: 700; line-height: 1.15; }
 .is-dry .board-word-card span { margin-top: 10px; font-size: 38px; }
+
+/* As it is written, then in hiragana, then the sound and the meaning. */
+.board-japanese .board-word-card :is(b, i) { font-family: 'Klee One', 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif; font-weight: 600; font-style: normal; letter-spacing: 0; white-space: nowrap; }
+.board-japanese .board-word-card b { font-size: 84px; line-height: 1.15; }
+.board-japanese .board-word-card i { font-size: 54px; line-height: 1.2; }
+#board .board-japanese .board-word-card i { color: #6b1a2e; }
+.board-japanese .board-word-card span { margin-top: 2px; white-space: nowrap; }
+.is-dry .board-japanese .board-word-card b { font-size: 96px; }
 
 .board-bird .board-body { position: relative; height: 100%; background: #14301f; }
 .board-bird img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }

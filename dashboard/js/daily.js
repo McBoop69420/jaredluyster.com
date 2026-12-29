@@ -1,6 +1,6 @@
-// The board's word of the day and bird of the day. Used by js/board.js.
+// The board's word, Japanese word and bird of the day. Used by js/board.js.
 //
-// Both depend on nothing but the date, so a reload, or a second screen, shows
+// They depend on nothing but the date, so a reload, or a second screen, shows
 // the same ones. The birds are ones seen around Lexington, KY in that month.
 (function (root) {
   // Word, part of speech, meaning. Short enough to read from across the room.
@@ -137,6 +137,155 @@
     ['sesquipedalian', 'adjective', 'having many syllables; fond of long words']
   ];
 
+  // As it is written, in hiragana, how it sounds, meaning.
+  const JAPANESE = [
+    ['猫', 'ねこ', 'neko', 'cat'],
+    ['犬', 'いぬ', 'inu', 'dog'],
+    ['鳥', 'とり', 'tori', 'bird'],
+    ['魚', 'さかな', 'sakana', 'fish'],
+    ['馬', 'うま', 'uma', 'horse'],
+    ['牛', 'うし', 'ushi', 'cow'],
+    ['熊', 'くま', 'kuma', 'bear'],
+    ['狐', 'きつね', 'kitsune', 'fox'],
+    ['兎', 'うさぎ', 'usagi', 'rabbit'],
+    ['亀', 'かめ', 'kame', 'turtle'],
+    ['虫', 'むし', 'mushi', 'bug'],
+    ['蝶', 'ちょう', 'chō', 'butterfly'],
+    ['花', 'はな', 'hana', 'flower'],
+    ['桜', 'さくら', 'sakura', 'cherry blossom'],
+    ['木', 'き', 'ki', 'tree'],
+    ['森', 'もり', 'mori', 'forest'],
+    ['山', 'やま', 'yama', 'mountain'],
+    ['川', 'かわ', 'kawa', 'river'],
+    ['海', 'うみ', 'umi', 'sea'],
+    ['島', 'しま', 'shima', 'island'],
+    ['空', 'そら', 'sora', 'sky'],
+    ['雲', 'くも', 'kumo', 'cloud'],
+    ['雨', 'あめ', 'ame', 'rain'],
+    ['雪', 'ゆき', 'yuki', 'snow'],
+    ['風', 'かぜ', 'kaze', 'wind'],
+    ['雷', 'かみなり', 'kaminari', 'thunder'],
+    ['虹', 'にじ', 'niji', 'rainbow'],
+    ['太陽', 'たいよう', 'taiyō', 'sun'],
+    ['月', 'つき', 'tsuki', 'moon'],
+    ['星', 'ほし', 'hoshi', 'star'],
+    ['天気', 'てんき', 'tenki', 'weather'],
+    ['台風', 'たいふう', 'taifū', 'typhoon'],
+    ['春', 'はる', 'haru', 'spring'],
+    ['夏', 'なつ', 'natsu', 'summer'],
+    ['秋', 'あき', 'aki', 'autumn'],
+    ['冬', 'ふゆ', 'fuyu', 'winter'],
+    ['朝', 'あさ', 'asa', 'morning'],
+    ['昼', 'ひる', 'hiru', 'midday'],
+    ['夜', 'よる', 'yoru', 'night'],
+    ['今日', 'きょう', 'kyō', 'today'],
+    ['明日', 'あした', 'ashita', 'tomorrow'],
+    ['昨日', 'きのう', 'kinō', 'yesterday'],
+    ['時間', 'じかん', 'jikan', 'time'],
+    ['家', 'いえ', 'ie', 'house'],
+    ['部屋', 'へや', 'heya', 'room'],
+    ['窓', 'まど', 'mado', 'window'],
+    ['庭', 'にわ', 'niwa', 'garden'],
+    ['台所', 'だいどころ', 'daidokoro', 'kitchen'],
+    ['椅子', 'いす', 'isu', 'chair'],
+    ['机', 'つくえ', 'tsukue', 'desk'],
+    ['鍵', 'かぎ', 'kagi', 'key'],
+    ['時計', 'とけい', 'tokei', 'clock'],
+    ['傘', 'かさ', 'kasa', 'umbrella'],
+    ['靴', 'くつ', 'kutsu', 'shoes'],
+    ['帽子', 'ぼうし', 'bōshi', 'hat'],
+    ['服', 'ふく', 'fuku', 'clothes'],
+    ['鞄', 'かばん', 'kaban', 'bag'],
+    ['お金', 'おかね', 'okane', 'money'],
+    ['本', 'ほん', 'hon', 'book'],
+    ['手紙', 'てがみ', 'tegami', 'letter'],
+    ['写真', 'しゃしん', 'shashin', 'photograph'],
+    ['絵', 'え', 'e', 'picture'],
+    ['音楽', 'おんがく', 'ongaku', 'music'],
+    ['歌', 'うた', 'uta', 'song'],
+    ['映画', 'えいが', 'eiga', 'movie'],
+    ['電話', 'でんわ', 'denwa', 'telephone'],
+    ['車', 'くるま', 'kuruma', 'car'],
+    ['電車', 'でんしゃ', 'densha', 'train'],
+    ['自転車', 'じてんしゃ', 'jitensha', 'bicycle'],
+    ['飛行機', 'ひこうき', 'hikōki', 'airplane'],
+    ['船', 'ふね', 'fune', 'ship'],
+    ['駅', 'えき', 'eki', 'station'],
+    ['道', 'みち', 'michi', 'road'],
+    ['橋', 'はし', 'hashi', 'bridge'],
+    ['町', 'まち', 'machi', 'town'],
+    ['学校', 'がっこう', 'gakkō', 'school'],
+    ['図書館', 'としょかん', 'toshokan', 'library'],
+    ['店', 'みせ', 'mise', 'shop'],
+    ['病院', 'びょういん', 'byōin', 'hospital'],
+    ['世界', 'せかい', 'sekai', 'world'],
+    ['水', 'みず', 'mizu', 'water'],
+    ['お茶', 'おちゃ', 'ocha', 'tea'],
+    ['牛乳', 'ぎゅうにゅう', 'gyūnyū', 'milk'],
+    ['ご飯', 'ごはん', 'gohan', 'rice; a meal'],
+    ['卵', 'たまご', 'tamago', 'egg'],
+    ['肉', 'にく', 'niku', 'meat'],
+    ['野菜', 'やさい', 'yasai', 'vegetables'],
+    ['果物', 'くだもの', 'kudamono', 'fruit'],
+    ['塩', 'しお', 'shio', 'salt'],
+    ['砂糖', 'さとう', 'satō', 'sugar'],
+    ['寿司', 'すし', 'sushi', 'sushi'],
+    ['お菓子', 'おかし', 'okashi', 'sweets; snacks'],
+    ['朝ご飯', 'あさごはん', 'asagohan', 'breakfast'],
+    ['晩ご飯', 'ばんごはん', 'bangohan', 'dinner'],
+    ['人', 'ひと', 'hito', 'person'],
+    ['友達', 'ともだち', 'tomodachi', 'friend'],
+    ['家族', 'かぞく', 'kazoku', 'family'],
+    ['子供', 'こども', 'kodomo', 'child'],
+    ['先生', 'せんせい', 'sensei', 'teacher'],
+    ['名前', 'なまえ', 'namae', 'name'],
+    ['顔', 'かお', 'kao', 'face'],
+    ['目', 'め', 'me', 'eye'],
+    ['耳', 'みみ', 'mimi', 'ear'],
+    ['手', 'て', 'te', 'hand'],
+    ['足', 'あし', 'ashi', 'foot; leg'],
+    ['心', 'こころ', 'kokoro', 'heart; mind'],
+    ['声', 'こえ', 'koe', 'voice'],
+    ['夢', 'ゆめ', 'yume', 'dream'],
+    ['赤', 'あか', 'aka', 'red'],
+    ['青', 'あお', 'ao', 'blue'],
+    ['白', 'しろ', 'shiro', 'white'],
+    ['黒', 'くろ', 'kuro', 'black'],
+    ['緑', 'みどり', 'midori', 'green'],
+    ['大きい', 'おおきい', 'ōkii', 'big'],
+    ['小さい', 'ちいさい', 'chiisai', 'small'],
+    ['新しい', 'あたらしい', 'atarashii', 'new'],
+    ['古い', 'ふるい', 'furui', 'old'],
+    ['暑い', 'あつい', 'atsui', 'hot (weather)'],
+    ['寒い', 'さむい', 'samui', 'cold (weather)'],
+    ['楽しい', 'たのしい', 'tanoshii', 'fun'],
+    ['美味しい', 'おいしい', 'oishii', 'delicious'],
+    ['静か', 'しずか', 'shizuka', 'quiet'],
+    ['元気', 'げんき', 'genki', 'healthy; lively'],
+    ['食べる', 'たべる', 'taberu', 'to eat'],
+    ['飲む', 'のむ', 'nomu', 'to drink'],
+    ['見る', 'みる', 'miru', 'to see; to watch'],
+    ['聞く', 'きく', 'kiku', 'to listen; to ask'],
+    ['読む', 'よむ', 'yomu', 'to read'],
+    ['書く', 'かく', 'kaku', 'to write'],
+    ['話す', 'はなす', 'hanasu', 'to speak'],
+    ['歩く', 'あるく', 'aruku', 'to walk'],
+    ['走る', 'はしる', 'hashiru', 'to run'],
+    ['泳ぐ', 'およぐ', 'oyogu', 'to swim'],
+    ['寝る', 'ねる', 'neru', 'to sleep'],
+    ['起きる', 'おきる', 'okiru', 'to get up'],
+    ['遊ぶ', 'あそぶ', 'asobu', 'to play'],
+    ['笑う', 'わらう', 'warau', 'to laugh; to smile'],
+    ['魔法', 'まほう', 'mahō', 'magic'],
+    ['侍', 'さむらい', 'samurai', 'samurai'],
+    ['忍者', 'にんじゃ', 'ninja', 'ninja'],
+    ['花火', 'はなび', 'hanabi', 'fireworks'],
+    ['祭り', 'まつり', 'matsuri', 'festival'],
+    ['温泉', 'おんせん', 'onsen', 'hot spring'],
+    ['野球', 'やきゅう', 'yakyū', 'baseball'],
+    ['日本', 'にほん', 'nihon', 'Japan']
+  ];
+
   const YEAR = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
   const from = (first, last) => YEAR.filter((m) => (first <= last ? m >= first && m <= last : m >= first || m <= last));
 
@@ -237,6 +386,11 @@
     return { word, part, meaning };
   }
 
+  function japaneseOn(date) {
+    const [written, kana, sound, meaning] = pick(JAPANESE, dayNumber(date));
+    return { written, kana, sound, meaning };
+  }
+
   // The bird in season that has gone longest without a turn, worked out a day at a
   // time from the first. So none is back within a month, and the ones that have just
   // arrived for the season come first.
@@ -255,7 +409,7 @@
     return { name, note };
   }
 
-  const api = { WORDS, BIRDS, wordOn, birdOn };
+  const api = { WORDS, JAPANESE, BIRDS, wordOn, japaneseOn, birdOn };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.Daily = api;
 })(typeof self !== 'undefined' ? self : this);
