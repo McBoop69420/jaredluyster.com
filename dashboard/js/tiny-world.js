@@ -93,27 +93,14 @@
     return ((days / 29.530589) % 1 + 1) % 1;
   }
 
-  // Easter Sunday, as [month, day] with January 0 (the anonymous Gregorian method).
-  function easter(year) {
-    const a = year % 19, b = Math.floor(year / 100), c = year % 100;
-    const h = (19 * a + b - (b >> 2) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
-    const l = (32 + 2 * (b % 4) + 2 * (c >> 2) - h - (c % 4)) % 7;
-    const n = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
-    return [Math.floor(n / 31) - 1, n % 31 + 1];
-  }
-
   // What the cottage and the pine are dressed for: a holiday, or else the season.
   function holidayOn(date) {
     const year = date.getFullYear(), today = new Date(year, date.getMonth(), date.getDate());
     const between = (m1, d1, m2, d2) => today >= new Date(year, m1, d1) && today <= new Date(year, m2, d2);
     const thanksgiving = 22 + (4 - new Date(year, 10, 1).getDay() + 7) % 7;
-    const [month, day] = easter(year);
-    const derby = 1 + (6 - new Date(year, 4, 1).getDay() + 7) % 7;   // the first Saturday in May
     if (between(11, 27, 11, 31) || between(0, 1, 0, 1)) return 'newyear';
     if (between(1, 1, 1, 14)) return 'valentine';
-    if (between(month, day - 13, month, day)) return 'easter';
     if (between(2, 4, 2, 17)) return 'stpatrick';
-    if (between(4, derby - 7, 4, derby)) return 'derby';
     if (between(5, 27, 6, 4)) return 'july4';
     if (between(9, 1, 9, 31)) return 'halloween';
     if (between(10, 1, 10, thanksgiving)) return 'harvest';
@@ -181,9 +168,9 @@
   // Holiday and seasonal dress. eave hangs along the roof and tree is hung on the pine: a small
   // shape and the colours it comes in. top goes on the pine, door on the door, and
   // yard on the grass by the step. Dots are lights, and twinkle after dark.
-  const DOT = ['x'], HEART = ['x.x', 'xxx', '.x.'], EGG = ['.x.', 'xxx', 'xxx'], FLAG = ['xxx', '.x.'], LEAF = ['.x', 'xx'];
+  const DOT = ['x'], HEART = ['x.x', 'xxx', '.x.'], FLAG = ['xxx', '.x.'], LEAF = ['.x', 'xx'];
   const FLAKE = ['x.x', '.x.', 'x.x'], ICICLE = ['xxx', 'x.x', 'x..'], BLOSSOM = ['.x.', 'xox', '.x.'];
-  const ROSE = ['.x.', 'xxx', '.g.'], LANTERN = ['.k.', 'xxx', 'xxx', '.k.'], APPLE = ['.g.', 'xxx', 'xxx'];
+  const LANTERN = ['.k.', 'xxx', 'xxx', '.k.'], APPLE = ['.g.', 'xxx', 'xxx'];
   const STAR = ['.x.', 'xxx', '.x.'];
   const WREATH = ['.xx.', 'x..x', 'x..x', '.oo.'];
   const PUMPKIN = ['..g..', '.ooo.', 'oyoyo', 'ooooo', '.ooo.'], GOURD = ['..g..', '.ooo.', 'ooooo', '.ooo.'];
@@ -191,7 +178,6 @@
     winter: { eave: [ICICLE, '#d9f1ff', '#a9dcff'], tree: [FLAKE, '#f5f5f5', '#a9dcff'], top: [FLAKE, { x: '#f5f5f5' }], door: [FLAKE, { x: '#d9f1ff' }] },
     spring: { eave: [BLOSSOM, '#ff9cc4', '#f5f5f5', '#c9a2ff'], tree: [BLOSSOM, '#ff9cc4', '#f5f5f5', '#c9a2ff'],
       top: [['..b..', '.bkko', 'bbbb.', '.bb..'], { b: '#f0202f', k: '#151520', o: '#ffb02e' }], door: [WREATH, { x: '#3fae4a', o: '#ff7ab0' }] },
-    derby: { eave: [ROSE, '#ff2f45', '#d81733'], tree: [ROSE, '#ff2f45', '#ff5a6b'], door: [['x..x', 'x..x', 'x..x', '.xx.'], { x: '#ffd450' }] },
     summer: { eave: [LANTERN, '#ff6f4c', '#ffd450', '#3fd0c9'], tree: [LANTERN, '#ff6f4c', '#ffd450', '#3fd0c9'],
       door: [['.yy.', 'ykky', 'ykky', '.yy.'], { y: '#ffd450', k: '#7a3f14' }] },
     apples: { eave: [LEAF, '#8ccf3a', '#ffc23d', '#4fae3a'], tree: [APPLE, '#ff3b30', '#e01f2d'], door: [WREATH, { x: '#8ccf3a', o: '#ff3b30' }],
@@ -202,8 +188,6 @@
     valentine: { eave: [HEART, '#ff3b5c', '#ff9cc4'], tree: [HEART, '#ff5c8a', '#ffb3d1'], top: [HEART, { x: '#ff3b5c' }], door: [HEART, { x: '#ff5c8a' }] },
     stpatrick: { eave: [FLAG, '#2fc24f', '#f5f5f5', '#ff9a2e'], tree: [DOT, '#ffd450', '#f5f5f5'],
       top: [['.xxx.', '.ogo.', 'xxxxx'], { x: '#35d35a', o: '#14301c', g: '#ffd450' }], door: [['.xx.', 'xxxx', 'xxxx', '..x.'], { x: '#35d35a' }] },
-    easter: { eave: [FLAG, '#ff9cc4', '#ffe27a', '#8fe3ff', '#c9a2ff'], tree: [EGG, '#ff9cc4', '#ffe27a', '#8fe3ff', '#c9a2ff'],
-      yard: [['.p...b.', 'ppp.bbb', 'ppp.bbb'], { p: '#ff9cc4', b: '#8fe3ff' }] },
     july4: { eave: [FLAG, '#ff3b30', '#f5f5f5', '#3d6bff'], tree: [DOT, '#ff4e3d', '#f5f5f5', '#6f95ff'], top: [STAR, { x: '#f5f5f5' }] },
     halloween: { eave: [DOT, '#ff8a1e', '#b45cff'], tree: [DOT, '#ff8a1e', '#c07bff'],
       top: [['.xxx.', 'xkxkx', 'xxxxx', 'x.x.x'], { x: '#f5f5f5', k: '#151520' }], yard: [PUMPKIN, { o: '#ff7a1a', y: '#ffe250', g: '#2f7a35' }] },
