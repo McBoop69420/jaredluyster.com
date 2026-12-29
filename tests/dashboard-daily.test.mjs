@@ -11,7 +11,7 @@ const days = (count) => Array.from({ length: count }, (_, i) => new Date(2026, 1
 test("nothing is listed twice, and it all fits its card", () => {
   for (const list of [WORDS, JAPANESE, BIRDS]) assert.equal(new Set(list.map(([name]) => name)).size, list.length);
   for (const [word, , meaning] of WORDS) assert.ok(word.length <= 14 && meaning.length <= 46, word);
-  for (const [name, months, note] of BIRDS) assert.ok(name.length <= 25 && months.length && note.length <= 34, name);
+  for (const [name, months] of BIRDS) assert.ok(name.length <= 25 && months.length, name);
 });
 
 test("every bird has several photos, none shared with another", () => {

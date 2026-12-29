@@ -240,7 +240,7 @@ function renderBoardForecast() {
 // The word and bird of the day (js/daily.js). The bird's photos are the
 // ones listed for it in js/bird-photos.js, or failing that the one on its Wikipedia
 // page, looked up once a day; until they are here, or if they can't be had, the name
-// and note stand alone.
+// stands alone.
 // The Pi may have no Japanese font, so the Japanese word brings its own. Added from
 // here so the board never waits for it.
 document.head.insertAdjacentHTML('beforeend',
@@ -298,7 +298,7 @@ function renderBoardDaily() {
       <b ${fit(japanese.kana, 110, 385)}>${boardEscape(japanese.kana)}</b><span ${fit(says, 38, 680)}>${boardEscape(says)}</span>
     </div>`);
 
-  const { name, note } = Daily.birdOn(new Date());
+  const { name } = Daily.birdOn(new Date());
   if (boardBird.name !== name) boardBird = { name, photos: [], askedAt: 0 };
   if (!boardBird.photos.length && Date.now() - boardBird.askedAt > BOARD_BIRD_RETRY_MS) {
     const bird = boardBird;
@@ -311,7 +311,7 @@ function renderBoardDaily() {
   const photo = boardBird.photos[boardBirdTurn % boardBird.photos.length];
   boardSet('.board-bird .board-body', `
     ${photo ? `<img src="${boardEscape(photo.url)}" alt="">` : ''}
-    <div class="board-bird-label">${boardTag('Bird of the day')}<b ${fit(name, 40, 850)}>${boardEscape(name)}</b><span ${fit(note, 30, 820)}>${boardEscape(note)}</span>${photo ? `<small>${boardEscape(photo.credit)}</small>` : ''}</div>`);
+    <div class="board-bird-label">${boardTag('Bird of the day')}<b ${fit(name, 56, 780)}>${boardEscape(name)}</b>${photo ? `<small>${boardEscape(photo.credit)}</small>` : ''}</div>`);
 }
 
 // The forecasts, the words and the bird take turns. With the radar up all five share

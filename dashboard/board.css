@@ -405,7 +405,6 @@
 }
 
 .board-bird-label b { line-height: 1.1; letter-spacing: -0.02em; }
-.board-bird-label span { font-weight: 700; line-height: 1.2; color: #ffd27a; }
 /* The photographer's due, not something to read from across the room. */
 .board-bird-label small { overflow: hidden; text-overflow: ellipsis; font-size: 13px; line-height: 1.3; color: #9fb0c6; }
 
