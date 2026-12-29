@@ -244,7 +244,7 @@ function renderBoardForecast() {
 // The Pi may have no Japanese font, so the Japanese word brings its own. Added from
 // here so the board never waits for it.
 document.head.insertAdjacentHTML('beforeend',
-  '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Klee+One:wght@600&display=swap">');
+  '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kiwi+Maru:wght@500&display=swap">');
 
 var BOARD_BIRD_RETRY_MS = 5 * 60 * 1000;
 var boardBird = { name: null, photos: [], askedAt: 0 };
@@ -288,18 +288,14 @@ function renderBoardDaily() {
       <b ${fit(word, 84, 640)}>${boardEscape(word)}</b><i>${part}</i><span>${boardEscape(meaning)}</span>
     </div>`);
 
-  // Each glyph over its own sound, then the word as it is said, and its meaning.
-  // All of it at once: this one is for picking up by eye, not a quiz. Only
-  // hiragana, never the kanji.
+  // Each glyph over its own sound, and the word's meaning. All of it at once: this one
+  // is for picking up by eye, not a quiz. Only hiragana, never the kanji.
   const japanese = Daily.japaneseOn(new Date());
   boardSet('.board-japanese .board-body', `
-    ${boardTag('Japanese word')}
-    <div class="board-word-card">
-      <div class="board-japanese-word" style="font-size:${Math.min(120, Math.floor(408 / japanese.kana.length))}px">
-        ${Daily.glyphSounds(japanese.kana).map(({ glyphs, sound }) => `<div style="flex-grow:${glyphs.length}"><b lang="ja">${boardEscape(glyphs)}</b><span>${boardEscape(sound)}</span></div>`).join('')}
-      </div>
-      <div class="board-japanese-meaning"><i>${boardEscape(japanese.sound)}</i><span ${fit(japanese.meaning, 44, 740)}>${boardEscape(japanese.meaning)}</span></div>
-    </div>`);
+    <div class="board-curtain" style="font-size:${Math.min(134, Math.floor(424 / japanese.kana.length))}px">
+      ${Daily.glyphSounds(japanese.kana).map(({ glyphs, sound }) => `<div style="flex-grow:${glyphs.length}"><b lang="ja">${boardEscape(glyphs)}</b><span>${boardEscape(sound)}</span></div>`).join('')}
+    </div>
+    <span class="board-japanese-meaning" ${fit(japanese.meaning, 58, 860)}>${boardEscape(japanese.meaning)}</span>`);
 
   const { name } = Daily.birdOn(new Date());
   if (boardBird.name !== name) boardBird = { name, photos: [], askedAt: 0 };
