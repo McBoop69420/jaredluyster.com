@@ -91,26 +91,27 @@
   }
 
   // Decorations that take turns, a week each.
-  const SUMMER = ['watermelon', 'sailboats', 'fish'], SEPTEMBER = ['schoolbuses', 'footballs', 'apples', 'corn'];
+  const SUMMER = ['watermelon', 'sailboats', 'fish'], SEPTEMBER = ['schoolbuses', 'footballs', 'apples', 'corn'],
+    OCTOBER = ['leaves', 'pumpkins', 'acorns', 'leaves'];
 
   // What the cottage and the pine are dressed for: a holiday, or else the season.
   function holidayOn(date) {
     const year = date.getFullYear(), today = new Date(year, date.getMonth(), date.getDate());
     const between = (m1, d1, m2, d2) => today >= new Date(year, m1, d1) && today <= new Date(year, m2, d2);
+    const weeksSince = (month, day) => Math.floor(Math.round((today - new Date(year, month, day)) / 86400000) / 7);
     const thanksgiving = 22 + (4 - new Date(year, 10, 1).getDay() + 7) % 7;
     if (between(11, 27, 11, 31) || between(0, 1, 0, 1)) return 'newyear';
     if (between(1, 1, 1, 14)) return 'valentine';
     if (between(2, 4, 2, 17)) return 'stpatrick';
     if (between(5, 27, 6, 4)) return 'july4';
-    if (between(9, 1, 9, 31)) return 'halloween';
+    if (between(9, 1, 9, 31)) return OCTOBER[Math.min(weeksSince(9, 1), OCTOBER.length - 1)];
     if (between(10, 1, 10, thanksgiving)) return 'harvest';
     if (between(10, thanksgiving + 1, 11, 26)) return 'christmas';
     if (between(0, 2, 2, 3)) return 'winter';
     if (between(2, 18, 4, 31)) return 'spring';
     if (between(5, 1, 5, 30)) return 'june';
-    const weeksSince = (month, day) => Math.floor(Math.round((today - new Date(year, month, day)) / 86400000) / 7);
     if (between(6, 5, 7, 31)) return SUMMER[weeksSince(6, 5) % SUMMER.length];
-    // September, whose last turn runs to the end of the month.
+    // September. Its last turn, like October's, runs to the end of the month.
     return SEPTEMBER[Math.min(weeksSince(8, 1), SEPTEMBER.length - 1)];
   }
 
@@ -176,7 +177,7 @@
   const THREAD = ['x'];   // one dot of a line or a stripe; unlike DOT, not a light
   const STAR = ['.x.', 'xxx', '.x.'];
   const WREATH = ['.xx.', 'x..x', 'x..x', '.oo.'];
-  const PUMPKIN = ['..g..', '.ooo.', 'oyoyo', 'ooooo', '.ooo.'], GOURD = ['..g..', '.ooo.', 'ooooo', '.ooo.'];
+  const GOURD = ['..g..', '.ooo.', 'ooooo', '.ooo.'];
   // Where paper streamers go: three curves along the roof, and one round each tier of the pine.
   const ROOFLINE = run(0, 31).map((_, i) => [5 + i, 36 + [0, 1, 2, 3, 3, 3, 3, 3, 2, 1][i % 10]]);
   const EDGE = run(0, 32).map((_, i) => [5 + i, 36]);   // a straight line under the roof, to hang things from
@@ -193,6 +194,13 @@
   // A row of shapes hung from a line under the roof, with the pine left bare.
   const FOUR = [5, 13, 21, 29], FIVE = [6, 12, 18, 24, 31];
   const hung = (shape, colors, xs, line = '#f5f5f5') => ({ eave: [THREAD, line], eaveAt: EDGE, pins: [shape, colors], pinsAt: xs.map((x) => [x, 37]) });
+  // A garland of small fall leaves, as dots of [x, y, colour]: draped along the roof, and round each tier of the pine.
+  const FALL = ['#e0301e', '#ffc23d', '#ff7a1a', '#ffc23d', '#e0301e', '#ff7a1a'];
+  const dots = (rows, x, y, color) => rows.flatMap((row, j) => [...row].flatMap((c, i) => c === 'x' ? [[x + i, y + j, color]] : []));
+  const ROOF_LEAVES = run(0, 15).flatMap((_, i) =>
+    dots(i % 2 ? ['xx.', 'xxx', '.x.'] : ['.xx', 'xxx', '.x.'], 5 + i * 2, 35 + [0, 1, 3, 3, 2][i % 5], FALL[i * 5 % 6]));
+  const PINE_LEAVES = [[0, 8], [8, 10], [18, 12]].flatMap(([start, n], tier) => TIERS.slice(start, start + n).flatMap(([x, y], i) =>
+    i % 2 ? [] : dots(i % 4 ? ['xx.', '.xx'] : ['.xx', 'xx.'], x - 1, y, FALL[(i / 2 + tier * 2) % 6])));
   const RAINBOW = ['#e8143c', '#ffd450', '#1fb545', '#2f6bff'];
   const DECOR = {
     winter: { banner: { text: 'BRRR', paper: '#f5f5f5', ink: '#2f6bff' }, ...streamers('#2f6bff', '#f5f5f5', '#2fd0d6') },
@@ -221,8 +229,10 @@
       top: [['..g.g..', '.ggggg.', 'kkkkkkk', '.kkkkk.', '.kkkkk.', '..kkk..'], { g: '#ffd450', k: '#151520' }] },
     july4: { ...streamers('#e8143c', '#f5f5f5', '#1f4fe0'), eaveAt: [], pinsAt: [[5, 36], [16, 36], [27, 36]],
       pins: [['rrwbbbbwrr', 'rrwwbbwwrr', 'rrwwwwwwrr', '.rrrwwrrr.', '..rrrrrr..'], { r: '#e8143c', w: '#f5f5f5', b: '#1f4fe0' }] },
-    halloween: { eave: [DOT, '#ff8a1e', '#b45cff'], tree: [DOT, '#ff8a1e', '#c07bff'],
-      top: [['.xxx.', 'xkxkx', 'xxxxx', 'x.x.x'], { x: '#f5f5f5', k: '#151520' }], yard: [PUMPKIN, { o: '#ff7a1a', y: '#ffe250', g: '#2f7a35' }] },
+    leaves: { eave: [THREAD, ...ROOF_LEAVES.map((dot) => dot[2])], eaveAt: ROOF_LEAVES, tree: [THREAD, ...PINE_LEAVES.map((dot) => dot[2])], treeAt: PINE_LEAVES },
+    pumpkins: hung(['...g...', '.oxoxo.', 'oxoxoxo', 'oxoxoxo', '.oxoxo.'],
+      [['#ff7a1a', '#d95a0c'], ['#f4ead0', '#d3c199']].map(([o, x]) => ({ o, x, g: '#1f7a34' })), FOUR),
+    acorns: hung(['...s...', '.ccdcd.', 'cdcdcdc', '.nnnnn.', '.nlnnn.', '..nnn..', '...n...'], { s: '#2f1608', c: '#4a2410', d: '#7a4a22', n: '#e8902a', l: '#ffd08a' }, FOUR),
     harvest: { eave: [LEAF, '#ff7a1a', '#ffc23d', '#d8401f'], tree: [LEAF, '#ff8a1e', '#ffc23d', '#e0502a'],
       door: [WREATH, { x: '#ffa52e', o: '#d8401f' }], yard: [GOURD, { o: '#ff7a1a', g: '#2f7a35' }] }
   };
