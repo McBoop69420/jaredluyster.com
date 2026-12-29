@@ -78,7 +78,7 @@
     if (hour >= 23 || hour < 6) return 'sleep';
     if (weather === 'snow') return dryIn >= 0 ? 'snowman' : 'shovel';
     if (weather === 'storm') return 'lightning';
-    if (WET.includes(weather)) return weather === 'rain' && dryIn === 0 ? 'puddles' : 'spell';
+    if (weather === 'rain') return 'puddles';
     if (weather === 'fog') return 'lantern';
     if (next === 'rain' || next === 'storm') return 'laundry';
     const evening = sky === 'night' || hour >= 17;
@@ -513,21 +513,8 @@
         for (let j = 1; j < size - 1; j++) box(x + size - 1 - j, y + j, 1, 1, '#b5c6fd');
         box(x, y + size - 1, size, 1, '#b5c6fd');
       }
-    } else if (s.activity === 'spell') {
-      // Rain that is staying: a spell that repels water.
-      const x = 42 + Math.round(Math.sin(frame / 30) * 4);
-      raiseShield(x + 5);
-      wizard(x);
-      // A raised hand, with the magic sparking off it.
-      box(x + 9, 47, 1, 6, colors.r);
-      box(x + 8, 51, 1, 2, colors.r);
-      box(x + 9, 46, 1, 1, colors.s);
-      const spark = frame % 8 < 4 ? '#ffd450' : '#f5f5f5';
-      box(x + 9, 43, 1, 1, spark);
-      if (frame % 8 < 4) box(x + 8, 44, 3, 1, spark);
-      else [[8, 43], [10, 43], [9, 44]].forEach(([dx, y]) => box(x + dx, y, 1, 1, spark));
     } else if (s.activity === 'lightning') {
-      // A thunderstorm: under the same spell, with a staff held up through it to catch the lightning.
+      // A thunderstorm: under a spell that repels water, with a staff held up through it to catch the lightning.
       const x = 42, y = 43 + Math.min(1, Math.floor(snow));
       raiseShield(x + 5);
       const lit = strike < 3 ? { h: '#f5f5f5', r: '#d6f1ff', b: '#a5daff', w: '#ffffff' } :
@@ -538,7 +525,7 @@
       box(x + 11, 37, 1, 19, strike < 3 ? '#f5f5f5' : '#a0622c');
       box(x + 10, 45, 2, 1, colors.s);
     } else if (s.activity === 'puddles') {
-      // The rain is nearly over: jumping in what it left.
+      // Rain: jumping in what it leaves.
       const jump = [0, 2, 4, 5, 4, 2, 0, 0, 0, 0][frame % 10];
       box(39, 57, 16, 2, dark ? '#234a80' : '#5db0f1');
       sprite(WIZARD, 42, 44 - jump, colors);

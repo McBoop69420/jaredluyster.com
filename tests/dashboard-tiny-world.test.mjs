@@ -135,8 +135,8 @@ test("rain that is unlikely or past 12 hours changes nothing", () => {
 test("in the wet, what it does next matters", () => {
   const all = (kind) => forecast(Object.fromEntries(Array.from({ length: 24 }, (_, i) => [i, kind])));
   const rain = { icon: 11, chance: 90 }, snow = { icon: 16, chance: 90, type: "snow" };
-  assert.equal(does(16, { icon: 11, hourly: all(rain) }), "spell");
-  assert.equal(does(16, { icon: 11, hourly: forecast({ 0: rain, 1: rain }) }), "spell");
+  assert.equal(does(16, { icon: 11, hourly: all(rain) }), "puddles");
+  assert.equal(does(16, { icon: 11, hourly: forecast({ 0: rain, 1: rain }) }), "puddles");
   assert.equal(does(16, { icon: 11 }), "puddles");
   assert.equal(does(16, { icon: 16, hourly: all(snow) }), "shovel");
   assert.equal(does(16, { icon: 16, hourly: forecast({ 0: snow }) }), "snowman");
