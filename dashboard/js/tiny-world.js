@@ -159,8 +159,8 @@
   // Holiday and seasonal dress. eave hangs along the roof and tree is hung on the pine: a small
   // shape and the colours it comes in. top goes on the pine, door on the door, and
   // yard on the grass by the step. eaveAt and treeAt say where to hang things, if not in
-  // the usual spots. Dots are lights, and twinkle after dark.
-  const DOT = ['x'], HEART = ['x.x', 'xxx', '.x.'], FLAG = ['xxx', '.x.'], LEAF = ['.x', 'xx'];
+  // the usual spots. pins hold up the streamers along the roof. Dots are lights, and twinkle after dark.
+  const DOT = ['x'], FLAG = ['xxx', '.x.'], LEAF = ['.x', 'xx'];
   const BLOSSOM = ['.x.', 'xox', '.x.'];
   const LANTERN = ['.k.', 'xxx', 'xxx', '.k.'], APPLE = ['.g.', 'xxx', 'xxx'];
   const PAPER = ['x', 'x'], run = (value, n) => Array(n).fill(value);   // one step of a paper streamer
@@ -188,7 +188,8 @@
     christmas: { eave: [DOT, '#ff4e3d', '#ffd450', '#3fe865', '#5cb1ff'], tree: [DOT, '#ff4e3d', '#ffd450', '#5cb1ff', '#ff8bd0'],
       top: [STAR, { x: '#ffd450' }], door: [WREATH, { x: '#2f9a45', o: '#ff3b30' }] },
     newyear: { banner: { paper: '#f5f5f5', ink: '#d4145a' }, ...streamers('#ffd450', '#ff3d8b', '#2fd0d6'), top: [STAR, { x: '#ffd450' }] },
-    valentine: { eave: [HEART, '#ff3b5c', '#ff9cc4'], tree: [HEART, '#ff5c8a', '#ffb3d1'], top: [HEART, { x: '#ff3b5c' }], door: [HEART, { x: '#ff5c8a' }] },
+    valentine: { ...streamers('#ff5c9a', '#ff5c9a', '#ff5c9a'), pins: [['.x.x.', 'xxxxx', 'xxxxx', '.xxx.', '..x..'], { x: '#e8143c' }],
+      top: [['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '...x...'], { x: '#e8143c' }] },
     stpatrick: { eave: [FLAG, '#2fc24f', '#f5f5f5', '#ff9a2e'], tree: [DOT, '#ffd450', '#f5f5f5'],
       top: [['.xxx.', '.ogo.', 'xxxxx'], { x: '#35d35a', o: '#14301c', g: '#ffd450' }], door: [['.xx.', 'xxxx', 'xxxx', '..x.'], { x: '#35d35a' }] },
     july4: { eave: [FLAG, '#ff3b30', '#f5f5f5', '#3d6bff'], tree: [DOT, '#ff4e3d', '#f5f5f5', '#6f95ff'], top: [STAR, { x: '#f5f5f5' }] },
@@ -335,6 +336,7 @@
       sprite(shape, x, y, { x: shades[(i + (shape === DOT && lamps ? frame >> 3 : 0)) % shades.length], o: '#ffd450', g: '#3fae4a', k: '#5a3520' }));
     const lights = decor.eave[0] === DOT;
     hang(decor.eave, decor.eaveAt || (lights ? [6, 10, 13, 17, 20, 24, 27, 31, 34].map((x, i) => [x, 36 + (i % 2)]) : [6, 11, 16, 21, 26, 31].map((x) => [x, 36])));
+    if (decor.pins) [3, 13, 23, 33].forEach((x) => sprite(decor.pins[0], x, 35, decor.pins[1]));
     if (decor.banner) {
       box(12, 29, 17, 7, decor.banner.paper);
       [...String(decor.banner.text || s.newYear)].forEach((glyph, i) => sprite(GLYPHS[glyph].match(/.../g), 13 + i * 4, 30, { x: decor.banner.ink }));
