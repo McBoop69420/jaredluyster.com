@@ -459,25 +459,10 @@ function fitBoardStrips(where) {
 }
 
 // The tiny world (js/tiny-world.js): what it shows is worked out from the
-// board's weather, hourly forecast and followed games, and redrawn a few times
-// a second. /board?world=day,rainsoon,game holds a look, for checking it.
+// board's weather and hourly forecast, and redrawn a few times
+// a second. /board?world=day,rainsoon holds a look, for checking it.
 var BOARD_WORLD_FRAME_MS = 125;
 var boardWorld = { frame: 0, snow: null };
-
-// The colour of the first followed team that plays today, or null.
-function boardGameDayColor() {
-  const followed = getFollowedTeams();
-  const today = new Date().toDateString();
-  for (const league of boardFollowedData.today) {
-    for (const event of league.events || []) {
-      if (new Date(event.date).toDateString() !== today) continue;
-      const mine = (event.competitions?.[0]?.competitors || []).find((c) =>
-        followed.some((team) => (team.league || 'MLB') === league.league && isMatchingTeam(c.team, team)));
-      if (mine) return Scoreboard.teamColor(mine.team);
-    }
-  }
-  return null;
-}
 
 function renderBoardWorld() {
   const canvas = document.querySelector('.board-world canvas');
@@ -492,7 +477,6 @@ function renderBoardWorld() {
     hourly: boardHourly,
     sunrise: weatherData?.almanac?.sunrisetoday,
     sunset: weatherData?.almanac?.sunsettoday,
-    team: boardGameDayColor(),
     force: (new URLSearchParams(window.location.search).get('world') || '').split(',')
   });
   // Snow builds up over a few minutes while it falls, and melts when it warms.

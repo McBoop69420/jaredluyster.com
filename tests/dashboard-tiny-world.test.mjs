@@ -59,11 +59,9 @@ test("with nothing on the way the wizard keeps house hours", () => {
 
 test("the wizard gets ready for what is coming", () => {
   assert.equal(does(16, { hourly: forecast({ 3: { icon: 11, chance: 70 } }) }), "laundry");
-  assert.equal(does(16, { hourly: forecast({ 5: { icon: 16, chance: 60, type: "snow" } }) }), "wood");
-  assert.equal(does(16, { hourly: forecast({ 1: { icon: 11, chance: 70 }, 4: { icon: 4, chance: 80 } }) }), "boards");
+  assert.equal(does(16, { hourly: forecast({ 5: { icon: 16, chance: 60, type: "snow" } }) }), "garden");
+  assert.equal(does(16, { hourly: forecast({ 1: { icon: 11, chance: 70 }, 4: { icon: 4, chance: 80 } }) }), "laundry");
   assert.equal(does(16, { hourly: forecast({ 0: { icon: 11, chance: 70 } }) }), "laundry");
-  assert.equal(does(16, { hourly: forecast({ 8: { temp: 33 } }) }), "wood");
-  assert.equal(does(12, { date: new Date(2026, 3, 10, 12), hourly: forecast({ 8: { temp: 33 } }) }), "cover");
   assert.equal(does(13, { temp: 90, hourly: forecast({ 2: { temp: 93 } }) }), "lemonade");
   assert.equal(does(13, { wind: 22 }), "kite");
   assert.equal(does(2, { hourly: forecast({ 3: { icon: 11, chance: 70 } }) }), "sleep");
@@ -87,13 +85,13 @@ test("in the wet, what it does next matters", () => {
 test("every look draws inside whole pixels", () => {
   const colors = [];
   const ctx = { fillRect: (x, y) => assert.ok(Number.isInteger(x) && Number.isInteger(y)), set fillStyle(v) { colors.push(v); } };
-  for (const soon of ["rainsoon", "snowsoon", "stormsoon", "frost", "hot", "windy", "mild"]) {
+  for (const soon of ["rainsoon", "stormsoon", "hot", "windy", "mild"]) {
     for (const frame of [0, 6, 57]) draw(ctx, at(12, { force: ["day", soon] }), frame, 0);
   }
   for (const frame of [0, 3, 8]) draw(ctx, at(12, { force: ["day", "rain", "ending"] }), frame, 0);
   for (const sky of ["dawn", "day", "dusk", "night", "sleep"]) {
     for (const weather of ["clear", "cloudy", "overcast", "rain", "snow", "fog", "storm"]) {
-      for (const frame of [0, 1, 57]) draw(ctx, at(12, { force: [sky, weather, "game"] }), frame, weather === "snow" ? 3 : 0);
+      for (const frame of [0, 1, 57]) draw(ctx, at(12, { force: [sky, weather] }), frame, weather === "snow" ? 3 : 0);
     }
   }
   assert.ok(colors.every(Boolean));
@@ -102,7 +100,7 @@ test("every look draws inside whole pixels", () => {
 
 test("the yard never changes with the scene", () => {
   const yard = [[20, 52, 12, 2], [60, 54, 9, 2], [80, 53, 6, 4], [90, 54, 3, 3], [94, 54, 3, 3], [92, 51, 3, 3]];
-  const looks = ["day rainsoon", "day snowsoon", "day stormsoon", "day frost", "day hot", "day windy", "day mild", "dawn clear", "dusk clear",
+  const looks = ["day rainsoon", "day stormsoon", "day hot", "day windy", "day mild", "dawn clear", "dusk clear",
     "night clear", "sleep clear", "day rain", "day rain ending", "day snow", "day snow ending"];
   for (const look of looks) {
     const boxes = new Set();
