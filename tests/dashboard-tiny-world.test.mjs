@@ -185,5 +185,9 @@ test("the sign on the roof complains below 32 and above 85", () => {
   assert.equal(sign(null), null);
   assert.equal(sign(20, new Date(2026, 11, 28, 13)), null);   // the year stays up at New Year
   const ctx = { fillRect: (x, y) => assert.ok(Number.isInteger(x) && Number.isInteger(y)), set fillStyle(v) { assert.ok(v); } };
-  for (const look of ["icy", "hot"]) draw(ctx, at(13, { force: [look, "clear", "fish"] }), 9, 0);
+  const turns = [10, 11].map((day) => at(13, { date: new Date(2027, 1, day, 13) }).signTurn);
+  assert.deepEqual([...turns].sort(), [0, 1]);   // two words, a day each
+  for (const look of ["icy", "hot"]) for (const day of [10, 11]) {
+    draw(ctx, at(13, { date: new Date(2027, 1, day, 13), force: [look, "clear", "fish"] }), 9, 0);
+  }
 });

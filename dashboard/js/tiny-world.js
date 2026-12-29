@@ -163,6 +163,7 @@
       freezing: known && Number(degrees) <= 32,
       thaw: known && Number(degrees) > 34,
       sign: !known || holiday === 'newyear' ? null : Number(degrees) < 32 ? 'cold' : Number(degrees) > 85 ? 'heat' : null,
+      signTurn: Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000 % 2,   // the sign's two words swap daily
       growing: isGrowing(date.getMonth()),
       holiday,
       newYear: date.getFullYear() + (date.getMonth() > 5 ? 1 : 0),   // the one just begun, or about to
@@ -198,7 +199,7 @@
     tree: [PAPER, ...tiers(a, b, c)], treeAt: TIERS
   });
   // A banner on the roof has room for four of these, 3 wide and 5 tall. Without a text it shows the new year.
-  const GLYPHS = { B: 'xx.x.xxx.x.xxx.', E: 'xxxx..xx.x..xxx', N: 'xxxx.xx.xx.xx.x', O: 'xxxx.xx.xx.xxxx', P: 'xx.x.xxx.x..x..', R: 'xx.x.xxx.x.xx.x', ...['xxxx.xx.xx.xxxx', '.x.xx..x..x.xxx', 'xxx..xxxxx..xxx', 'xxx..xxxx..xxxx', 'x.xx.xxxx..x..x',
+  const GLYPHS = { B: 'xx.x.xxx.x.xxx.', H: 'x.xx.xxxxx.xx.x', O: 'xxxx.xx.xx.xxxx', T: 'xxx.x..x..x..x.', W: 'x...xx...xx.x.xx.x.x.x.x.', Y: 'x.xx.x.x..x..x.', ' ': '.....', R: 'xx.x.xxx.x.xx.x', ...['xxxx.xx.xx.xxxx', '.x.xx..x..x.xxx', 'xxx..xxxxx..xxx', 'xxx..xxxx..xxxx', 'x.xx.xxxx..x..x',
     'xxxx..xxx..xxxx', 'xxxx..xxxx.xxxx', 'xxx..x..x..x..x', 'xxxx.xxxxx.xxxx', 'xxxx.xxxx..xxxx'] };
   // A row of shapes hung from a line under the roof, with the pine left bare.
   const FOUR = [5, 13, 21, 29], FIVE = [6, 12, 18, 24, 31];
@@ -219,11 +220,11 @@
   // What the banner says when it is below 32 or above 85, whatever the season has there,
   // except the year at New Year.
   const SIGNS = {
-    cold: { text: 'BRRR', paper: '#f5f5f5', ink: '#2f6bff' },
-    heat: { text: 'NOPE', paper: '#fff0c2', ink: '#e8301c' }
+    cold: ['BRRR', 'WHY'].map((text) => ({ text, paper: '#f5f5f5', ink: '#2f6bff' })),
+    heat: ['TOO HOT', 'WHY'].map((text) => ({ text, paper: '#fff0c2', ink: '#e8301c' }))
   };
   const DECOR = {
-    winter: { banner: SIGNS.cold, ...streamers('#2f6bff', '#f5f5f5', '#2fd0d6') },
+    winter: { banner: SIGNS.cold[0], ...streamers('#2f6bff', '#f5f5f5', '#2fd0d6') },
     spring: hung(['..r..', '.rrr.', 'rxxxr', '.xkx.', '.xxx.'],
       ['#e8143c', '#2f6bff', '#8a3ffc', '#ff7a1a', '#1fb545'].map((r) => ({ r, x: '#fff0c2', k: '#151520' })), FIVE),
     watermelon: hung(['rrrrrrr', 'rkrrrkr', 'wrrkrrw', 'gwwwwwg', '.ggggg.'], { r: '#ff3b5c', k: '#151520', w: '#d8f5b0', g: '#1f9a3a' }, FOUR),
@@ -401,10 +402,17 @@
     const decor = DECOR[s.holiday];
     const hang = ([shape, ...shades], spots) => spots.forEach(([x, y], i) =>
       sprite(shape, x, y, { x: shades[(i + (shape === DOT && lamps ? frame >> 3 : 0)) % shades.length] }));
-    const banner = SIGNS[s.sign] || decor.banner;
+    const banner = s.sign ? SIGNS[s.sign][s.signTurn] : decor.banner;
     if (banner) {
-      box(12, 29, 17, 7, banner.paper);
-      [...String(banner.text || s.newYear)].forEach((glyph, i) => sprite(GLYPHS[glyph].match(/.../g), 13 + i * 4, 30, { x: banner.ink }));
+      // Letters are five rows tall and as wide as they need; the sign is centred on the roof.
+      const letters = [...String(banner.text || s.newYear)].map((c) => GLYPHS[c].match(new RegExp(`.{${GLYPHS[c].length / 5}}`, 'g')));
+      const width = letters.reduce((sum, rows) => sum + rows[0].length + 1, 1);
+      let x = 12 + (17 - width) / 2;
+      box(x, 29, width, 7, banner.paper);
+      for (const rows of letters) {
+        sprite(rows, x + 1, 30, { x: banner.ink });
+        x += rows[0].length + 1;
+      }
     }
     hang(decor.eave, decor.eaveAt);
     if (decor.lights) hang(decor.lights, decor.lightsAt);
