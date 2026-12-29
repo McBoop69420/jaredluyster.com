@@ -221,7 +221,7 @@ function renderBoardForecast() {
   const holidays = days.some((d) => d.holiday);
   const holidayLines = (lines) => {
     // As large as the column allows.
-    const size = Math.min(27, Math.floor(154 / Math.max(...lines.map((line) => line.length))));
+    const size = Math.min(27, Math.floor(138 / Math.max(...lines.map((line) => line.length))));
     return `<div class="board-day-holiday" style="font-size:${size}px">${lines.map(boardEscape).join('<br>')}</div>`;
   };
   boardSet('.board-forecast .board-body', days.length

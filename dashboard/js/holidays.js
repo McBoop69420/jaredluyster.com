@@ -13,7 +13,7 @@
     '11-11': ['Vet-', 'erans'],
     '12-24': ['Xmas', 'Eve'],
     '12-25': ['Xmas', 'Day'],
-    '12-31': ['New Yr', 'Eve']
+    '12-31': ['NYE', '']
   };
 
   // Month, weekday (0 is Sunday), which one in the month (-1 is the last).

@@ -22,7 +22,7 @@ test("2027's holidays, and no others", () => {
     "3-17": "St. Pat's", "3-28": "Easter", "5-1": "Derby Day", "5-9": "Mom's Day",
     "5-31": "Memorial", "6-19": "Juneteenth", "6-20": "Dad's Day", "7-4": "July 4th",
     "9-6": "Labor Day", "10-11": "Columbus", "10-31": "Halloween", "11-11": "Veterans",
-    "11-25": "Thanksgiving", "12-24": "Xmas Eve", "12-25": "Xmas Day", "12-31": "New Yr Eve"
+    "11-25": "Thanksgiving", "12-24": "Xmas Eve", "12-25": "Xmas Day", "12-31": "NYE"
   });
 });
 
