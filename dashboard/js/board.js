@@ -9,7 +9,7 @@
 var BOARD_REFRESH_MS = 15 * 1000;
 var BOARD_SPORTS_REFRESH_MS = 30 * 1000;
 var BOARD_SPORTS_ROTATE_MS = 15 * 1000;
-var BOARD_OUTLOOK_ROTATE_MS = 15 * 1000;   // the 12-hour and 5-day forecasts take turns
+var BOARD_OUTLOOK_ROTATE_MS = 15 * 1000;   // the forecasts and the word and bird of the day take turns
 // The layout changes with the time of day: morning from midnight, midday from
 // BOARD_MIDDAY_START_HOUR and evening from BOARD_EVENING_START_HOUR. Headlines
 // give way to sports as the day goes on. /board?layout=evening (or morning, midday)
@@ -224,16 +224,65 @@ function renderBoardForecast() {
     : '<div class="board-empty">Loading forecast…</div>');
 }
 
-// The 12-hour and 5-day forecasts share a tile, one at a time, or both when there is
-// no radar.
+// The word and bird of the day (js/daily.js). The bird's photo is the one on its
+// Wikipedia page, looked up once a day; until it is here, or if it can't be had,
+// the name and note stand alone.
+var BOARD_BIRD_RETRY_MS = 5 * 60 * 1000;
+var boardBird = { name: null, photo: null, askedAt: 0 };
+
+async function fetchBoardBirdPhoto(name) {
+  const ask = async (params) => {
+    const query = new URLSearchParams({ action: 'query', format: 'json', formatversion: 2, origin: '*', redirects: 1, ...params });
+    const response = await fetch(`https://en.wikipedia.org/w/api.php?${query}`);
+    return (await response.json()).query.pages[0];
+  };
+  const page = await ask({ prop: 'pageimages', piprop: 'name|thumbnail', pithumbsize: 960, titles: name });
+  if (!page.thumbnail) return null;
+  const file = await ask({ prop: 'imageinfo', iiprop: 'extmetadata', iiextmetadatafilter: 'Artist|LicenseShortName', titles: `File:${page.pageimage}` });
+  const about = file.imageinfo?.[0]?.extmetadata || {};
+  // The photographer comes as html, often a link.
+  const artist = new DOMParser().parseFromString(about.Artist?.value || '', 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
+  return {
+    url: page.thumbnail.source,
+    credit: ['Photo', artist, about.LicenseShortName?.value, 'Wikipedia'].filter(Boolean).join(' · ')
+  };
+}
+
+function renderBoardDaily() {
+  const { word, part, meaning } = Daily.wordOn(new Date());
+  // As large as the width allows.
+  const fit = (text, most, room) => `style="font-size:${Math.min(most, Math.floor(room / text.length))}px"`;
+  boardSet('.board-word .board-body', `
+    ${boardTag('Word of the day')}
+    <div class="board-word-card">
+      <b ${fit(word, 84, 640)}>${boardEscape(word)}</b><i>${part}</i><span>${boardEscape(meaning)}</span>
+    </div>`);
+
+  const { name, note } = Daily.birdOn(new Date());
+  if (boardBird.name !== name) boardBird = { name, photo: null, askedAt: 0 };
+  if (!boardBird.photo && Date.now() - boardBird.askedAt > BOARD_BIRD_RETRY_MS) {
+    const bird = boardBird;
+    bird.askedAt = Date.now();
+    fetchBoardBirdPhoto(name).then((photo) => {
+      bird.photo = photo;
+      renderBoardDaily();
+    }).catch((error) => console.warn('[Board] bird photo failed:', error));
+  }
+  const photo = boardBird.photo;
+  boardSet('.board-bird .board-body', `
+    ${photo ? `<img src="${boardEscape(photo.url)}" alt="">` : ''}
+    <div class="board-bird-label">${boardTag('Bird of the day')}<b ${fit(name, 40, 850)}>${boardEscape(name)}</b><span ${fit(note, 30, 820)}>${boardEscape(note)}</span>${photo ? `<small>${boardEscape(photo.credit)}</small>` : ''}</div>`);
+}
+
+// The forecasts, the word and the bird take turns. With the radar up all four share
+// the tile above it. With no radar there are two places: the forecasts take turns in
+// the upper one, and the word and the bird in the lower.
 function renderBoardOutlook() {
-  const days = Math.floor(Date.now() / BOARD_OUTLOOK_ROTATE_MS) % 2 === 1;
-  const hourly = document.querySelector('.board-hourly');
-  const forecast = document.querySelector('.board-forecast');
-  if (!hourly || !forecast) return;
-  const both = document.getElementById('board').classList.contains('is-dry');
-  hourly.hidden = days && !both;
-  forecast.hidden = !days && !both;
+  const turn = Math.floor(Date.now() / BOARD_OUTLOOK_ROTATE_MS);
+  const dry = document.getElementById('board').classList.contains('is-dry');
+  ['.board-hourly', '.board-forecast', '.board-word', '.board-bird'].forEach((pane, i) => {
+    document.querySelector(pane).hidden = dry ? i % 2 !== turn % 2 : i !== turn % 4;
+  });
 }
 
 // Followed teams' leagues, fetched unfiltered: the main feed keeps only top-25
@@ -571,6 +620,7 @@ function renderBoard() {
     renderBoardCurrent,
     renderBoardHourly,
     renderBoardForecast,
+    renderBoardDaily,
     renderBoardSports,
     renderBoardStatement,
     renderBoardNews
@@ -606,8 +656,8 @@ async function refreshBoardNews() {
   renderBoardNews();
 }
 
-// With no rain or snow on the radar it leaves the board, and both forecasts show at
-// once (#board.is-dry in board.css). The radar still plays unseen, so it is
+// With no rain or snow on the radar it leaves the board, and the word and bird of the
+// day have its place (#board.is-dry in board.css). The radar still plays unseen, so it is
 // back with the first frame that shows some. /board?radar=off (or on) holds it.
 function setBoardDry(dry) {
   const held = new URLSearchParams(window.location.search).get('radar');

@@ -10,8 +10,9 @@
    world 346 ------------------- | headlines
         630             500           790
 
-   With no rain or snow on the radar (#board.is-dry) the radar goes, and the
-   outlook has its place too: both forecasts at once instead of taking turns.
+   The outlook is the two forecasts and the word and bird of the day, in turn. With
+   no rain or snow on the radar (#board.is-dry) the radar goes: the forecasts take
+   turns above, and the word and the bird in the radar's place.
 
    ======================================== */
 
@@ -62,7 +63,7 @@
 #board[data-layout="morning"] { --split: 480px; }
 #board[data-layout="evening"] { --split: 700px; }
 
-/* No radar: the outlook has the whole column. */
+/* No radar: the outlook has the whole column, in two parts. */
 .is-dry .board-radar-tile { display: none; }
 .is-dry .board-outlook    { height: 734px; }
 
@@ -257,12 +258,13 @@
 .board-current-details dd { margin: 0; font-weight: 700; }
 
 /* === OUTLOOK === */
-/* The next 12 hours and the next 5 days take turns (renderBoardOutlook). */
-.board-tile.board-outlook { padding: 13px 10px; }
-.board-outlook > div { height: 100%; }
-.is-dry .board-outlook > div { box-sizing: border-box; height: 50%; }
-.is-dry .board-outlook .board-hourly { padding-top: 8px; }
-.is-dry .board-outlook .board-forecast { padding: 22px 0 8px; border-top: 2px solid rgba(255, 255, 255, 0.08); }
+/* The forecasts, the word and the bird, laid over each other; renderBoardOutlook
+   shows whose turn it is. */
+.board-tile.board-outlook { padding: 0; }
+.board-outlook > div { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 100%; height: 342px; padding: 13px 10px; }
+.board-outlook > .board-word { padding: 10px 24px 16px; }
+.board-outlook > .board-bird { padding: 0; }
+.is-dry .board-outlook > :is(.board-word, .board-bird) { top: 344px; height: 388px; }
 
 /* === HOURLY FORECAST === */
 /* Drawn by js/hourly-chart.js on a 450x316 canvas. */
@@ -351,6 +353,52 @@
 .board-day-pop { height: 1.12em; font-size: 31px; color: #7cc4ff; }
 .board-day-temp { font-size: 40px; letter-spacing: -0.03em; margin-right: -0.25em; }   /* centred on the digits, not the degree sign */
 .board-day-temp.is-low { color: #8fb4e0; }
+
+/* === WORD AND BIRD OF THE DAY (js/daily.js) === */
+.board-word .board-body { display: flex; flex-direction: column; height: 100%; }
+
+.board-word-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin: 4px 6px 0 0;
+  padding: 0 22px 6px;
+  background: repeating-linear-gradient(0deg, rgba(70, 50, 20, 0.05) 0 1px, transparent 1px 3px), #f8f4ea;
+  border: 3px solid #f3ede0;
+  box-shadow: 6px 6px 0 #000;
+}
+
+/* The board makes all its text light; on the card it is ink. */
+#board .board-word-card,
+#board .board-word-card :is(b, i, span) { color: #131113; text-shadow: none; }
+.board-word-card b { line-height: 1.1; letter-spacing: -0.02em; white-space: nowrap; }
+.board-word-card i { font-size: 28px; font-weight: 500; line-height: 1.2; }
+.board-word-card span { margin-top: 6px; font-size: 34px; font-weight: 700; line-height: 1.15; }
+.is-dry .board-word-card span { margin-top: 10px; font-size: 38px; }
+
+.board-bird .board-body { position: relative; height: 100%; background: #14301f; }
+.board-bird img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+/* Low on the photo, clear of the bird's head. */
+.board-bird .board-tag { position: absolute; left: 10px; bottom: 100%; height: auto; }
+.board-bird .board-tag span { padding: 2px 12px; font-size: 22px; letter-spacing: 2px; }
+
+.board-bird-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 20px 6px;
+  white-space: nowrap;
+  background: rgba(8, 15, 27, 0.85);
+}
+
+.board-bird-label b { line-height: 1.1; letter-spacing: -0.02em; }
+.board-bird-label span { font-weight: 700; line-height: 1.2; color: #ffd27a; }
+/* The photographer's due, not something to read from across the room. */
+.board-bird-label small { overflow: hidden; text-overflow: ellipsis; font-size: 13px; line-height: 1.3; color: #9fb0c6; }
 
 /* === SPORTS === */
 /* Zine scoreboard, after sports.jaredluyster.com, a game to a line: a black
@@ -550,6 +598,7 @@
   transform: rotate(-1.1deg);
 }
 
+.board-outlook,
 .board-sports,
 .board-news { --tag-h: 72px; }
 

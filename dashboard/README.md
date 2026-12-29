@@ -32,7 +32,7 @@ radar tiles for a day), so a screen refreshing constantly costs the upstreams on
   see the note above `DASHBOARD_RADAR_ART_LAYERS` in `js/dashboard-weather.js`.
 - `data/us-cities.json` (GeoNames cities over 5,000 people) names places and finds nearby towns
   without a geocoder; Nominatim is only a fallback for points far from any listed city.
-- Team logos come from ESPN's CDN and the moon phase from icalendar37.net, both loaded by the
+- The bird of the day's photo comes from Wikipedia, team logos come from ESPN's CDN and the moon phase from icalendar37.net, both loaded by the
   visitor's browser.
 - Local preview: `npx wrangler pages dev .` from the repo root, then open
   `http://dashboard.localhost:8788/`.
@@ -48,8 +48,14 @@ radar tiles for a day), so a screen refreshing constantly costs the upstreams on
 ## No radar when it's dry
 
 When the newest radar frame shows no rain or snow (`radarPixelsShowRain` in `js/radar-frames.js`) the
-radar leaves the board and both forecasts show at once in its place; it comes back with the first frame that shows some.
+radar leaves the board and the word and bird of the day take its place; it comes back with the first frame that shows some.
 `?radar=off` or `?radar=on` holds either layout.
+
+## Word and bird of the day
+
+Both lists are in `js/daily.js`, and the date alone picks from them. The birds are ones seen around
+Lexington that month. Each one's photo and its credit come from its Wikipedia page, so a new bird's name
+must be a page title there. With the radar up they take turns with the two forecasts, above it.
 
 ## High or low
 
