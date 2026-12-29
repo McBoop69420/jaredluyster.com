@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { WORDS, JAPANESE, BIRDS, wordOn, japaneseOn, birdOn } = createRequire(import.meta.url)("../dashboard/js/daily.js");
+const { WORDS, JAPANESE, BIRDS, wordOn, japaneseOn, glyphSounds, birdOn } = createRequire(import.meta.url)("../dashboard/js/daily.js");
 const days = (count) => Array.from({ length: count }, (_, i) => new Date(2026, 11, 28 + i, 12));
 
 test("nothing is listed twice, and it all fits its card", () => {
@@ -53,6 +53,19 @@ test("the Japanese words sound as their hiragana says, and fit the card", () => 
     assert.ok(written.length <= 4 && kana.length <= 7 && `${sound} · ${meaning}`.length <= 28, written);
   }
   assert.equal(new Set(days(JAPANESE.length).map((d) => japaneseOn(d).written)).size, JAPANESE.length);
+});
+
+test("each glyph has its own sound, and together they make the word's", () => {
+  const split = (kana) => glyphSounds(kana).map(({ glyphs, sound }) => `${glyphs} ${sound}`);
+  assert.deepEqual(split("きのう"), ["き ki", "の no", "う u"]);
+  assert.deepEqual(split("がっこう"), ["が ga", "っ k", "こ ko", "う u"]);
+  assert.deepEqual(split("でんしゃ"), ["で de", "ん n", "しゃ sha"]);
+  for (const [, kana, sound] of JAPANESE) {
+    const parts = glyphSounds(kana);
+    assert.ok(parts.every((p) => p.sound), kana);
+    assert.equal(parts.map((p) => p.glyphs).join(""), kana);
+    assert.equal(parts.map((p) => p.sound).join("").replace(/o[ou]/g, "ō").replace(/uu/g, "ū"), sound);
+  }
 });
 
 test("the same all day, whatever was asked before", () => {

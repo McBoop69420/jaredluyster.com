@@ -64,7 +64,7 @@ The lists are in `js/daily.js`, and the date alone picks from them. The birds ar
 Lexington that month. Each has a handful of photos in `js/bird-photos.js` (file names on Wikimedia Commons),
 and a different one goes up each time the bird's turn comes round. A bird with none there gets the photo on
 its Wikipedia page, so a new bird's name must be a page title there. The
-Japanese word shows its hiragana, sound and meaning together, in a font (Klee One) from Google Fonts.
+Japanese word shows each glyph over its own sound, then the whole word's sound and meaning, in a font (Klee One) from Google Fonts.
 They take turns in the tile under the forecasts.
 
 ## Weekends and holidays

@@ -386,6 +386,30 @@
     return { word, part, meaning };
   }
 
+  // A word's glyphs, each with the sound it makes: きのう is き ki, の no, う u. A small
+  // ゃ, ゅ or ょ goes with the glyph before it (きょ kyo), and a small っ doubles the
+  // consonant after it (がっこう is ga, k, ko, u).
+  const KANA = {};
+  for (const [c, row] of Object.entries({
+    '': 'あいうえお', k: 'かきくけこ', s: 'さしすせそ', t: 'たちつてと', n: 'なにぬねの', h: 'はひふへほ', m: 'まみむめも', r: 'らりるれろ',
+    g: 'がぎぐげご', z: 'ざじずぜぞ', d: 'だぢづでど', b: 'ばびぶべぼ', p: 'ぱぴぷぺぽ'
+  })) [...row].forEach((glyph, i) => { KANA[glyph] = c + 'aiueo'[i]; });
+  Object.assign(KANA, { し: 'shi', ち: 'chi', つ: 'tsu', ふ: 'fu', じ: 'ji', や: 'ya', ゆ: 'yu', よ: 'yo', わ: 'wa', を: 'o', ん: 'n' });
+
+  function glyphSounds(kana) {
+    const parts = [];
+    for (const glyph of kana) {
+      const small = 'ゃゅょ'.indexOf(glyph);
+      if (small >= 0) {
+        const last = parts[parts.length - 1];
+        last.glyphs += glyph;
+        last.sound = last.sound.slice(0, -1) + (/(sh|ch|j)i$/.test(last.sound) ? '' : 'y') + 'auo'[small];
+      } else parts.push({ glyphs: glyph, sound: KANA[glyph] || '' });
+    }
+    parts.forEach((part, i) => { if (part.glyphs === 'っ') part.sound = parts[i + 1].sound[0]; });
+    return parts;
+  }
+
   function japaneseOn(date) {
     const [written, kana, sound, meaning] = pick(JAPANESE, dayNumber(date));
     return { written, kana, sound, meaning };
@@ -408,7 +432,7 @@
     return { name: shown[day][0] };
   }
 
-  const api = { WORDS, JAPANESE, BIRDS, wordOn, japaneseOn, birdOn };
+  const api = { WORDS, JAPANESE, BIRDS, wordOn, japaneseOn, glyphSounds, birdOn };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.Daily = api;
 })(typeof self !== 'undefined' ? self : this);

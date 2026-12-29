@@ -288,14 +288,17 @@ function renderBoardDaily() {
       <b ${fit(word, 84, 640)}>${boardEscape(word)}</b><i>${part}</i><span>${boardEscape(meaning)}</span>
     </div>`);
 
+  // Each glyph over its own sound, then the word as it is said, and its meaning.
   // All of it at once: this one is for picking up by eye, not a quiz. Only
   // hiragana, never the kanji.
   const japanese = Daily.japaneseOn(new Date());
   boardSet('.board-japanese .board-body', `
     ${boardTag('Japanese word')}
     <div class="board-word-card">
-      <div class="board-japanese-word"><b lang="ja" ${fit(japanese.kana, 130, 416)}>${boardEscape(japanese.kana)}</b><span>${boardEscape(japanese.sound)}</span></div>
-      <span class="board-japanese-meaning" ${fit(japanese.meaning, 44, 740)}>${boardEscape(japanese.meaning)}</span>
+      <div class="board-japanese-word" style="font-size:${Math.min(120, Math.floor(408 / japanese.kana.length))}px">
+        ${Daily.glyphSounds(japanese.kana).map(({ glyphs, sound }) => `<div style="flex-grow:${glyphs.length}"><b lang="ja">${boardEscape(glyphs)}</b><span>${boardEscape(sound)}</span></div>`).join('')}
+      </div>
+      <div class="board-japanese-meaning"><i>${boardEscape(japanese.sound)}</i><span ${fit(japanese.meaning, 44, 740)}>${boardEscape(japanese.meaning)}</span></div>
     </div>`);
 
   const { name } = Daily.birdOn(new Date());
