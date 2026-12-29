@@ -2,7 +2,7 @@
 // from the channel's public Streams tab, on air or finished (scheduled ones wait until they start),
 // and the full episodes of Zaslow Show 2.0 and every upload but Shorts and trailers from Pablo Torre Finds Out, uploads read from each show's
 // own channel's public feed, plus every upload but Shorts from William Osman, William Osman 2,
-// Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback with Blake Griffin, College Football Happy Hour, Star Wars Explained, The Stupendous Wave, Michael MacKelvie, Technology Connections, Jomboy Media, jakkuh, Katie Nolan, LoadingReadyRun, LRRMTG, LGR, Secret Base, Good Work, Jack and Zo, Climate Town, We Got Ice, Michael Reeves, LRR Tabletop, PBS Terra, Morning Brew and Dig., DamiLee's uploads newer than the DamiLee show in shows.ts, new full episodes of the UK Taskmaster, and Saturday Night Live's full Weekend Updates. Shows from December 14, 2026 on join the queue, and so does each channel's latest video however old (not DamiLee's or Taskmaster's: their shows have it). New videos only (the queue's
+// Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback with Blake Griffin, College Football Happy Hour, Star Wars Explained, The Stupendous Wave, Michael MacKelvie, Technology Connections, Jomboy Media, jakkuh, Katie Nolan, LoadingReadyRun, LRRMTG, LGR, Secret Base, Good Work, Jack and Zo, Climate Town, We Got Ice, Michael Reeves, LRR Tabletop, PBS Terra, Morning Brew, Dig. and Eddy Burback, DamiLee's uploads newer than the DamiLee show in shows.ts, new full episodes of the UK Taskmaster, and Saturday Night Live's full Weekend Updates. Shows from December 14, 2026 on join the queue, and so does each channel's latest video however old (not DamiLee's or Taskmaster's: their shows have it). New videos only (the queue's
 // `imported` ids), so one you remove stays removed.
 //
 // Helpers only (no onRequest*), so Pages doesn't turn it into a route.
@@ -94,6 +94,7 @@ export const FEED_SHOWS: FeedShow[] = [
   { ...everyVideo("PBS Terra", "pbsterra", "UCpxYSWgxVt3Pyn1ovXsGQ0g"), manyShorts: true },
   { ...everyVideo("Morning Brew", "morning-brew", "UCqit4NtRDfdEHKX_zgmAwrg"), manyShorts: true },
   everyVideo("Dig.", "dig.archaeology", "UCIcW12i3fdyCN32NjD3dAuA"),
+  everyVideo("Eddy Burback", "eddyburback", "UCuo9VyowIT-ljA5G2ZuC6Yw"),
   // Videos up to this upload time, the last one's in the dami-lee show, are watched there.
   { ...everyVideo("DamiLee", "DamiLeeArch", "UCJ_2hNMxOzNjviJBiLWHMqg"), after: "2026-12-17T15:30:32Z" },
 ];
