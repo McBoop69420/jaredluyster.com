@@ -112,12 +112,15 @@ export const onRequest = async (context: Context): Promise<Response> => {
     const loadedAt = new Date();
     const [read, plex, playlist, play, live] = await Promise.all([readQueue(bucket), PLEX_ENABLED ? readPlex(bucket) : null, readPlaylist(bucket), PLEX_ENABLED ? readPlay(bucket) : [], readLive(bucket, loadedAt)]);
     let queue = read.queue;
+    // The feeds date their own videos, ones taken in before dates were kept included.
+    const feedDates = new Map(live.items.map((i) => [i.id, i.published ?? ""]));
     const catchUp = (q: Queue): Queue | null => {
       const now = new Date();
       let imported: Queue | null = null;
       for (const source of [playlist, livePlaylist(live)]) {
         if (source) imported = importPlaylist(imported ?? q, source, now)?.queue ?? imported;
       }
+      imported = setPublished(imported ?? q, feedDates) ?? imported;
       return syncShows(imported ?? q, SHOWS, now) ?? imported;
     };
     if (catchUp(queue)) {
@@ -126,12 +129,8 @@ export const onRequest = async (context: Context): Promise<Response> => {
     }
     const need = live.checkedAt === loadedAt.toISOString() ? [] : undated(queue).slice(0, MAX_DATES);
     if (need.length) {
-      const dates = new Map<string, string | null>();
-      await Promise.all(need.map(async (id) => {
-        const date = await releaseDate(id);
-        if (date !== undefined) dates.set(id, date);
-      }));
-      if (dates.size) queue = (await mutate(bucket, (q) => setPublished(q, dates))) ?? queue;
+      const dates = new Map(await Promise.all(need.map(async (id) => [id, await releaseDate(id, loadedAt)] as const)));
+      queue = (await mutate(bucket, (q) => setPublished(q, dates))) ?? queue;
     }
     const youtube = playlist ? { title: playlist.title, syncedAt: playlist.syncedAt, count: playlist.items.length } : null;
     const plexPlay = play.map((s) => s.machineId);
@@ -143,7 +142,7 @@ export const onRequest = async (context: Context): Promise<Response> => {
     const body = await readBody(request);
     const id = parseYouTubeId(body && typeof body === "object" ? (body as { url?: unknown }).url : null);
     if (!id) return json({ error: "not-a-video" }, 400);
-    const [info, published] = await Promise.all([lookUp(id), releaseDate(id)]);
+    const [info, published] = await Promise.all([lookUp(id), releaseDate(id, new Date())]);
     if (!info) return json({ error: "unavailable" }, 404);
     if (published) info.published = published;
     let result: { item: unknown; existed: boolean } | null = null;

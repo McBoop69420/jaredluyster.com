@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { onRequest } from "../../functions/dvr/api/[[path]].ts";
 import { addVideo, applyPatch, emptyQueue, followShow, importPlaylist, syncShows, unfollowShow, isThumbName, MAX_ITEMS, normalizePlaylist, normalizePlexPlay, normalizeQueue, parsePatch, parseYouTubeId, removeVideo } from "../../functions/dvr/_lib/dvr.ts";
 import { SHOWS } from "../../functions/dvr/_lib/shows.ts";
-import { CATCH_UP, parseStreams, parseFeed, feedUrl, readLive, FEED_SHOWS, PABLO, TASKMASTER, SNL, ZASLOW } from "../../functions/dvr/_lib/live.ts";
+import { CATCH_UP, parseDateText, parseStreams, parseFeed, feedUrl, readLive, FEED_SHOWS, PABLO, TASKMASTER, SNL, ZASLOW } from "../../functions/dvr/_lib/live.ts";
 import { describe, describeEp } from "../../scripts/dvr-show-catalog.mjs";
 
 function fakeR2() {
@@ -606,35 +606,49 @@ test("the latest episode from each other channel joins the queue once", async ()
   assert.equal(again.queue.items.length, CATCH_UP.length - 1);
 });
 
-test("release dates: stored from feeds, looked up for the rest, asked for once", async () => {
-  const id = "pasted00001";
+test("release dates: from the feeds, looked up for the rest, a stand-in date replaced", async () => {
   const bucket = caughtUpR2();
   const e = env({}, bucket);
-  let asked = 0;
+  let asked = [];
   const stub = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
-    if (!String(url).includes("/youtubei/v1/player")) return stub(url, init);
-    asked++;
+    if (!String(url).includes("/youtubei/v1/next")) return stub(url, init);
     const { videoId } = JSON.parse(init.body);
-    if (videoId === "nodate00001") return Response.json({});
-    if (videoId === "broken00001") return new Response("", { status: 500 });
-    return Response.json({ microformat: { playerMicroformatRenderer: { publishDate: "2025-09-11T19:58:06-07:00" } } });
+    asked.push(videoId);
+    if (videoId === "nodate00001") return Response.json({ contents: {} });
+    return new Response('{"contents":[{"videoPrimaryInfoRenderer":{"dateText":{"simpleText":"Premiered Sep 11, 2025"}}}]}');
   };
-  const added = await (await call(e, "queue", { method: "POST", body: { url: id } })).json();
-  assert.equal(added.item.published, "2025-09-12T02:58:06.000Z");
+  const added = await (await call(e, "queue", { method: "POST", body: { url: "pasted00001" } })).json();
+  assert.equal(added.item.published, "2025-09-11T17:00:00.000Z");
 
   // Videos from before dates were kept, on a load that doesn't also check the channels.
-  const old = (i, more = {}) => ({ id: i, title: i, addedAt: "2026-12-20T00:00:00.000Z", ...more });
+  await call(e, "state");
+  const live = JSON.parse(bucket.store.get("youtube-live.json").text);
+  live.items = [{ id: "feedvideo01", title: "F", channel: "", channelUrl: "", embeddable: true, addedAt: "", duration: 0, published: "2026-12-18T19:00:00.000Z" }];
+  bucket.store.set("youtube-live.json", { text: JSON.stringify(live), etag: "y" });
+  const addedAt = "2026-12-28T00:00:00.000Z";
+  const old = (id, more = {}) => ({ id, title: id, addedAt, ...more });
   const queue = JSON.parse(bucket.store.get("queue.json").text);
-  queue.items = [old("older000001"), old("nodate00001"), old("broken00001"), old("watched0001", { watched: true }), old("episode0001", { show: "road-quest" })];
+  queue.items = [old("older000001"), old("standin0001", { published: addedAt }), old("nodate00001"), old("feedvideo01", { published: addedAt }), old("watched0001", { watched: true }), old("episode0001", { show: "road-quest" })];
+  queue.imported.push("feedvideo01");
   bucket.store.set("queue.json", { text: JSON.stringify(queue), etag: "x" });
-  await call(e, "state"); // checks the channels, so no dates yet
-  asked = 0;
-  const byId = async () => Object.fromEntries((await (await call(e, "state")).json()).queue.items.map((i) => [i.id, i.published]));
-  assert.deepEqual(await byId(), {
-    older000001: "2025-09-12T02:58:06.000Z", nodate00001: "2026-12-20T00:00:00.000Z", broken00001: "", watched0001: "", episode0001: "",
+  asked = [];
+  const dates = async () => Object.fromEntries((await (await call(e, "state")).json()).queue.items.map((i) => [i.id, i.published]));
+  assert.deepEqual(await dates(), {
+    older000001: "2025-09-11T17:00:00.000Z", standin0001: "2025-09-11T17:00:00.000Z", nodate00001: "",
+    feedvideo01: "2026-12-18T19:00:00.000Z", watched0001: "", episode0001: "",
   });
-  assert.equal(asked, 3);
-  await byId();
-  assert.equal(asked, 4); // only the one that failed is asked again
+  assert.deepEqual(asked.sort(), ["nodate00001", "older000001", "standin0001"]);
+  asked = [];
+  await dates();
+  assert.deepEqual(asked, ["nodate00001"]); // only the one without an answer is asked again
+});
+
+test("reads the date line under a video", () => {
+  const now = new Date("2026-12-28T20:00:00Z");
+  assert.equal(parseDateText("Dec 19, 2026", now), "2026-12-19T17:00:00.000Z");
+  assert.equal(parseDateText("Streamed live on Dec 16, 2026", now), "2026-12-16T17:00:00.000Z");
+  assert.equal(parseDateText("Started streaming 2 hours ago", now), "2026-12-28T18:00:00.000Z");
+  assert.equal(parseDateText("Scheduled for", now), "");
+  assert.equal(parseDateText(undefined, now), "");
 });

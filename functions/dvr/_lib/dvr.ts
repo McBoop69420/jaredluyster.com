@@ -116,7 +116,8 @@ export function normalizeItem(raw: unknown): QueueItem | null {
     channel: str(r.channel, MAX.channel),
     channelUrl: safeUrl(r.channelUrl),
     addedAt: iso(r.addedAt) || new Date(0).toISOString(),
-    published: iso(r.published),
+    // The same as addedAt was a stand-in for a date YouTube withheld, not a real one: look it up again.
+    published: iso(r.published) === iso(r.addedAt) ? "" : iso(r.published),
     watched,
     watchedAt: watched ? iso(r.watchedAt) : "",
     position: num(r.position),
@@ -236,13 +237,12 @@ export function undated(queue: Queue): string[] {
   return queue.items.filter((i) => !i.watched && !i.show && !i.published).map((i) => i.id);
 }
 
-// Fills in looked-up release dates. `null` means YouTube has none to give: the day it was added
-// stands in, so it isn't asked for again. Returns null when nothing changed.
-export function setPublished(queue: Queue, dates: Map<string, string | null>): Queue | null {
+// Fills in release dates that aren't known yet. Returns null when nothing changed.
+export function setPublished(queue: Queue, dates: Map<string, string>): Queue | null {
   let changed = false;
   const items = queue.items.map((i) => {
-    if (i.published || !dates.has(i.id)) return i;
-    const published = iso(dates.get(i.id)) || i.addedAt;
+    const published = i.published ? "" : iso(dates.get(i.id));
+    if (!published) return i;
     changed = true;
     return { ...i, published };
   });

@@ -211,27 +211,42 @@ export async function readLive(bucket: R2Bucket, now: Date): Promise<LiveSnapsho
   return next;
 }
 
-// When YouTube released a video, for one no feed dated (a pasted link, a live show). Asks for that
-// one field only, so the answer is under 100 bytes. null: YouTube answered but gave no date.
-// undefined: it couldn't be asked, try again later.
-export async function releaseDate(id: string): Promise<string | null | undefined> {
+// The day in the line under a video's title: "Sep 11, 2025", "Premiered Dec 12, 2026", "Streamed live on
+// Dec 16, 2026", or while on air "Started streaming 2 hours ago". A bare day counts as noon Eastern.
+export function parseDateText(text: unknown, now: Date): string {
+  if (typeof text !== "string") return "";
+  const day = text.match(/\b([A-Z][a-z]{2}) (\d{1,2}), (\d{4})\b/);
+  if (day) {
+    const t = Date.parse(`${day[1]} ${day[2]}, ${day[3]} 17:00:00 GMT`);
+    return t > 0 ? new Date(Math.min(t, now.getTime())).toISOString() : "";
+  }
+  const ago = text.match(/\b(\d+) (second|minute|hour|day)s? ago\b/);
+  const unit = { second: 1, minute: 60, hour: 3600, day: 86400 }[ago?.[2] ?? ""];
+  return ago && unit ? new Date(now.getTime() - Number(ago[1]) * unit * 1000).toISOString() : "";
+}
+
+// When YouTube released a video, for one no feed dated (a pasted link, a live show), or "" if that
+// can't be read (tried again on a later load). Asks for the date line only, a few hundred bytes.
+// (The `player` endpoint has the exact time, but doesn't give it to Cloudflare's servers.)
+export async function releaseDate(id: string, now: Date): Promise<string> {
   try {
-    const res = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
+    const res = await fetch("https://www.youtube.com/youtubei/v1/next?prettyPrint=false", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Goog-FieldMask": "microformat.playerMicroformatRenderer.publishDate" },
-      body: JSON.stringify({ videoId: id, context: { client: { clientName: "WEB", clientVersion: "2.20261201.00.00", hl: "en" } } }),
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-FieldMask": "contents.twoColumnWatchNextResults.results.results.contents.videoPrimaryInfoRenderer.dateText",
+      },
+      body: JSON.stringify({ videoId: id, context: { client: { clientName: "WEB", clientVersion: "2.20261201.00.00", hl: "en", gl: "US" } } }),
       signal: AbortSignal.timeout(4000),
     });
-    if (!res.ok) {
-      console.warn(`dvr release date: HTTP ${res.status} for ${id}`);
-      return undefined;
-    }
-    const body = (await res.json()) as { microformat?: { playerMicroformatRenderer?: { publishDate?: unknown } } };
-    const date = body.microformat?.playerMicroformatRenderer?.publishDate;
-    return typeof date === "string" && Date.parse(date) > 0 ? new Date(date).toISOString() : null;
+    const text = await res.text();
+    const line = text.match(/"dateText":\{"simpleText":"([^"]*)"/)?.[1];
+    const date = res.ok ? parseDateText(line, now) : "";
+    if (!date) console.warn(`dvr release date: none for ${id} (HTTP ${res.status}): ${text.slice(0, 200)}`);
+    return date;
   } catch (e) {
     console.warn(`dvr release date failed: ${(e as Error).message}`);
-    return undefined;
+    return "";
   }
 }
 
