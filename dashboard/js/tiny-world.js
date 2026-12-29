@@ -163,9 +163,9 @@
   // Holiday and seasonal dress. eave hangs along the roof and tree is hung on the pine: a small
   // shape and the colours it comes in. top goes on the pine, door on the door, and
   // yard on the grass by the step. eaveAt and treeAt say where to hang things, if not in
-  // the usual spots. pins hold up the streamers along the roof, or hang at pinsAt. Dots are lights, and twinkle after dark.
+  // the usual spots. pins hold up the streamers along the roof, or hang at pinsAt,
+  // in one set of colours or taking turns through several. Dots are lights, and twinkle after dark.
   const DOT = ['x'], FLAG = ['xxx', '.x.'], LEAF = ['.x', 'xx'];
-  const BLOSSOM = ['.x.', 'xox', '.x.'];
   const LANTERN = ['.k.', 'xxx', 'xxx', '.k.'], APPLE = ['.g.', 'xxx', 'xxx'];
   const PAPER = ['x', 'x'], run = (value, n) => Array(n).fill(value);   // one step of a paper streamer
   const THREAD = ['x'];   // one dot of a line or a stripe; unlike DOT, not a light
@@ -174,6 +174,7 @@
   const PUMPKIN = ['..g..', '.ooo.', 'oyoyo', 'ooooo', '.ooo.'], GOURD = ['..g..', '.ooo.', 'ooooo', '.ooo.'];
   // Where paper streamers go: three curves along the roof, and one round each tier of the pine.
   const ROOFLINE = run(0, 31).map((_, i) => [5 + i, 36 + [0, 1, 2, 3, 3, 3, 3, 3, 2, 1][i % 10]]);
+  const EDGE = run(0, 32).map((_, i) => [5 + i, 36]);   // a straight line under the roof, to hang things from
   const TIERS = [[85, 31, 8], [84, 38, 10], [83, 45, 12]].flatMap(([x, y, n]) => run(0, n).map((_, i) => [x + i, y + Math.round(2 * Math.sin(i / (n - 1) * Math.PI / 2))]));
   const tiers = (a, b, c) => [...run(a, 8), ...run(b, 10), ...run(c, 12)];
   // Streamers in three colours, one to a curve and one to a tier.
@@ -187,8 +188,8 @@
   const RAINBOW = ['#e8143c', '#ffd450', '#1fb545', '#2f6bff'];
   const DECOR = {
     winter: { banner: { text: 'BRRR', paper: '#f5f5f5', ink: '#2f6bff' }, ...streamers('#2f6bff', '#f5f5f5', '#2fd0d6') },
-    spring: { eave: [BLOSSOM, '#ff9cc4', '#f5f5f5', '#c9a2ff'], tree: [BLOSSOM, '#ff9cc4', '#f5f5f5', '#c9a2ff'],
-      top: [['..b..', '.bkko', 'bbbb.', '.bb..'], { b: '#f0202f', k: '#151520', o: '#ffb02e' }], door: [WREATH, { x: '#3fae4a', o: '#ff7ab0' }] },
+    spring: { eave: [THREAD, '#f5f5f5'], eaveAt: EDGE, pinsAt: [6, 12, 18, 24, 31].map((x) => [x, 37]),
+      pins: [['..r..', '.rrr.', 'rxxxr', '.xkx.', '.xxx.'], ['#e8143c', '#2f6bff', '#8a3ffc', '#ff7a1a', '#1fb545'].map((r) => ({ r, x: '#fff0c2', k: '#151520' }))] },
     summer: { eave: [LANTERN, '#ff6f4c', '#ffd450', '#3fd0c9'], tree: [LANTERN, '#ff6f4c', '#ffd450', '#3fd0c9'],
       door: [['.yy.', 'ykky', 'ykky', '.yy.'], { y: '#ffd450', k: '#7a3f14' }] },
     apples: { eave: [LEAF, '#8ccf3a', '#ffc23d', '#4fae3a'], tree: [APPLE, '#ff3b30', '#e01f2d'], door: [WREATH, { x: '#8ccf3a', o: '#ff3b30' }],
@@ -198,7 +199,7 @@
     newyear: { banner: { paper: '#f5f5f5', ink: '#d4145a' }, ...streamers('#ffd450', '#ff3d8b', '#2fd0d6'), top: [STAR, { x: '#ffd450' }] },
     valentine: { ...streamers('#ff5c9a', '#ff5c9a', '#ff5c9a'), pins: [['.x.x.', 'xxxxx', 'xxxxx', '.xxx.', '..x..'], { x: '#e8143c' }],
       top: [['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '...x...'], { x: '#e8143c' }] },
-    stpatrick: { ...streamers('#ff8a1e', '#f5f5f5', '#ff8a1e'), eave: [THREAD, '#ffd450'], eaveAt: run(0, 32).map((_, i) => [5 + i, 36]),
+    stpatrick: { ...streamers('#ff8a1e', '#f5f5f5', '#ff8a1e'), eave: [THREAD, '#ffd450'], eaveAt: EDGE,
       pins: [['.xxx.', '.xxx.', '.kgk.', 'xxxxx'], { x: '#1fb545', k: '#151520', g: '#ffd450' }], pinsAt: [5, 11, 18, 25, 31].map((x) => [x, 37]),
       top: [['..xxxxx..', '..xxxxx..', '..xxxxx..', '..kkgkk..', 'xxxxxxxxx'], { x: '#1fb545', k: '#151520', g: '#ffd450' }] },
     june: { eave: [THREAD, ...RAINBOW.flatMap((color) => run(color, 31))], eaveAt: RAINBOW.flatMap((_, j) => ROOFLINE.map(([x, y]) => [x, y - 1 + j])),
@@ -350,7 +351,7 @@
       sprite(shape, x, y, { x: shades[(i + (shape === DOT && lamps ? frame >> 3 : 0)) % shades.length], o: '#ffd450', g: '#3fae4a', k: '#5a3520' }));
     const lights = decor.eave[0] === DOT;
     hang(decor.eave, decor.eaveAt || (lights ? [6, 10, 13, 17, 20, 24, 27, 31, 34].map((x, i) => [x, 36 + (i % 2)]) : [6, 11, 16, 21, 26, 31].map((x) => [x, 36])));
-    if (decor.pins) (decor.pinsAt || [[3, 35], [13, 35], [23, 35], [33, 35]]).forEach(([x, y]) => sprite(decor.pins[0], x, y, decor.pins[1]));
+    if (decor.pins) (decor.pinsAt || [[3, 35], [13, 35], [23, 35], [33, 35]]).forEach(([x, y], i) => sprite(decor.pins[0], x, y, Array.isArray(decor.pins[1]) ? decor.pins[1][i % decor.pins[1].length] : decor.pins[1]));
     if (decor.banner) {
       box(12, 29, 17, 7, decor.banner.paper);
       [...String(decor.banner.text || s.newYear)].forEach((glyph, i) => sprite(GLYPHS[glyph].match(/.../g), 13 + i * 4, 30, { x: decor.banner.ink }));
@@ -370,7 +371,7 @@
       if (snow > 0) box(87 + far - tier, 28 + tier * 7, 3 + tier * 2, 1, white);
     }
     box(87 + far, 49, 3, 4, '#472415');
-    hang(decor.tree, (decor.treeAt || (decor.tree[0] === DOT ? [[88, 31], [86, 34], [90, 33], [88, 37], [91, 39], [85, 40], [88, 44], [84, 46], [92, 47], [88, 48]]
+    if (decor.tree) hang(decor.tree, (decor.treeAt || (decor.tree[0] === DOT ? [[88, 31], [86, 34], [90, 33], [88, 37], [91, 39], [85, 40], [88, 44], [84, 46], [92, 47], [88, 48]]
       : [[87, 31], [85, 38], [89, 37], [82, 45], [87, 44], [91, 45]])).map(([x, y]) => [x + far, y]));
     if (decor.top) sprite(decor.top[0], 88 + far - (decor.top[0][0].length >> 1), 28 - decor.top[0].length + (decor.top[0] === STAR ? 1 : 0), decor.top[1]);
 
