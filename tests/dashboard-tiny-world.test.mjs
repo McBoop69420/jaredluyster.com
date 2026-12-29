@@ -114,19 +114,31 @@ test("the yard never changes with the scene", () => {
 test("the cottage and pine are dressed by the calendar", () => {
   const on = (year, month, day) => holidayOn(new Date(year, month - 1, day, 15));
   for (const [y, m, d, holiday] of [
-    [2026, 12, 28, "christmas"], [2026, 12, 31, "newyear"], [2027, 1, 1, "newyear"], [2027, 1, 2, null], [2027, 1, 31, null],
-    [2027, 2, 1, "valentine"], [2027, 2, 14, "valentine"], [2027, 2, 15, null], [2027, 3, 14, "stpatrick"],
+    [2026, 12, 26, "christmas"], [2026, 12, 27, "newyear"], [2027, 1, 1, "newyear"], [2027, 1, 2, "winter"], [2027, 1, 31, "winter"],
+    [2027, 2, 1, "valentine"], [2027, 2, 14, "valentine"], [2027, 2, 15, "winter"], [2028, 2, 29, "winter"], [2027, 3, 3, "winter"], [2027, 3, 14, "stpatrick"],
     // Easter: March 28, 2027 and April 16, 2028. It takes over from St. Patrick's when they meet.
-    [2027, 3, 15, "easter"], [2027, 3, 28, "easter"], [2027, 3, 29, null], [2028, 3, 17, "stpatrick"], [2028, 4, 3, "easter"], [2028, 4, 16, "easter"], [2028, 4, 17, null],
-    [2027, 6, 26, null], [2027, 7, 4, "july4"], [2027, 7, 5, null], [2027, 9, 30, null], [2027, 10, 1, "halloween"], [2027, 10, 31, "halloween"],
+    [2027, 3, 15, "easter"], [2027, 3, 28, "easter"], [2027, 3, 29, "spring"], [2028, 3, 17, "stpatrick"], [2028, 3, 18, "spring"], [2028, 4, 3, "easter"], [2028, 4, 17, "spring"],
+    // The Derby: May 1, 2027 and May 6, 2028.
+    [2027, 4, 23, "spring"], [2027, 4, 24, "derby"], [2027, 5, 1, "derby"], [2027, 5, 2, "spring"], [2028, 5, 6, "derby"], [2028, 5, 7, "spring"],
+    [2027, 5, 31, "spring"], [2027, 6, 1, "summer"], [2027, 6, 26, "summer"], [2027, 7, 4, "july4"], [2027, 7, 5, "summer"], [2027, 8, 31, "summer"],
+    [2027, 9, 1, "apples"], [2027, 9, 30, "apples"], [2027, 10, 1, "halloween"], [2027, 10, 31, "halloween"],
     // Thanksgiving: November 25, 2027 and November 23, 2028.
     [2027, 11, 1, "harvest"], [2027, 11, 25, "harvest"], [2027, 11, 26, "christmas"], [2028, 11, 23, "harvest"], [2028, 11, 24, "christmas"]
   ]) assert.equal(on(y, m, d), holiday, `${y}-${m}-${d}`);
 });
 
+test("every day of the year is dressed for something", () => {
+  // September falls to the last line of holidayOn, so nothing else may.
+  for (let day = new Date(2026, 0, 1, 12); day.getFullYear() < 2036; day.setDate(day.getDate() + 1)) {
+    const holiday = holidayOn(day);
+    assert.ok(holiday, day.toDateString());
+    if (holiday === "apples") assert.equal(day.getMonth(), 8, day.toDateString());
+  }
+});
+
 test("every holiday draws, day and night", () => {
   const ctx = { fillRect: (x, y) => assert.ok(Number.isInteger(x) && Number.isInteger(y)), set fillStyle(v) { assert.ok(v); } };
-  for (const holiday of ["christmas", "newyear", "valentine", "stpatrick", "easter", "july4", "halloween", "harvest"]) {
+  for (const holiday of ["newyear", "winter", "valentine", "stpatrick", "spring", "easter", "derby", "summer", "july4", "apples", "halloween", "harvest", "christmas"]) {
     for (const sky of ["day", "night"]) {
       const s = at(12, { force: [sky, "clear", holiday] });
       assert.equal(s.holiday, holiday);

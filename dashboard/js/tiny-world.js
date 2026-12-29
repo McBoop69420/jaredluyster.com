@@ -102,21 +102,25 @@
     return [Math.floor(n / 31) - 1, n % 31 + 1];
   }
 
-  // What the cottage and the pine are dressed for, or null between holidays.
+  // What the cottage and the pine are dressed for: a holiday, or else the season.
   function holidayOn(date) {
     const year = date.getFullYear(), today = new Date(year, date.getMonth(), date.getDate());
     const between = (m1, d1, m2, d2) => today >= new Date(year, m1, d1) && today <= new Date(year, m2, d2);
     const thanksgiving = 22 + (4 - new Date(year, 10, 1).getDay() + 7) % 7;
     const [month, day] = easter(year);
-    if (between(11, 31, 11, 31) || between(0, 1, 0, 1)) return 'newyear';
+    const derby = 1 + (6 - new Date(year, 4, 1).getDay() + 7) % 7;   // the first Saturday in May
+    if (between(11, 27, 11, 31) || between(0, 1, 0, 1)) return 'newyear';
     if (between(1, 1, 1, 14)) return 'valentine';
     if (between(month, day - 13, month, day)) return 'easter';
     if (between(2, 4, 2, 17)) return 'stpatrick';
+    if (between(4, derby - 7, 4, derby)) return 'derby';
     if (between(5, 27, 6, 4)) return 'july4';
     if (between(9, 1, 9, 31)) return 'halloween';
     if (between(10, 1, 10, thanksgiving)) return 'harvest';
-    if (between(10, thanksgiving + 1, 11, 30)) return 'christmas';
-    return null;
+    if (between(10, thanksgiving + 1, 11, 26)) return 'christmas';
+    if (between(0, 2, 2, 3)) return 'winter';
+    if (between(2, 18, 4, 31)) return 'spring';
+    return between(5, 1, 7, 31) ? 'summer' : 'apples';
   }
 
   // Forecasts to hold for checking a look (see `force`).
@@ -174,14 +178,24 @@
   };
   const GREY = { day: ['#4f667e', '#6f89a3', '#899fb3'], night: ['#080d1a', '#0f1626', '#172034'] };
 
-  // Holiday dress. eave hangs along the roof and tree is hung on the pine: a small
+  // Holiday and seasonal dress. eave hangs along the roof and tree is hung on the pine: a small
   // shape and the colours it comes in. top goes on the pine, door on the door, and
   // yard on the grass by the step. Dots are lights, and twinkle after dark.
   const DOT = ['x'], HEART = ['x.x', 'xxx', '.x.'], EGG = ['.x.', 'xxx', 'xxx'], FLAG = ['xxx', '.x.'], LEAF = ['.x', 'xx'];
+  const FLAKE = ['x.x', '.x.', 'x.x'], ICICLE = ['xxx', 'x.x', 'x..'], BLOSSOM = ['.x.', 'xox', '.x.'];
+  const ROSE = ['.x.', 'xxx', '.g.'], LANTERN = ['.k.', 'xxx', 'xxx', '.k.'], APPLE = ['.g.', 'xxx', 'xxx'];
   const STAR = ['.x.', 'xxx', '.x.'];
   const WREATH = ['.xx.', 'x..x', 'x..x', '.oo.'];
   const PUMPKIN = ['..g..', '.ooo.', 'oyoyo', 'ooooo', '.ooo.'], GOURD = ['..g..', '.ooo.', 'ooooo', '.ooo.'];
   const DECOR = {
+    winter: { eave: [ICICLE, '#d9f1ff', '#a9dcff'], tree: [FLAKE, '#f5f5f5', '#a9dcff'], top: [FLAKE, { x: '#f5f5f5' }], door: [FLAKE, { x: '#d9f1ff' }] },
+    spring: { eave: [BLOSSOM, '#ff9cc4', '#f5f5f5', '#c9a2ff'], tree: [BLOSSOM, '#ff9cc4', '#f5f5f5', '#c9a2ff'],
+      top: [['..b..', '.bkko', 'bbbb.', '.bb..'], { b: '#f0202f', k: '#151520', o: '#ffb02e' }], door: [WREATH, { x: '#3fae4a', o: '#ff7ab0' }] },
+    derby: { eave: [ROSE, '#ff2f45', '#d81733'], tree: [ROSE, '#ff2f45', '#ff5a6b'], door: [['x..x', 'x..x', 'x..x', '.xx.'], { x: '#ffd450' }] },
+    summer: { eave: [LANTERN, '#ff6f4c', '#ffd450', '#3fd0c9'], tree: [LANTERN, '#ff6f4c', '#ffd450', '#3fd0c9'],
+      door: [['.yy.', 'ykky', 'ykky', '.yy.'], { y: '#ffd450', k: '#7a3f14' }] },
+    apples: { eave: [LEAF, '#8ccf3a', '#ffc23d', '#4fae3a'], tree: [APPLE, '#ff3b30', '#e01f2d'], door: [WREATH, { x: '#8ccf3a', o: '#ff3b30' }],
+      yard: [['.r.r.', 'rrrrr', 'bbbbb', '.bbb.'], { r: '#ff3b30', b: '#c5803e' }] },
     christmas: { eave: [DOT, '#ff4e3d', '#ffd450', '#3fe865', '#5cb1ff'], tree: [DOT, '#ff4e3d', '#ffd450', '#5cb1ff', '#ff8bd0'],
       top: [STAR, { x: '#ffd450' }], door: [WREATH, { x: '#2f9a45', o: '#ff3b30' }] },
     newyear: { eave: [DOT, '#ffd450', '#f5f5f5'], tree: [DOT, '#ffd450', '#f5f5f5', '#c9d6ea'], top: [STAR, { x: '#ffd450' }] },
@@ -292,13 +306,11 @@
     // Holiday dress: hung shapes run through their colours, and lights twinkle after dark.
     const decor = DECOR[s.holiday];
     const hang = ([shape, ...shades], spots) => spots.forEach(([x, y], i) =>
-      sprite(shape, x, y, { x: shades[(i + (shape === DOT && lamps ? frame >> 3 : 0)) % shades.length] }));
-    if (decor) {
-      const small = decor.eave[0] === DOT;
-      hang(decor.eave, small ? [6, 10, 13, 17, 20, 24, 27, 31, 34].map((x, i) => [x, 36 + (i % 2)]) : [6, 11, 16, 21, 26, 31].map((x) => [x, 36]));
-      if (decor.door) sprite(decor.door[0], 13, 43, decor.door[1]);
-      if (decor.yard) sprite(decor.yard[0], 4, 52, decor.yard[1]);
-    }
+      sprite(shape, x, y, { x: shades[(i + (shape === DOT && lamps ? frame >> 3 : 0)) % shades.length], o: '#ffd450', g: '#3fae4a', k: '#5a3520' }));
+    const lights = decor.eave[0] === DOT;
+    hang(decor.eave, lights ? [6, 10, 13, 17, 20, 24, 27, 31, 34].map((x, i) => [x, 36 + (i % 2)]) : [6, 11, 16, 21, 26, 31].map((x) => [x, 36]));
+    if (decor.door) sprite(decor.door[0], 13, 43, decor.door[1]);
+    if (decor.yard) sprite(decor.yard[0], 4, 52, decor.yard[1]);
     if (s.cold || asleep || s.activity === 'fire') {
       for (let i = 0; i < 4; i++) {
         const age = (frame + i * 6) % 24;
@@ -312,12 +324,9 @@
       if (snow > 0) box(87 - tier, 28 + tier * 7, 3 + tier * 2, 1, white);
     }
     box(87, 49, 3, 4, '#472415');
-    if (decor) {
-      const small = decor.tree[0] === DOT;
-      hang(decor.tree, small ? [[88, 31], [86, 34], [90, 33], [88, 37], [91, 39], [85, 40], [88, 44], [84, 46], [92, 47], [88, 48]]
-        : [[87, 31], [85, 38], [89, 37], [82, 45], [87, 44], [91, 45]]);
-      if (decor.top) sprite(decor.top[0], 88 - (decor.top[0][0].length >> 1), 28 - decor.top[0].length + (decor.top[0] === STAR ? 1 : 0), decor.top[1]);
-    }
+    hang(decor.tree, decor.tree[0] === DOT ? [[88, 31], [86, 34], [90, 33], [88, 37], [91, 39], [85, 40], [88, 44], [84, 46], [92, 47], [88, 48]]
+      : [[87, 31], [85, 38], [89, 37], [82, 45], [87, 44], [91, 45]]);
+    if (decor.top) sprite(decor.top[0], 88 - (decor.top[0][0].length >> 1), 28 - decor.top[0].length + (decor.top[0] === STAR ? 1 : 0), decor.top[1]);
 
     // The yard, the same in every scene: flowers under the window, the fire pit, and the chopping block and woodpile by the pine.
     const wood = dark ? '#4a2a1c' : '#7d4526', cut = dark ? '#8a6a48' : '#e0a765';
