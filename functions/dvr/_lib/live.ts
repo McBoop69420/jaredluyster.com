@@ -2,7 +2,7 @@
 // from the channel's public Streams tab, on air or finished (scheduled ones wait until they start),
 // and the full episodes of Zaslow Show 2.0 and every upload but Shorts and trailers from Pablo Torre Finds Out, uploads read from each show's
 // own channel's public feed, plus every upload but Shorts from William Osman, William Osman 2,
-// Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback with Blake Griffin, College Football Happy Hour, Star Wars Explained, The Stupendous Wave, Michael MacKelvie, Technology Connections, Jomboy Media, jakkuh, Katie Nolan, LoadingReadyRun, LRRMTG, LGR, Secret Base, Good Work, Jack and Zo, Climate Town, We Got Ice, Michael Reeves, LRR Tabletop, PBS Terra, Morning Brew, Dig., Eddy Burback, NakeyJakey, Ahoy and The Present Past, DamiLee's uploads newer than the DamiLee show in shows.ts, new full episodes of the UK Taskmaster, and Saturday Night Live's full Weekend Updates. Shows from December 14, 2026 on join the queue, and so does each channel's latest video however old (not DamiLee's or Taskmaster's: their shows have it). New videos only (the queue's
+// Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback with Blake Griffin, College Football Happy Hour, Star Wars Explained, The Stupendous Wave, Michael MacKelvie, Technology Connections, Jomboy Media, jakkuh, Katie Nolan, LoadingReadyRun, LRRMTG, LGR, Secret Base, Good Work, Jack and Zo, Climate Town, We Got Ice, Michael Reeves, LRR Tabletop, PBS Terra, Morning Brew, Dig., Eddy Burback, NakeyJakey, Ahoy, The Present Past and History Abridged, DamiLee's uploads newer than the DamiLee show in shows.ts, new full episodes of the UK Taskmaster, and Saturday Night Live's full Weekend Updates. Shows from December 14, 2026 on join the queue, and so does each channel's latest video however old (not DamiLee's or Taskmaster's: their shows have it). New videos only (the queue's
 // `imported` ids), so one you remove stays removed.
 //
 // Helpers only (no onRequest*), so Pages doesn't turn it into a route.
@@ -98,6 +98,7 @@ export const FEED_SHOWS: FeedShow[] = [
   everyVideo("NakeyJakey", "NakeyJakey", "UCSdma21fnJzgmPodhC9SJ3g"),
   everyVideo("Ahoy", "XboxAhoy", "UCE1jXbVAGJQEORz9nZqb5bQ"),
   everyVideo("The Present Past", "ThePresentPast_", "UC5Axef4J11DIu17y2RKVqNQ"),
+  { ...everyVideo("History Abridged", "JackRackam", "UCaQzyr4MWn1b9W4TdpxxeKw"), manyShorts: true },
   // Videos up to this upload time, the last one's in the dami-lee show, are watched there.
   { ...everyVideo("DamiLee", "DamiLeeArch", "UCJ_2hNMxOzNjviJBiLWHMqg"), after: "2026-12-17T15:30:32Z" },
 ];
@@ -161,8 +162,8 @@ export function parseFeed(xml: string, show: FeedShow, now = new Date()): Playli
 }
 
 // The latest episode each feed show had out before December 14, 2026 (two of Pablo Torre's), not yet
-// watched, so they join the queue too. Like the rest, each goes in once: removed stays removed.
-// Oldest first.
+// watched, so they join the queue too, then single older videos asked for by name. Like the rest, each goes in once: removed stays removed.
+// Oldest first in each group.
 export const CATCH_UP: PlaylistItem[] = ([
   ["William Osman", "yw67_k6oDQY", "i tried increasing my pain tolerance"],
   ["Zaslow Show 2.0", "cAyy9o9YkxE", "12/9 FULL SHOW - Alone at the Panthers | Jeremy Taché on the HEAT"],
@@ -170,6 +171,10 @@ export const CATCH_UP: PlaylistItem[] = ([
   ["Pablo Torre Finds Out", "29XK6dJYqQ4", "Dissecting LIV Golf's Bankruptcy + Tiger & Phil's Future, with Alan Shipnuck | PTFO"],
   ["Pablo Torre Finds Out", "qAcfQc9IUyM", "How the Fight Game Went Corporate, with Luke Thomas | PTFO"],
   ["William Osman 2", "6Eg8BGssmXY", "1 year of rain in 2 days"],
+  ["History Abridged", "_vywmrfbA0Y", "Literally the Entire History of the Roman Empire"],
+  ["Epic History", "WZ4S-JblrLw", "Seven Years' War - Part 1"],
+  ["The Present Past", "drpHRao_wLI", "History Books"],
+  ["Epic History", "B53KgI3k9Gg", "World War 2: 1940 (Part 1)"],
 ] as const).map(([channel, id, title]) => ({
   id, title, channel, channelUrl: FEED_SHOWS.find((s) => s.channel === channel)!.channelUrl,
   embeddable: true, addedAt: "", duration: 0,

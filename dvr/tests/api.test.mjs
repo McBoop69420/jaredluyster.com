@@ -541,11 +541,11 @@ test("DamiLee's new uploads join the queue, but not the ones already in the show
   assert.deepEqual(parseFeed("<feed>" + short + entry("daminew0001", "New", "2026-12-28T15:00:00+00:00") + last + "</feed>", show).map((i) => i.id), ["daminew0001"]);
 });
 
-test("takes every upload but Shorts from the Osman channels, Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback, CFB Happy Hour, Star Wars Explained, The Stupendous Wave, Michael MacKelvie, Technology Connections, Jomboy Media, jakkuh, Katie Nolan, LoadingReadyRun, LRRMTG, LGR, Secret Base, Good Work, Jack and Zo, Climate Town, We Got Ice, Michael Reeves, LRR Tabletop, PBS Terra, Morning Brew, Dig., Eddy Burback, NakeyJakey, Ahoy and The Present Past", () => {
+test("takes every upload but Shorts from the Osman channels, Safety Third, Football America, Epic History, UsefulCharts, Lucy Rohden, Max Fisher, Sam Ellis, Johnny Harris, The Stepback, CFB Happy Hour, Star Wars Explained, The Stupendous Wave, Michael MacKelvie, Technology Connections, Jomboy Media, jakkuh, Katie Nolan, LoadingReadyRun, LRRMTG, LGR, Secret Base, Good Work, Jack and Zo, Climate Town, We Got Ice, Michael Reeves, LRR Tabletop, PBS Terra, Morning Brew, Dig., Eddy Burback, NakeyJakey, Ahoy, The Present Past and History Abridged", () => {
   const at = "2026-12-17T19:00:00+00:00";
   const short = entry("osmnshort01", "A Short", at).replace("<title>", '<link href="https://www.youtube.com/shorts/osmnshort01"/><title>');
   const feed = "<feed>" + entry("osmnvideo01", "1 year of rain in 2 days", at) + short + "</feed>";
-  for (const name of ["William Osman", "William Osman 2", "Safety Third", "Football America!", "Epic History", "UsefulCharts", "Lucy Rohden", "Max Fisher", "Sam Ellis", "Johnny Harris", "The Stepback with Blake Griffin", "College Football Happy Hour", "Star Wars Explained", "The Stupendous Wave", "Michael MacKelvie", "Technology Connections", "Jomboy Media", "jakkuh", "Katie Nolan", "LoadingReadyRun", "LRRMTG", "LGR", "Secret Base", "Good Work", "Jack and Zo", "Climate Town", "We Got Ice", "Michael Reeves", "LRR Tabletop", "PBS Terra", "Morning Brew", "Dig.", "Eddy Burback", "NakeyJakey", "Ahoy", "The Present Past"]) {
+  for (const name of ["William Osman", "William Osman 2", "Safety Third", "Football America!", "Epic History", "UsefulCharts", "Lucy Rohden", "Max Fisher", "Sam Ellis", "Johnny Harris", "The Stepback with Blake Griffin", "College Football Happy Hour", "Star Wars Explained", "The Stupendous Wave", "Michael MacKelvie", "Technology Connections", "Jomboy Media", "jakkuh", "Katie Nolan", "LoadingReadyRun", "LRRMTG", "LGR", "Secret Base", "Good Work", "Jack and Zo", "Climate Town", "We Got Ice", "Michael Reeves", "LRR Tabletop", "PBS Terra", "Morning Brew", "Dig.", "Eddy Burback", "NakeyJakey", "Ahoy", "The Present Past", "History Abridged"]) {
     const show = FEED_SHOWS.find((s) => s.channel === name);
     assert.deepEqual(parseFeed(feed, show).map((i) => [i.id, i.channel]), [["osmnvideo01", name]]);
   }
@@ -600,7 +600,7 @@ test("the latest episode from each other channel joins the queue once", async ()
   const e = env({}, fakeR2());
   const first = await (await call(e, "state")).json();
   assert.deepEqual(first.queue.items.map((i) => i.id), CATCH_UP.map((c) => c.id).reverse());
-  assert.equal(new Set(CATCH_UP.map((c) => c.channel)).size, 5);
+  assert.equal(new Set(CATCH_UP.map((c) => c.channel)).size, 8);
   await call(e, `queue/${CATCH_UP[0].id}`, { method: "DELETE" });
   const again = await (await call(e, "state")).json();
   assert.equal(again.queue.items.length, CATCH_UP.length - 1);
