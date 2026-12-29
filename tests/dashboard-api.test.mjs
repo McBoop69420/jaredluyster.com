@@ -237,6 +237,16 @@ test("board big news is what several outlets run, once each, without programs or
   assert.deepEqual(titles(big), ["Security Council holds emergency meeting after Cuba strikes", "Quake strikes Chile coast", "Budget bill passes US Senate"]);
 });
 
+test("board big news leaves out crime, however one outlet words it, but not wars, storms or rulings", () => {
+  const same = ["Several dead as powerful storm hits East Coast", "Supreme Court strikes down tariff law", "Airstrikes kill dozens in Sudan"];
+  const outlet = (name, crime) => ({ name, items: [story(crime), ...same.map((title) => story(title))] });
+  const big = picks.pickBig([
+    outlet("NPR", "Brooklyn family crash: man impersonated brother, DA says"),
+    outlet("CBS News", "Rape suspect impersonated brother before Brooklyn family crash"),
+  ], NOW);
+  assert.deepEqual(titles(big), same);
+});
+
 test("board team news leaves out videos and league-wide lists", () => {
   const article = (headline, type, ids) => ({ headline, type, published: new Date(NOW - 3600e3).toISOString(), categories: ids.map((teamId) => ({ type: "team", teamId })) });
   const team = { label: "Bengals", id: 4 };

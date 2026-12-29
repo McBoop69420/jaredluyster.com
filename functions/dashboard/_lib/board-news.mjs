@@ -35,6 +35,10 @@ const NEARBY = /\b(Lexington|Fayette|LFUCG|Bluegrass|Central Kentucky)\b/i;
 // Kentucky towns too far off for their services and events to matter here.
 const FAR = /\b(Louisville|Jefferson County|Middlesboro|Corbin|London|Pikeville|Paducah|Bowling Green|Owensboro|Hopkinsville|Ashland|Covington|Knox County|Laurel County|(Western|Eastern|Northern|Southern) Kentucky|Tennessee|Cincinnati)\b/i;
 
+// Crime anywhere. Narrower than the local list: deaths, courts and police also turn up in
+// national stories about storms, wars and rulings, and those stay.
+const CRIME = /\b(shooting|shooter|gunman|gunmen|gunfire|shot (dead|and killed)|shoots|stabb\w*|murder\w*|homicide|manslaughter|slaying|rap(e|ed|ist)|sexual(ly)? (assault|abuse)\w*|sex (crimes?|offen\w*|traffick\w*)|kidnap\w*|abduct\w*|robb(ed|ery|eries|ers?)|burglar\w*|carjack\w*|arson\w*|serial killer|killer|suspects?|manhunt|arrested|charged with|DNA evidence)\b/i;
+
 // Not a story of its own: programs, roundups, shopping, advice, lists.
 const NOT_NEWS = /\b(news brief|newsletter|podcast|deals?|discounts?|coupons?|gift guide|best price|tips for|simple ways|how to|what to know|what to expect|here's (what|how|why)|things to|to watch in|in memoriam|top picks|our picks|best .*(20\d\d|ever)|top \d+|\d+ best|the best|review|ranking|ranked|quiz|crossword|photos:|watch:|opinion|sweepstakes|charity drive|from the archives|release schedule|explained|cards to buy)\b|\. And, |\?$/i;
 
@@ -100,7 +104,8 @@ export function pickBig(outlets, now, limit = 5) {
       }
     }
   }
-  const ranked = groups.sort((a, b) => b.outlets.size - a.outlets.size);
+  // Any outlet's wording can give it away, so the whole story goes.
+  const ranked = groups.filter((group) => !group.items.some((item) => CRIME.test(item.title))).sort((a, b) => b.outlets.size - a.outlets.size);
   const big = ranked.filter((group) => group.outlets.size > 1);
   return (big.length >= 3 ? big : ranked.slice(0, 3)).slice(0, limit)
     .map((group) => group.items.sort(newest)[0]);
