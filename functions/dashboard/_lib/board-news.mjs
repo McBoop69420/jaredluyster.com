@@ -1,0 +1,154 @@
+// Which stories the board's headlines tile shows, and in what order: useful local news, the
+// big national and world stories, the followed teams, and tech, science and games. Pure
+// picking over items already fetched (espn-news.mjs does the fetching), so it is easy to test.
+
+const HOUR = 60 * 60 * 1000;
+
+// ESPN team news. `path` and `id` are ESPN's; the teams are the ones the sports tile follows
+// (DEFAULT_FOLLOWED_TEAMS in dashboard/js/dashboard-sports.js).
+export const TEAM_FEEDS = [
+  { label: 'Kentucky', path: 'basketball/mens-college-basketball', id: 96 },
+  { label: 'Kentucky', path: 'football/college-football', id: 96 },
+  { label: 'Kentucky', path: 'basketball/womens-college-basketball', id: 96 },
+  { label: 'Louisville', path: 'basketball/mens-college-basketball', id: 97 },
+  { label: 'Louisville', path: 'football/college-football', id: 97 },
+  { label: 'Louisville', path: 'basketball/womens-college-basketball', id: 97 },
+  { label: 'Reds', path: 'baseball/mlb', id: 17 },
+  { label: 'Bengals', path: 'football/nfl', id: 4 },
+  { label: 'FC Cincinnati', path: 'soccer/usa.1', id: 18267 },
+  { label: 'Liverpool', path: 'soccer/eng.1', id: 364 },
+  { label: 'Seahawks', path: 'football/nfl', id: 26 },
+  { label: 'Mariners', path: 'baseball/mlb', id: 12 },
+  { label: 'Kraken', path: 'hockey/nhl', id: 124292 },
+  { label: 'Panthers', path: 'hockey/nhl', id: 26 },
+  { label: 'Timbers', path: 'soccer/usa.1', id: 9723 },
+  { label: 'Thorns', path: 'soccer/usa.nwsl', id: 15362 },
+  { label: 'Racing Louisville', path: 'soccer/usa.nwsl', id: 20905 },
+];
+
+// Crime, crashes and funerals.
+const LOCAL_DROP = /\b(shoot\w*|shot|stabb\w*|murder\w*|homicide|kill\w*|dead|dies|died|death\w*|fatal\w*|crash\w*|wreck|collision|hit by|struck by|critical condition|injur\w*|arrest\w*|charg(ed|es)|accused|convicted|sentenced|court|trial|jail|prison|custody|suspects?|police|deputies|sheriff\S*|troopers|coroner|DUI|theft|robb\w*|assault\w*|abuse|standoff|chase|citation|funeral|obituar\w*|mourns?|remembers?|legacy|house fire|home fire)\b/i;
+// A crash that shuts a road is still worth knowing about.
+const ROAD_SHUT = /\b(road|lanes?|highway|interstate|I-\d+|street|bridge)\b.*\b(closed|closes|closure|shut|blocked|reopens?)\b|\b(closed|closes|closure|shuts?|blocked|reopens?)\b.*\b(road|lanes?|highway|interstate|I-\d+|street|bridge)\b/i;
+const LOCAL_USEFUL = /\b(weather|snow\w*|ice|icy|freez\w*|cold|heat|storms?|flood\w*|tornado\w*|winds?|outages?|earthquake|traffic|roads?|lanes?|detours?|construction|bridge|I-64|I-75|New Circle|closed|closures?|closing|reopen\w*|schools?|FCPS|library|parks?|council|mayor|city of|water|sewer|billing|utility|utilities|trash|recycl\w*|tax(es)?|Lextran|airport|opens?|opening|events?|festival|parade|concert|fireworks|things to do|free|hospital|blood|vaccin\w*|recall\w*|election|voters?|voting|budget|restaurants?|downtown|shortage)\b/i;
+const NEARBY = /\b(Lexington|Fayette|LFUCG|Bluegrass|Central Kentucky)\b/i;
+// Kentucky towns too far off for their services and events to matter here.
+const FAR = /\b(Louisville|Jefferson County|Middlesboro|Corbin|London|Pikeville|Paducah|Bowling Green|Owensboro|Hopkinsville|Ashland|Covington|Knox County|Laurel County|(Western|Eastern|Northern|Southern) Kentucky|Tennessee|Cincinnati)\b/i;
+
+// Not a story of its own: programs, roundups, shopping, advice, lists.
+const NOT_NEWS = /\b(news brief|newsletter|podcast|deals?|discounts?|coupons?|gift guide|best price|tips for|simple ways|how to|what to know|what to expect|here's (what|how|why)|things to|to watch in|in memoriam|top picks|our picks|best .*(20\d\d|ever)|top \d+|\d+ best|the best|review|ranking|ranked|quiz|crossword|photos:|watch:|opinion|sweepstakes|charity drive|from the archives|release schedule|explained|cards to buy)\b|\. And, |\?$/i;
+
+const STOP_WORDS = new Set(('a an and are as at be been but by for from had has have he her his how in into is it its more new '
+  + 'no not now of off on or our out over said say says she than that the their them they this to up us was we were what when '
+  + 'where who why will with you your after about against amid before between could during first former just may one two three '
+  + 'under would years year day days today people trump trumps president u.s america american americans world news 2026 2027').split(' '));
+
+const time = (item) => Date.parse(item.pubDate) || 0;
+const newest = (a, b) => time(b) - time(a);
+const recent = (item, now, hours) => time(item) > now - hours * HOUR && time(item) < now + HOUR;
+
+// Google News titles end " - Publisher".
+export function cleanTitle(item) {
+  const suffix = item.source ? ` - ${item.source}` : '';
+  const title = String(item.title || '').trim();
+  return suffix && title.endsWith(suffix) ? title.slice(0, -suffix.length).trim() : title;
+}
+
+function dedupe(items) {
+  const seen = new Set();
+  return items.filter((item) => {
+    const key = item.title.toLowerCase();
+    return !seen.has(key) && seen.add(key);
+  });
+}
+
+export function pickLocal(items, now, limit = 5) {
+  const kept = items
+    .filter((item) => recent(item, now, 48) && !NOT_NEWS.test(item.title))
+    .filter((item) => !LOCAL_DROP.test(item.title) || ROAD_SHUT.test(item.title))
+    .filter((item) => NEARBY.test(item.title) || !FAR.test(item.title))
+    .map((item) => ({ item, near: NEARBY.test(item.title) ? 1 : 0, useful: LOCAL_USEFUL.test(item.title) ? 2 : 0 }))
+    .sort((a, b) => (b.near + b.useful) - (a.near + a.useful) || newest(a.item, b.item));
+  const useful = kept.filter((entry) => entry.useful);
+  // On a slow day, other news from around town rather than an empty section.
+  const rest = kept.filter((entry) => !entry.useful && entry.near);
+  return dedupe([...useful, ...rest.slice(0, Math.max(0, 3 - useful.length))].map((entry) => entry.item)).slice(0, limit);
+}
+
+function words(title) {
+  return new Set(title.toLowerCase().replace(/[’']s?\b/g, '').replace(/u\.n\./g, 'un').split(/[^a-z0-9.]+/)
+    .map((word) => word.replace(/^\.+|\.+$/g, ''))
+    .filter((word) => word.length > 1 && !STOP_WORDS.has(word))
+    .map((word) => (word.length > 4 ? word.replace(/(ing|ed|es|s)$/, '') : word)));
+}
+
+// A story is big when several outlets are running it. Each group is measured against its
+// first story, so one thread can't chain unrelated stories together.
+export function pickBig(outlets, now, limit = 5) {
+  const groups = [];
+  for (const { name, items } of outlets) {
+    for (const raw of items) {
+      const item = { ...raw, title: cleanTitle(raw), source: raw.source && name === 'Google' ? raw.source : name };
+      if (!recent(item, now, 36) || NOT_NEWS.test(item.title)) continue;
+      const own = words(item.title);
+      const group = groups.find((g) => [...own].filter((word) => g.words.has(word)).length >= 2);
+      if (group) {
+        group.items.push(item);
+        group.outlets.add(item.source);
+      } else {
+        groups.push({ words: own, items: [item], outlets: new Set([item.source]) });
+      }
+    }
+  }
+  const ranked = groups.sort((a, b) => b.outlets.size - a.outlets.size);
+  const big = ranked.filter((group) => group.outlets.size > 1);
+  return (big.length >= 3 ? big : ranked.slice(0, 3)).slice(0, limit)
+    .map((group) => group.items.sort(newest)[0]);
+}
+
+// `results` pairs each TEAM_FEEDS entry with ESPN's articles for it.
+export function pickTeams(results, now, limit = 6) {
+  const items = results.flatMap(({ team, articles }) => {
+    const mine = (articles || [])
+      .filter((article) => ['Story', 'HeadlineNews', 'Recap'].includes(article.type))
+      // An article tagged with many teams is a league-wide list, not news about this one.
+      .filter((article) => {
+        const ids = new Set((article.categories || []).filter((c) => c.type === 'team' && c.teamId).map((c) => c.teamId));
+        return ids.has(team.id) && ids.size <= 2;
+      })
+      .map((article) => ({ title: article.headline || '', pubDate: article.published, source: 'ESPN', label: team.label }))
+      .filter((item) => item.title && recent(item, now, 72) && !/as it happened|transfer rumou?rs/i.test(item.title));
+    return mine.sort(newest).slice(0, 2);
+  });
+  return dedupe(items.sort(newest)).slice(0, limit);
+}
+
+// Wargamer runs a lot of essays and guides; these are the titles that report something.
+export const TABLETOP_NEWS = /\b(announc\w*|reveal\w*|launch\w*|release[sd]?|new|ban(s|ned)?|unban\w*|errata|nerfs?|returns?|cancel\w*|sells?|sold|price|leak\w*|confirm\w*)\b/i;
+
+// The newest few from each source, so a busy one doesn't fill the section.
+export function pickTopics(sources, now, limit = 6) {
+  const picked = sources.flatMap(({ name, label, items, max, only }) => items
+    .map((item) => ({ ...item, title: cleanTitle(item), source: name, label }))
+    // The gaming sites write some very long headlines; they'd be small type on the board.
+    .filter((item) => recent(item, now, 96) && item.title.length <= 110 && !NOT_NEWS.test(item.title))
+    .filter((item) => !only || only.test(item.title))
+    .sort(newest)
+    .slice(0, max));
+  return dedupe(picked.sort(newest)).slice(0, limit);
+}
+
+// One from each section in turn, so a glance over a minute gets some of everything.
+export function interleave(sections) {
+  const out = [];
+  const longest = Math.max(0, ...sections.map((section) => section.items.length));
+  for (let i = 0; i < longest; i++) {
+    for (const { label, items } of sections) {
+      if (items[i]) {
+        const { title, source, pubDate } = items[i];
+        out.push({ label: items[i].label || label, title: cleanTitle(items[i]), source, pubDate });
+      }
+    }
+  }
+  return out;
+}

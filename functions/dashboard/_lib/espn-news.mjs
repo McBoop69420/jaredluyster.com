@@ -4,6 +4,8 @@
 // cooldowns, last-good RSS items, MLB details) lasts as long as the isolate does, which is a
 // best-effort optimisation only; the HTTP caching lives in index.ts.
 
+import { TABLETOP_NEWS, TEAM_FEEDS, interleave, pickBig, pickLocal, pickTeams, pickTopics } from './board-news.mjs';
+
 const DEFAULT_FETCH_TIMEOUT_MS = 15 * 1000;
 const DEFAULT_FETCH_HEADERS = { 'User-Agent': 'Mozilla/5.0' };
 
@@ -1173,17 +1175,40 @@ const LOCAL_STATIONS = {
   ],
 };
 
-// The latest few from each station, so one that posts a lot doesn't fill the list.
+// Everything recent from each station; the board picks the useful ones.
 async function fetchStationNews(stations) {
   const results = await fetchRssFeeds(stations, {
-    itemsPerFeed: 20,
+    itemsPerFeed: 40,
     transform: (feed, items) => items
       .filter((item) => !LOCAL_NEWS_NOISE.test(item.title))
       .sort(newestFirst)
-      .slice(0, 3)
       .map((item) => ({ ...item, source: feed.name }))
   });
-  return Object.values(results).flatMap((feed) => feed.items).sort(newestFirst).slice(0, 8);
+  return Object.values(results).map((feed) => feed.items);
+}
+
+// Sources only the board's headlines use (board-news.mjs).
+const BOARD_FEEDS = [
+  { id: 'cbs',       name: 'CBS News',     url: 'https://www.cbsnews.com/latest/rss/main' },
+  { id: 'bbc',       name: 'BBC',          url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
+  { id: 'ars',       name: 'Ars Technica', url: 'https://feeds.arstechnica.com/arstechnica/index' },
+  { id: 'eurogamer', name: 'Eurogamer',    url: 'https://www.eurogamer.net/feed/news' },
+  { id: 'wargamer',  name: 'Wargamer',     url: 'https://www.wargamer.com/feed' },
+];
+
+const teamNewsLastGood = new Map(); // "path/id" -> articles
+
+async function fetchTeamNews() {
+  return Promise.all(TEAM_FEEDS.map(async (team) => {
+    const key = `${team.path}/${team.id}`;
+    try {
+      const body = await fetchJson(`https://site.api.espn.com/apis/site/v2/sports/${team.path}/news?team=${team.id}&limit=6`);
+      teamNewsLastGood.set(key, body?.articles || []);
+    } catch (error) {
+      console.log(`[news] ${key}: ${error.message}`);
+    }
+    return { team, articles: teamNewsLastGood.get(key) || [] };
+  }));
 }
 
 export async function produceNews(snapshot) {
@@ -1224,15 +1249,43 @@ export async function produceNews(snapshot) {
       // Score picks which stories are local enough; show those newest first.
       ? selectLocalNewsItems(items.filter((item) => !LOCAL_NEWS_NOISE.test(item.title)), localNewsContext, 8)
         .sort(newestFirst)
-      : feed.id === 'top' ? items.sort(newestFirst).slice(0, 8) : items
+      : items
   };
-  const [results, stationItems] = await Promise.all([
+  const [results, stationLists, extra, teamNews] = await Promise.all([
     fetchRssFeeds(feeds, options),
     stations ? fetchStationNews(stations) : [],
+    fetchRssFeeds(BOARD_FEEDS, { itemsPerFeed: 30 }),
+    fetchTeamNews(),
   ]);
-  if (results.top.items.length) results.national = results.top;
+  // The latest few from each station, so one that posts a lot doesn't fill the list.
+  const stationItems = stationLists.flatMap((items) => items.slice(0, 3)).sort(newestFirst).slice(0, 8);
+  const topItems = results.top.items;
+  const nprItems = results.national.items;
+  if (topItems.length) results.national = { name: 'National Headlines', items: [...topItems].sort(newestFirst).slice(0, 8) };
   delete results.top;
   if (stationItems.length) results.local = { name: localName, items: stationItems };
   else if (stations) Object.assign(results, await fetchRssFeeds([googleLocal], options));
+
+  const now = Date.now();
+  const localItems = stationItems.length ? stationLists.flat() : results.local?.items || [];
+  results.board = {
+    name: 'Board',
+    items: interleave([
+      { label: 'Local', items: pickLocal(localItems, now) },
+      { label: 'Big news', items: pickBig([
+        { name: 'Google', items: topItems },
+        { name: 'NPR', items: nprItems },
+        { name: 'CBS News', items: extra.cbs.items },
+        { name: 'BBC', items: extra.bbc.items },
+      ], now) },
+      { label: 'Teams', items: pickTeams(teamNews, now) },
+      { label: 'Tech', items: pickTopics([
+        { name: 'Ars Technica', label: 'Tech & science', items: extra.ars.items, max: 2 },
+        { name: 'NPR', label: 'Science', items: results.science.items, max: 1 },
+        { name: 'Eurogamer', label: 'Games', items: extra.eurogamer.items, max: 2 },
+        { name: 'Wargamer', label: 'Games', items: extra.wargamer.items, max: 1, only: TABLETOP_NEWS },
+      ], now) },
+    ]),
+  };
   return results;
 }

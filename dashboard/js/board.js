@@ -22,9 +22,9 @@ var BOARD_SPORTS_SKIP = ['PWHL'];   // leagues the board never shows
 // Close late games pinned above the scroll, by layout: the tile is shorter early in the day.
 var BOARD_CLOSE_MAX = { morning: 2, midday: 2, evening: 3 };
 var BOARD_LAYOUTS = { morning: 1, midday: 1, evening: 1 };   // the layout names
-var BOARD_NEWS_PER_FEED = 6;          // local and national each
+var BOARD_STORY_MS = 12 * 1000;       // how long each headline stays up
 var BOARD_NEWS_REFRESH_MS = 5 * 60 * 1000;
-var BOARD_SCROLL_PX_PER_SEC = 30;    // how fast the sports and headlines tiles scroll
+var BOARD_SCROLL_PX_PER_SEC = 30;    // how fast the sports tile scrolls
 var BOARD_MIN_CHANCE = 20;           // the 5-day shows a chance of rain or snow from here up
 var BOARD_HOURLY_REFRESH_MS = 10 * 60 * 1000;
 
@@ -89,7 +89,7 @@ function boardSet(selector, html) {
 
 // A tile that scrolls. Its content is drawn once, and when it is taller than the
 // tile a second copy follows it, so the loop has no seam. A redraw (a score
-// changed, the headlines refreshed) carries on from where the scroll had got to
+// changed) carries on from where the scroll had got to
 // instead of jumping back to the top. `fit` runs on the first copy before it
 // is cloned, so the copy has the same sizing.
 function boardSetScroll(selector, html, gap, fit) {
@@ -97,7 +97,7 @@ function boardSetScroll(selector, html, gap, fit) {
   if (!el || el.__boardHtml === html) return;
   const empty = html.includes('class="board-empty"');
   if (empty && el.__boardHtml && !el.__boardEmpty) return;
-  // Hidden (an alert statement covers the headlines): draw it again next time.
+  // Hidden: draw it again next time.
   if (!el.clientHeight) return;
   const old = el.querySelector('.board-track.is-scrolling');
   const offset = old ? -new DOMMatrixReadOnly(getComputedStyle(old).transform).m42 : 0;
@@ -314,19 +314,21 @@ function renderBoardDaily() {
     <div class="board-bird-label">${boardTag('Bird of the day')}<b ${fit(name, 56, 780)}>${boardEscape(name)}</b>${photo ? `<small>${boardEscape(photo.credit)}</small>` : ''}</div>`);
 }
 
-// Two places, each with its own turns: the forecasts in the upper one, joined by the
-// radar while it shows rain or snow, and the words and the bird in the lower.
-var boardRadarUp = false;   // see setBoardDry
+// The forecasts, the words and the bird take turns. With the radar up all five share
+// the tile above it. With no radar there are two places: the forecasts take turns in
+// the upper one, and the words and the bird in the lower.
 function renderBoardOutlook() {
   const bird = document.querySelector('.board-bird');
   const birdWasUp = !bird.hidden;
   const turn = Math.floor(Date.now() / BOARD_OUTLOOK_ROTATE_MS);
+  const dry = document.getElementById('board').classList.contains('is-dry');
+  const forecasts = ['.board-hourly', '.board-forecast'];
+  const daily = ['.board-word', '.board-bird', '.board-japanese'];
   const takeTurns = (panes) => panes.forEach((pane, i) => {
     document.querySelector(pane).hidden = i !== turn % panes.length;
   });
-  takeTurns(['.board-hourly', '.board-forecast', ...(boardRadarUp ? ['.board-radar'] : [])]);
-  if (!boardRadarUp) document.querySelector('.board-radar').hidden = true;
-  takeTurns(['.board-word', '.board-bird', '.board-japanese']);
+  if (dry) { takeTurns(forecasts); takeTurns(daily); }
+  else takeTurns([...forecasts, ...daily]);
   // Its next photo goes in as it leaves, so that has loaded by its next turn.
   if (birdWasUp && bird.hidden) {
     boardBirdTurn++;
@@ -514,7 +516,7 @@ function boardTag(name) {
 function boardPinTag(tile, fallback) {
   const slot = document.querySelector(`${tile} > .board-pin`);
   const track = document.querySelector(`${tile} .board-track`);
-  // Hidden (an alert statement covers the headlines): draw it when it is back.
+  // Hidden: draw it when it is back.
   if (!slot || !slot.clientHeight) return;
   // A tile that was hidden starts its scroll over, as a new animation.
   const scroll = track?.getAnimations()[0];
@@ -621,7 +623,7 @@ function renderBoardStatement() {
   boardSet('.board-statement-text', String(alert.warningdesc).split(/\n\s*\n/)
     .map((p) => `<p>${boardEscape(p.replace(/\s+/g, ' ').trim())}</p>`).join(''));
 
-  const room = Math.floor(news.clientHeight * (boardLayout() === 'evening' ? 1 : 0.65)) - 130;
+  const room = Math.floor(news.clientHeight * (boardLayout() === 'evening' ? 1 : 0.5)) - 130;
   let size = 40;
   let line = 0;
   box.style.maxHeight = 'none';
@@ -637,28 +639,63 @@ function renderBoardStatement() {
   const pages = Math.max(1, Math.ceil(box.scrollHeight / page));
   box.style.setProperty('--tail', `${pages * page - Math.min(box.scrollHeight, pages * page)}px`);
   box.scrollTop = (Math.floor(turn / alerts.length) % pages) * page;
+// The headlines tile shows one story at a time, in full, in the largest type it fits.
+// The server picks and orders the stories (functions/dashboard/_lib/board-news.mjs).
+var boardStories = [];
+var boardStoryIndex = 0;
+
+function boardStoryKey(story) {
+  return story ? `${story.label}|${story.title}` : '';
+}
+
 }
 
 function renderBoardNews() {
-  const data = typeof newsData !== 'undefined' ? newsData : null;
-  // Local stories come through Google News, whose titles end " - Source".
-  const title = (item) => {
-    const suffix = ` - ${item.source}`;
-    return item.source && item.title.endsWith(suffix) ? item.title.slice(0, -suffix.length) : item.title;
-  };
-  // NPR's "source" is the reporter; some publishers tack a slogan on theirs.
-  const source = (item) => (/\bnpr\.org\//.test(item.link) ? 'NPR' : String(item.source || '').split(' - ')[0]);
-  // Local, then national, each under its sticker.
-  const html = ['Local', 'National'].map((label) => {
-    const items = (data?.[label.toLowerCase()]?.items || []).slice(0, BOARD_NEWS_PER_FEED);
-    return items.length ? boardTag(label) + items.map((item) => `
-      <div class="board-story"><div class="board-story-paper">
-        <div class="board-story-meta"><b>${boardEscape(source(item))}</b><span>${boardEscape(boardNewsTime(item.pubDate))}</span></div>
-        <div class="board-story-title">${boardEscape(title(item))}</div>
-      </div></div>`).join('') : '';
-  }).join('');
-  boardSetScroll('.board-news .board-body', html || '<div class="board-empty">Loading news…</div>', 16);
-  boardPinTag('.board-news', 'Headlines');
+  const stories = (typeof newsData !== 'undefined' && newsData?.board?.items) || [];
+  // A failed refresh keeps the stories already up. A new list carries on from the story showing.
+  if (stories.length && stories !== boardStories) {
+    const showing = boardStoryKey(boardStories[boardStoryIndex]);
+    const at = stories.findIndex((story) => boardStoryKey(story) === showing);
+    boardStoryIndex = at >= 0 ? at : boardStoryIndex % stories.length;
+    boardStories = stories;
+  }
+  drawBoardStory();
+}
+
+function nextBoardStory() {
+  if (!boardStories.length) return;
+  boardStoryIndex = (boardStoryIndex + 1) % boardStories.length;
+  drawBoardStory();
+}
+
+function drawBoardStory() {
+  const body = document.querySelector('.board-news .board-body');
+  // Hidden (an alert statement covers the headlines): draw it when it is back.
+  if (!body || !body.clientHeight) return;
+  const story = boardStories[boardStoryIndex];
+  if (!story) {
+    boardSet('.board-news .board-body', '<div class="board-empty">Loading news…</div>');
+    return;
+  }
+  boardSet('.board-news .board-pin', boardTag(story.label));
+  boardSet('.board-news .board-body', `
+    <div class="board-story"><div class="board-story-paper">
+      <div class="board-story-meta"><b>${boardEscape(story.source)}</b><span>${boardEscape(boardNewsTime(story.pubDate))}</span></div>
+      <div class="board-story-title">${boardEscape(story.title)}</div>
+    </div></div>`);
+  fitBoardStory(body);
+}
+
+// The room changes with the layout and with an alert above, so it is measured every time.
+function fitBoardStory(body) {
+  const story = body.querySelector('.board-story');
+  const title = body.querySelector('.board-story-title');
+  const style = getComputedStyle(body);
+  const room = body.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  for (let size = 84; size >= 28; size -= 2) {
+    title.style.fontSize = `${size}px`;
+    if (story.offsetHeight <= room && title.scrollWidth <= title.clientWidth) break;
+  }
 }
 
 function renderBoard() {
@@ -705,14 +742,15 @@ async function refreshBoardNews() {
   renderBoardNews();
 }
 
-// With no rain or snow on the radar it has no turn among the forecasts. It still plays
-// unseen, so it is back with the first frame that shows some. /board?radar=off (or on)
-// holds it.
+// With no rain or snow on the radar it leaves the board, and the word and bird of the
+// day have its place (#board.is-dry in board.css). The radar still plays unseen, so it is
+// back with the first frame that shows some. /board?radar=off (or on) holds it.
 function setBoardDry(dry) {
   const held = new URLSearchParams(window.location.search).get('radar');
   if (held === 'on' || held === 'off') dry = held === 'off';
-  if (boardRadarUp === !dry) return;
-  boardRadarUp = !dry;
+  const board = document.getElementById('board');
+  if (!board || board.classList.contains('is-dry') === dry) return;
+  board.classList.toggle('is-dry', dry);
   renderBoardOutlook();
 }
 
@@ -731,7 +769,7 @@ function initBoard() {
   });
 
   document.fonts?.ready.then(redrawBoardScrolls);
-  setBoardDry(true);   // until the radar's first frame says
+  setBoardDry(false);   // until the radar's first frame says
 
   renderBoardClock();
   setInterval(renderBoardClock, 1000);
@@ -747,6 +785,7 @@ function initBoard() {
   setInterval(renderBoardStatement, BOARD_SPORTS_ROTATE_MS);
   // The first fetch can run before the location is known, which leaves out
   // local news; fetch again once it should be.
+  setInterval(nextBoardStory, BOARD_STORY_MS);
   refreshBoardNews();
   setTimeout(refreshBoardNews, 30 * 1000);
   setInterval(refreshBoardNews, BOARD_NEWS_REFRESH_MS);

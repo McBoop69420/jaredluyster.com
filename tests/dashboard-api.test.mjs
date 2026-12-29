@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 
 import * as twc from "../functions/dashboard/_lib/twc.mjs";
 import * as espn from "../functions/dashboard/_lib/espn-news.mjs";
+import * as picks from "../functions/dashboard/_lib/board-news.mjs";
 import { onRequest } from "../functions/dashboard/api/[[path]].ts";
 
 const OPEN_METEO_BODY = {
@@ -208,6 +209,51 @@ test("local news comes from the stations, and from Google when they give none", 
   ]));
   assert.deepEqual(await local(query), [["Lex 14", "LEX 18"], ["Wkyt", "WKYT"], ["Lex 12", "LEX 18"], ["Lex 10", "LEX 18"]]);
   assert.deepEqual((await local({ city: "Dayton", state: "OH", stateFull: "Ohio" })).map(([title]) => title), ["From Google"]);
+});
+
+const NOW = Date.parse("2026-12-29T15:00:00Z");
+const story = (title, hoursAgo = 1, extra = {}) =>
+  ({ title, pubDate: new Date(NOW - hoursAgo * 3600e3).toISOString(), source: "", ...extra });
+const titles = (items) => items.map((i) => i.title);
+
+test("board local news is useful things nearby, not crime, crashes or funerals", () => {
+  assert.deepEqual(titles(picks.pickLocal([
+    story("Harrodsburg 18-year-old accused of shooting, killing teen"),
+    story("Funeral announced for longtime Wilmore leader"),
+    story("Driver charged with DUI following 4-vehicle crash on I-75"),
+    story("I-75 lanes closed after crash near Georgetown", 2),
+    story("Middlesboro residents to see some billing changes"),
+    story("Lexington Public Library shows free movies over winter break", 3),
+    story("Snow closes schools", 60),
+  ], NOW)), ["Lexington Public Library shows free movies over winter break", "I-75 lanes closed after crash near Georgetown"]);
+});
+
+test("board big news is what several outlets run, once each, without programs or advice", () => {
+  const big = picks.pickBig([
+    { name: "NPR", items: [story("Morning news brief"), story("U.N. Security Council to hold emergency meeting on Cuba", 5), story("Snails are selective"), story("Quake strikes Chile coast", 4)] },
+    { name: "CBS News", items: [story("Security Council holds emergency meeting after Cuba strikes", 2), story("Exclusive discounts from Mornings Deals"), story("Senate passes budget bill", 3)] },
+    { name: "BBC", items: [story("Budget bill passes US Senate", 1), story("Chile coast hit by strong quake", 6)] },
+  ], NOW);
+  assert.deepEqual(titles(big), ["Security Council holds emergency meeting after Cuba strikes", "Quake strikes Chile coast", "Budget bill passes US Senate"]);
+});
+
+test("board team news leaves out videos and league-wide lists", () => {
+  const article = (headline, type, ids) => ({ headline, type, published: new Date(NOW - 3600e3).toISOString(), categories: ids.map((teamId) => ({ type: "team", teamId })) });
+  const team = { label: "Bengals", id: 4 };
+  const got = picks.pickTeams([{ team, articles: [
+    article("Power rankings", "Story", [4, 5, 6, 7]),
+    article("Highlights", "Media", [4]),
+    article("Burrow returns", "HeadlineNews", [4, 4]),
+  ] }], NOW);
+  assert.deepEqual(got.map((i) => [i.label, i.title]), [["Bengals", "Burrow returns"]]);
+});
+
+test("board sections take turns and Google's publisher suffix goes", () => {
+  const out = picks.interleave([
+    { label: "Local", items: [story("A"), story("B")] },
+    { label: "Big news", items: [story("C - Reuters", 1, { source: "Reuters" })] },
+  ]);
+  assert.deepEqual(out.map((i) => [i.label, i.title]), [["Local", "A"], ["Big news", "C"], ["Local", "B"]]);
 });
 
 test("a league that answers HTTP 400 is parked and not asked again", async () => {
