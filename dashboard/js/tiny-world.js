@@ -202,6 +202,21 @@
     '.bb...bb..'
   ];
 
+  // The same wizard lying back, feet to the right.
+  const LOUNGING = [
+    'hh...hh...........',
+    '.hhhhh............',
+    '.hhyhh............',
+    '..hhhssk..........',
+    '..hhsssss.........',
+    '.hh.wwww..........',
+    '.h.rwwwwr.........',
+    '...rrwwrrrr.......',
+    '....rrrrrrrr....b.',
+    '.....rrrrrrrrrrbb.',
+    '......rrrrrrrrrbb.'
+  ];
+
   function draw(ctx, s, frame, snow) {
     const box = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
     const sprite = (rows, x, y, colors) => rows.forEach((row, j) => [...row].forEach((c, i) => {
@@ -373,13 +388,16 @@
       box(44, 53, 8, 4, '#cc893c');
       box(45, 52, 6, 1, '#f1f1f1');
     } else if (s.activity === 'lemonade') {
-      // Heat: under a parasol with a cold drink.
-      box(52, 34, 1, 22, '#d7ceb5');
-      [[7, 5], [3, 13], [0, 19]].forEach(([inset, width], j) => box(43 + inset, 33 + j, width, 1, j % 2 ? '#f5f5f5' : '#ff6f4c'));
-      wizard(40);
-      box(49, 50 - bob, 3, 5, '#ffe250');
-      box(49, 49 - bob, 3, 1, '#f5f5f5');
-      box(51, 47 - bob, 1, 3, '#ff4c6f');
+      // Heat: lying back in a lounge chair with a cold drink.
+      const x = 40, y = 43;
+      for (let i = 0; i < 8; i++) box(x - 2 + i, y + 3 + i, 2, 1, i % 4 < 2 ? '#ff6f4c' : '#f5f5f5');
+      for (let i = 0; i < 12; i += 2) box(x + 5 + i, y + 11, 2, 1, i % 4 ? '#f5f5f5' : '#ff6f4c');
+      [x + 1, x + 6, x + 15].forEach((leg) => box(leg, leg === x + 1 ? y + 8 : y + 12, 1, leg === x + 1 ? 6 : 2, '#d7ceb5'));
+      sprite(LOUNGING, x, y, colors);
+      box(x + 11, y + 3 - bob, 3, 4, '#ffe250');
+      box(x + 11, y + 2 - bob, 3, 1, '#f5f5f5');
+      box(x + 13, y - bob, 1, 3, '#ff4c6f');
+      box(x + 10, y + 6 - bob, 1, 2, colors.s);
     } else if (s.activity === 'kite') {
       wizard(44);
       const kx = 68 + Math.round(Math.sin(frame / 7) * 3), ky = 24 + Math.round(Math.sin(frame / 5) * 2);
