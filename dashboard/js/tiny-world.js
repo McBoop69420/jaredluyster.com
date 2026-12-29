@@ -142,6 +142,7 @@
       thaw: known && Number(degrees) > 34,
       growing: isGrowing(date.getMonth()),
       holiday: has(Object.keys(DECOR)) || holidayOn(date),
+      newYear: date.getFullYear() + (date.getMonth() > 5 ? 1 : 0),   // the one just begun, or about to
       moon: moonPhase(date)
     };
   }
@@ -156,13 +157,18 @@
 
   // Holiday and seasonal dress. eave hangs along the roof and tree is hung on the pine: a small
   // shape and the colours it comes in. top goes on the pine, door on the door, and
-  // yard on the grass by the step. Dots are lights, and twinkle after dark.
+  // yard on the grass by the step. eaveAt and treeAt say where to hang things, if not in
+  // the usual spots. Dots are lights, and twinkle after dark.
   const DOT = ['x'], HEART = ['x.x', 'xxx', '.x.'], FLAG = ['xxx', '.x.'], LEAF = ['.x', 'xx'];
   const FLAKE = ['x.x', '.x.', 'x.x'], ICICLE = ['xxx', 'x.x', 'x..'], BLOSSOM = ['.x.', 'xox', '.x.'];
   const LANTERN = ['.k.', 'xxx', 'xxx', '.k.'], APPLE = ['.g.', 'xxx', 'xxx'];
+  const PAPER = ['x', 'x'], run = (value, n) => Array(n).fill(value);   // one step of a paper streamer
   const STAR = ['.x.', 'xxx', '.x.'];
   const WREATH = ['.xx.', 'x..x', 'x..x', '.oo.'];
   const PUMPKIN = ['..g..', '.ooo.', 'oyoyo', 'ooooo', '.ooo.'], GOURD = ['..g..', '.ooo.', 'ooooo', '.ooo.'];
+  // Numbers for the New Year banner, 3 wide and 5 tall.
+  const DIGITS = ['xxxx.xx.xx.xxxx', '.x.xx..x..x.xxx', 'xxx..xxxxx..xxx', 'xxx..xxxx..xxxx', 'x.xx.xxxx..x..x',
+    'xxxx..xxx..xxxx', 'xxxx..xxxx.xxxx', 'xxx..x..x..x..x', 'xxxx.xxxxx.xxxx', 'xxxx.xxxx..xxxx'];
   const DECOR = {
     winter: { eave: [ICICLE, '#d9f1ff', '#a9dcff'], tree: [FLAKE, '#f5f5f5', '#a9dcff'], top: [FLAKE, { x: '#f5f5f5' }], door: [FLAKE, { x: '#d9f1ff' }] },
     spring: { eave: [BLOSSOM, '#ff9cc4', '#f5f5f5', '#c9a2ff'], tree: [BLOSSOM, '#ff9cc4', '#f5f5f5', '#c9a2ff'],
@@ -173,7 +179,11 @@
       yard: [['.r.r.', 'rrrrr', 'bbbbb', '.bbb.'], { r: '#ff3b30', b: '#c5803e' }] },
     christmas: { eave: [DOT, '#ff4e3d', '#ffd450', '#3fe865', '#5cb1ff'], tree: [DOT, '#ff4e3d', '#ffd450', '#5cb1ff', '#ff8bd0'],
       top: [STAR, { x: '#ffd450' }], door: [WREATH, { x: '#2f9a45', o: '#ff3b30' }] },
-    newyear: { eave: [DOT, '#ffd450', '#f5f5f5'], tree: [DOT, '#ffd450', '#f5f5f5', '#c9d6ea'], top: [STAR, { x: '#ffd450' }] },
+    newyear: { banner: { paper: '#f5f5f5', ink: '#d4145a' }, eave: [PAPER, ...run('#ffd450', 10), ...run('#ff3d8b', 10), ...run('#2fd0d6', 11)],
+      eaveAt: run(0, 31).map((_, i) => [5 + i, 36 + [0, 1, 2, 3, 3, 3, 3, 3, 2, 1][i % 10]]),
+      tree: [PAPER, ...run('#ffd450', 8), ...run('#ff3d8b', 10), ...run('#2fd0d6', 12)],
+      treeAt: [[85, 31, 8], [84, 38, 10], [83, 45, 12]].flatMap(([x, y, n]) => run(0, n).map((_, i) => [x + i, y + Math.round(2 * Math.sin(i / (n - 1) * Math.PI / 2))])),
+      top: [STAR, { x: '#ffd450' }] },
     valentine: { eave: [HEART, '#ff3b5c', '#ff9cc4'], tree: [HEART, '#ff5c8a', '#ffb3d1'], top: [HEART, { x: '#ff3b5c' }], door: [HEART, { x: '#ff5c8a' }] },
     stpatrick: { eave: [FLAG, '#2fc24f', '#f5f5f5', '#ff9a2e'], tree: [DOT, '#ffd450', '#f5f5f5'],
       top: [['.xxx.', '.ogo.', 'xxxxx'], { x: '#35d35a', o: '#14301c', g: '#ffd450' }], door: [['.xx.', 'xxxx', 'xxxx', '..x.'], { x: '#35d35a' }] },
@@ -296,7 +306,11 @@
     const hang = ([shape, ...shades], spots) => spots.forEach(([x, y], i) =>
       sprite(shape, x, y, { x: shades[(i + (shape === DOT && lamps ? frame >> 3 : 0)) % shades.length], o: '#ffd450', g: '#3fae4a', k: '#5a3520' }));
     const lights = decor.eave[0] === DOT;
-    hang(decor.eave, lights ? [6, 10, 13, 17, 20, 24, 27, 31, 34].map((x, i) => [x, 36 + (i % 2)]) : [6, 11, 16, 21, 26, 31].map((x) => [x, 36]));
+    hang(decor.eave, decor.eaveAt || (lights ? [6, 10, 13, 17, 20, 24, 27, 31, 34].map((x, i) => [x, 36 + (i % 2)]) : [6, 11, 16, 21, 26, 31].map((x) => [x, 36])));
+    if (decor.banner) {
+      box(12, 29, 17, 7, decor.banner.paper);
+      [...String(s.newYear)].forEach((digit, i) => sprite(DIGITS[digit].match(/.../g), 13 + i * 4, 30, { x: decor.banner.ink }));
+    }
     if (decor.door) sprite(decor.door[0], 13, 43, decor.door[1]);
     if (decor.yard) sprite(decor.yard[0], 4, 52, decor.yard[1]);
     if (s.cold || asleep || s.activity === 'fire') {
@@ -312,8 +326,8 @@
       if (snow > 0) box(87 - tier, 28 + tier * 7, 3 + tier * 2, 1, white);
     }
     box(87, 49, 3, 4, '#472415');
-    hang(decor.tree, decor.tree[0] === DOT ? [[88, 31], [86, 34], [90, 33], [88, 37], [91, 39], [85, 40], [88, 44], [84, 46], [92, 47], [88, 48]]
-      : [[87, 31], [85, 38], [89, 37], [82, 45], [87, 44], [91, 45]]);
+    hang(decor.tree, decor.treeAt || (decor.tree[0] === DOT ? [[88, 31], [86, 34], [90, 33], [88, 37], [91, 39], [85, 40], [88, 44], [84, 46], [92, 47], [88, 48]]
+      : [[87, 31], [85, 38], [89, 37], [82, 45], [87, 44], [91, 45]]));
     if (decor.top) sprite(decor.top[0], 88 - (decor.top[0][0].length >> 1), 28 - decor.top[0].length + (decor.top[0] === STAR ? 1 : 0), decor.top[1]);
 
     // The yard, the same in every scene: flowers under the window, the fire pit, and the chopping block and woodpile by the pine.

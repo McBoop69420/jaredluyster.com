@@ -141,3 +141,8 @@ test("every holiday draws, day and night", () => {
     }
   }
 });
+
+test("the New Year banner names the year that is starting", () => {
+  assert.equal(at(13).newYear, 2027);
+  assert.equal(at(13, { date: new Date(2027, 0, 1, 13) }).newYear, 2027);
+});
