@@ -155,7 +155,7 @@ h3.sub { font: 400 1.35rem var(--marker); margin: 30px 0 8px; }
 .card .actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: auto; padding-top: 8px; }
 .badge-ok { color: var(--ok); font-weight: 700; }
 
-/* Shows: a title card each at the top of the YouTube section; "Episodes" opens a list under them */
+/* Shows: a title card each under Continue watching; "Episodes" opens a list under them */
 span.thumb { cursor: default; }
 .show-card .title { font: 400 1.05rem var(--marker); }
 .show-card.open { outline: 3px solid var(--accent); outline-offset: 2px; box-shadow: 5px 5px 0 var(--accent); }
@@ -168,6 +168,7 @@ span.thumb { cursor: default; }
 .show-panel h3 a:hover { color: var(--accent-text); }
 .show-panel h3 .count, h3.sub .count { color: var(--muted); font-weight: 500; font-size: .85rem; margin-left: 6px; }
 h3.sub { scroll-margin-top: 110px; }
+.head + h3.sub { margin-top: 0; }
 
 /* A show's episode list */
 .playlist { list-style: none; margin: 8px 0 0; padding: 0; counter-reset: none; }

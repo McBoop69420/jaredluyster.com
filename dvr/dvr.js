@@ -145,19 +145,29 @@
     return h("section", { class: "block", id: id }, head);
   }
 
-  // Continue watching: YouTube videos you started, and Plex's On Deck.
+  // Continue watching: a title card for each show, the queue videos you started, and Plex's On Deck.
+  // A show's card stands for its episode, so that episode gets no card of its own. Shows you've
+  // finished go last.
   function renderContinue() {
-    var yt = unwatched().filter(inProgress);
+    var caughtUp = function (show) { return showState(show).caughtUp; };
+    var going = state.shows.filter(function (show) { return !caughtUp(show); });
+    var finished = state.shows.filter(caughtUp);
+    var yt = unwatched().filter(function (i) { return inProgress(i) && !onShowCard(i); });
     var deck = state.plex && Array.isArray(state.plex.onDeck) ? state.plex.onDeck : [];
-    var sec = section("continue", "Continue watching", yt.length + deck.length || null);
-    if (!yt.length && !deck.length) {
+    var count = going.length + yt.length + deck.length;
+    var sec = section("continue", "Continue watching", count || null);
+    if (!count && !finished.length) {
       sec.appendChild(h("p", { class: "empty", text: "Nothing in progress. Start something below." }));
       return sec;
     }
     var grid = h("div", { class: "grid wide" });
+    going.forEach(function (show) { grid.appendChild(showCard(show)); });
     yt.forEach(function (item) { grid.appendChild(ytCard(item)); });
     deck.forEach(function (item) { grid.appendChild(plexCard(item, true)); });
+    finished.forEach(function (show) { grid.appendChild(showCard(show)); });
     sec.appendChild(grid);
+    var shown = openShow && showByKey(openShow);
+    if (shown) sec.appendChild(episodePanel(shown));
     return sec;
   }
 
@@ -178,6 +188,13 @@
     return { eps: eps, f: f, idx: Math.max(0, idx), ep: ep, item: item, caughtUp: caughtUp, left: caughtUp ? 0 : eps.length - Math.max(0, idx) };
   }
   function showByKey(key) { return state.shows.filter(function (s) { return s.key === key; })[0] || null; }
+
+  // Whether a queue video is the episode its show's card already holds.
+  function onShowCard(item) {
+    var show = item.show && showByKey(item.show);
+    var up = show && showState(show).item;
+    return !!up && up.id === item.id;
+  }
 
   // A show's title card: its next episode's thumbnail plays it (a show not started begins at its
   // first episode). "Episodes" opens the show's episode list under the cards.
@@ -281,18 +298,11 @@
     }).catch(function () { flash("Couldn't save that. Try again.", true); });
   }
 
-  // YouTube: a title card for each show, then the queue. The queue leaves out show episodes: each
-  // show's card holds its one.
+  // YouTube: the queue. It leaves out show episodes: each show's card, under Continue watching,
+  // holds its one.
   function renderYouTube() {
     var list = unwatched().filter(function (i) { return !i.show; });
     var sec = section("youtube", "YouTube", null);
-    if (state.shows.length) {
-      var cards = h("div", { class: "grid wide shows" });
-      state.shows.forEach(function (show) { cards.appendChild(showCard(show)); });
-      sec.appendChild(cards);
-      var shown = openShow && showByKey(openShow);
-      if (shown) sec.appendChild(episodePanel(shown));
-    }
     sec.appendChild(h("h3", { class: "sub", id: "queue" }, "Queue", h("span", { class: "count", text: String(list.length) })));
     var pl = state.playlist;
     sec.appendChild(h("p", { class: "meta source" }, pl
