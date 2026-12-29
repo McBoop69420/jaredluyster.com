@@ -494,6 +494,15 @@
     });
   }
 
+  // ---- UK dates ---------------------------------------------------------
+  // Breaks, midterms and finals from ./uk-dates.js: a chip on every day of the
+  // run, since past days are cleared and a chip on the first day alone would go
+  // missing halfway through. The lists show each run once, on its first day left.
+  function schoolEvents(todayStr) {
+    return (window.UkDates ? window.UkDates.events(todayStr) : []).map(ev =>
+      Object.assign(ev, { title: ev.title + (ev.through ? " thru " + shortDate(ev.through) : "") }));
+  }
+
   // "Fathom" is the distributor, not a theatre. Its events play at the chains,
   // and the tracker only writes regal_url / cinemark_url once it has checked
   // that the film is on that theatre's schedule, so name the theatre(s) from those.
@@ -1711,7 +1720,7 @@
       const copy = Object.assign({}, ev, { date: dateStr });
       (byDate[dateStr] = byDate[dateStr] || []).push(copy);
     }
-    allCalEvents().concat(sportsEvents, todoEvts, movieEvents()).forEach(ev => {
+    allCalEvents().concat(sportsEvents, todoEvts, movieEvents(), schoolEvents(todayStr)).forEach(ev => {
       if (!ev || !ev.date || ev.type === "bill") return;   // bills draw as todos (billTodos)
       const recur = ev.recurrence || {};
       const freq = String(recur.freq || "").toLowerCase();
@@ -1763,6 +1772,8 @@
     // UCL card beside a 12:45 Liverpool match.
     Object.keys(byDate).forEach(k =>
       byDate[k].sort((a, b) => {
+        // What sort of day it is at UK goes above everything on it.
+        if ((a.type === "school") !== (b.type === "school")) return a.type === "school" ? -1 : 1;
         const as = a.start || "", bs = b.start || "";
         if (as !== bs) {
           if (!as) return 1;
@@ -1797,7 +1808,7 @@
     [todayStr, tomorrowStr].forEach(ds => {
       (byDate[ds] || []).forEach(ev => {
         // Todos have their own strip below; league-wide games stay in the grid.
-        if (!isWorkEvent(ev) && ev.type !== "todo" && !isLeagueWide(ev)) featuredEvents.push(Object.assign({}, ev, { _dateLabel: featuredLabel(ds) }));
+        if (!isWorkEvent(ev) && ev.type !== "todo" && ev.lead !== false && !isLeagueWide(ev)) featuredEvents.push(Object.assign({}, ev, { _dateLabel: featuredLabel(ds) }));
       });
     });
 
@@ -1957,7 +1968,7 @@
     days.forEach(d => {
       const ds = dateStr(d);
       if (ds < todayStr) return;
-      (byDate[ds] || []).forEach(ev => agenda.push(agendaItemHtml(ev, ds, true)));
+      (byDate[ds] || []).forEach(ev => { if (ev.lead !== false) agenda.push(agendaItemHtml(ev, ds, true)); });
     });
     if (agenda.length) {
       html += '<div class="cal-agenda-wrap"><h3 class="sub">Full Schedule</h3>' +

@@ -2,7 +2,7 @@
   --cal-ink:#1c2024;--cal-paper:#f1f3f1;--cal-muted:#57616b;
   --cal-accent:#1f6f66;--cal-accent-ink:#eef2f1;--cal-border-w:3px;
   --cal-tab-bg:#dee6e3;--cal-highlight:#d8ece6;--cal-work:#3a5a80;--cal-live:#b8462f;
-  --cal-movie:#6d3f70;
+  --cal-movie:#6d3f70;--cal-school:#0033a0;
   --cal-font-display:"Space Grotesk","Arial Black",sans-serif;
   --cal-font-body:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   /* Zine kit (the cut-and-paste look of sports. and dvr.), in this page's own teal/ink colors:
@@ -126,6 +126,8 @@ a.daily-link:hover{background:var(--cal-accent);color:var(--cal-accent-ink);}
 /* Daily routine blocks (morning / evening / wind down): quiet outlined chips so they
    recede behind real commitments instead of competing as solid dark blocks. */
 .cal-ev--routine{background:transparent;color:var(--cal-muted);border-left:3px solid var(--cal-muted);padding:1px 5px;font-weight:500;}
+/* UK breaks, midterms and finals: outlined like the routines, in UK blue, as they can fill a week. */
+.cal-ev--school{background:transparent;color:var(--cal-school);border-left:3px solid var(--cal-school);padding:1px 5px;font-weight:700;}
 .cal-ev--menu{cursor:pointer;}
 .cal-ev--menu .cal-ev-title::after{content:"";display:inline-block;margin-left:5px;vertical-align:middle;border:4px solid transparent;border-top-color:currentColor;border-bottom-width:0;}
 .menu-list{list-style:none;margin:0;padding:0;}
@@ -162,6 +164,7 @@ a.cal-ev--linked:hover{background:var(--cal-movie);color:var(--cal-accent-ink);o
 .cal-dot.cal-ev--work{background:var(--cal-work);}
 .cal-dot.cal-ev--sports{background:var(--cal-accent);}
 .cal-dot.cal-ev--movie{background:var(--cal-movie);}
+.cal-dot.cal-ev--school{background:var(--cal-school);border:0;padding:0;}
 .cal-dot.cal-ev--routine{background:var(--cal-muted);}
 .cal-dot.cal-ev--todo{background:none;box-shadow:inset 0 0 0 1.5px var(--cal-ink);}
 .cal-dot-more{font-size:9px;font-weight:700;line-height:7px;color:var(--cal-muted);}
