@@ -383,7 +383,7 @@
   clip-path: polygon(0 0, 100% 0, 100% 97%, 75% 100%, 50% 97%, 25% 100%, 0 97%);
 }
 #board .board-japanese :is(b, span) { text-shadow: none; }
-#board .board-curtain b { line-height: 1; font-family: 'Kosugi Maru', 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'Noto Sans CJK JP', sans-serif; font-weight: 500; color: #fff; }
+#board .board-curtain b { line-height: 1; font-family: var(--kana), 'Hiragino Maru Gothic ProN', 'Noto Sans CJK JP', sans-serif; font-weight: var(--kana-weight); color: #fff; }
 #board .board-curtain span { font-size: 46px; font-weight: 700; line-height: 1.3; color: #ffd27a; }
 #board .board-japanese-meaning { position: absolute; left: 0; right: 0; bottom: 22px; font-weight: 700; line-height: 64px; color: #2c180c; }
 

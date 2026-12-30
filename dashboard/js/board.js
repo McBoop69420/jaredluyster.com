@@ -242,10 +242,18 @@ function renderBoardForecast() {
 // page, looked up once a day; until they are here, or if they can't be had, the name
 // stands alone.
 // The Pi may have no Japanese font, so the Japanese word brings its own. Added from
-// here so the board never waits for it.
+// here so the board never waits for them. It is in the next of these each time it comes
+// round: rounded, pen, sign and book lettering, all with the shapes that are taught.
+var BOARD_KANA_FONTS = [
+  // Kosugi Maru is only for そ and ぞ: Zen Maru Gothic's have a split top.
+  { family: "'Kosugi Maru', 'Zen Maru Gothic'", weight: 500 },
+  { family: "'Klee One'", weight: 600 },
+  { family: "'Noto Sans JP'", weight: 800 },
+  { family: "'BIZ UDMincho'", weight: 400 }
+];
+var boardKanaTurn = 0;   // which font is up; moves on each time the word leaves
 document.head.insertAdjacentHTML('beforeend',
-  '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500&display=swap">' +
-  // Only its そ and ぞ: Zen Maru Gothic's have a split top, not the shape that is taught.
+  '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500&family=Klee+One:wght@600&family=Noto+Sans+JP:wght@800&family=BIZ+UDMincho&display=swap">' +
   `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kosugi+Maru&text=${encodeURIComponent('そぞ')}&display=swap">`);
 
 var BOARD_BIRD_RETRY_MS = 5 * 60 * 1000;
@@ -293,8 +301,11 @@ function renderBoardDaily() {
   // Each glyph over its own sound, and the word's meaning. All of it at once: this one
   // is for picking up by eye, not a quiz. Only hiragana, never the kanji.
   const japanese = Daily.japaneseOn(new Date());
+  const font = BOARD_KANA_FONTS[boardKanaTurn % BOARD_KANA_FONTS.length];
+  // Fetched now, while the card is out of sight, so it doesn't change font in view.
+  document.fonts?.load(`${font.weight} 100px ${font.family}`, japanese.kana).catch(() => {});
   boardSet('.board-japanese .board-body', `
-    <div class="board-curtain" style="font-size:${Math.min(134, Math.floor(424 / japanese.kana.length))}px">
+    <div class="board-curtain" style="--kana:${font.family};--kana-weight:${font.weight};font-size:${Math.min(134, Math.floor(424 / japanese.kana.length))}px">
       ${Daily.glyphSounds(japanese.kana).map(({ glyphs, sound }) => `<div style="flex-grow:${glyphs.length}"><b lang="ja">${boardEscape(glyphs)}</b><span>${boardEscape(sound)}</span></div>`).join('')}
     </div>
     <span class="board-japanese-meaning" ${fit(japanese.meaning, 58, 860)}>${boardEscape(japanese.meaning)}</span>`);
@@ -321,6 +332,8 @@ var boardRadarUp = false;   // see setBoardDry
 function renderBoardOutlook() {
   const bird = document.querySelector('.board-bird');
   const birdWasUp = !bird.hidden;
+  const japanese = document.querySelector('.board-japanese');
+  const japaneseWasUp = !japanese.hidden;
   const turn = Math.floor(Date.now() / BOARD_OUTLOOK_ROTATE_MS);
   const takeTurns = (panes) => panes.forEach((pane, i) => {
     document.querySelector(pane).hidden = i !== turn % panes.length;
@@ -328,11 +341,13 @@ function renderBoardOutlook() {
   takeTurns(['.board-hourly', '.board-forecast', ...(boardRadarUp ? ['.board-radar'] : [])]);
   if (!boardRadarUp) document.querySelector('.board-radar').hidden = true;
   takeTurns(['.board-word', '.board-bird', '.board-japanese']);
-  // Its next photo goes in as it leaves, so that has loaded by its next turn.
-  if (birdWasUp && bird.hidden) {
-    boardBirdTurn++;
-    renderBoardDaily();
-  }
+  // The bird's next photo and the Japanese word's next font go in as each leaves, so
+  // they have loaded by its next turn.
+  const birdLeft = birdWasUp && bird.hidden;
+  const japaneseLeft = japaneseWasUp && japanese.hidden;
+  if (birdLeft) boardBirdTurn++;
+  if (japaneseLeft) boardKanaTurn++;
+  if (birdLeft || japaneseLeft) renderBoardDaily();
 }
 
 // Followed teams' leagues, fetched unfiltered: the main feed keeps only top-25
