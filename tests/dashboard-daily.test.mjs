@@ -34,7 +34,7 @@ function romaji(kana) {
   const ROWS = { "": "あいうえお", k: "かきくけこ", s: "さしすせそ", t: "たちつてと", n: "なにぬねの", h: "はひふへほ", m: "まみむめも", r: "らりるれろ", g: "がぎぐげご", z: "ざじずぜぞ", d: "だぢづでど", b: "ばびぶべぼ", p: "ぱぴぷぺぽ" };
   const sound = { や: "ya", ゆ: "yu", よ: "yo", わ: "wa", ん: "n" };
   for (const [c, row] of Object.entries(ROWS)) [...row].forEach((k, i) => { sound[k] = c + "aiueo"[i]; });
-  Object.assign(sound, { し: "shi", ち: "chi", つ: "tsu", ふ: "fu", じ: "ji" });
+  Object.assign(sound, { し: "shi", ち: "chi", つ: "tsu", ふ: "fu", じ: "ji", ぢ: "ji", づ: "zu" });
   let out = "";
   for (const k of kana) {
     if ("ゃゅょ".includes(k)) out = out.slice(0, -1) + (/(sh|ch|j)i$/.test(out) ? "" : "y") + "auo"["ゃゅょ".indexOf(k)];
@@ -66,6 +66,12 @@ test("each glyph has its own sound, and together they make the word's", () => {
     assert.equal(parts.map((p) => p.glyphs).join(""), kana);
     assert.equal(parts.map((p) => p.sound).join("").replace(/o[ou]/g, "ō").replace(/uu/g, "ū"), sound);
   }
+});
+
+test("every hiragana in use is in some word, but for を, which is only a particle", () => {
+  const used = new Set(JAPANESE.map(([, kana]) => kana).join(""));
+  const all = "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわんがぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽゃゅょっ";
+  assert.deepEqual([...all].filter((glyph) => !used.has(glyph)), []);
 });
 
 test("the same all day, whatever was asked before", () => {

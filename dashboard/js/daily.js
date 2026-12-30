@@ -283,7 +283,16 @@
     ['祭り', 'まつり', 'matsuri', 'festival'],
     ['温泉', 'おんせん', 'onsen', 'hot spring'],
     ['野球', 'やきゅう', 'yakyū', 'baseball'],
-    ['日本', 'にほん', 'nihon', 'Japan']
+    ['日本', 'にほん', 'nihon', 'Japan'],
+    ['晴れ', 'はれ', 'hare', 'sunny weather'],
+    ['膝', 'ひざ', 'hiza', 'knee'],
+    ['鼻血', 'はなぢ', 'hanaji', 'nosebleed'],
+    ['小包', 'こづつみ', 'kozutsumi', 'parcel'],
+    ['葉っぱ', 'はっぱ', 'happa', 'leaf'],
+    ['鉛筆', 'えんぴつ', 'enpitsu', 'pencil'],
+    ['切符', 'きっぷ', 'kippu', 'ticket'],
+    ['ほっぺ', 'ほっぺ', 'hoppe', 'cheek'],
+    ['散歩', 'さんぽ', 'sanpo', 'a walk']
   ];
 
   const YEAR = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
@@ -394,7 +403,7 @@
     '': 'あいうえお', k: 'かきくけこ', s: 'さしすせそ', t: 'たちつてと', n: 'なにぬねの', h: 'はひふへほ', m: 'まみむめも', r: 'らりるれろ',
     g: 'がぎぐげご', z: 'ざじずぜぞ', d: 'だぢづでど', b: 'ばびぶべぼ', p: 'ぱぴぷぺぽ'
   })) [...row].forEach((glyph, i) => { KANA[glyph] = c + 'aiueo'[i]; });
-  Object.assign(KANA, { し: 'shi', ち: 'chi', つ: 'tsu', ふ: 'fu', じ: 'ji', や: 'ya', ゆ: 'yu', よ: 'yo', わ: 'wa', を: 'o', ん: 'n' });
+  Object.assign(KANA, { し: 'shi', ち: 'chi', つ: 'tsu', ふ: 'fu', じ: 'ji', ぢ: 'ji', づ: 'zu', や: 'ya', ゆ: 'yu', よ: 'yo', わ: 'wa', を: 'o', ん: 'n' });
 
   function glyphSounds(kana) {
     const parts = [];
