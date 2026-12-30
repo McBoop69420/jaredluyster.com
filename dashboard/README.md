@@ -65,7 +65,8 @@ Lexington that month. Each has a handful of photos in `js/bird-photos.js` (file 
 and a different one goes up each time the bird's turn comes round. A bird with none there gets the photo on
 its Wikipedia page, so a new bird's name must be a page title there. The
 Japanese word hangs on a shop curtain, a panel for each glyph with its sound under it, and the meaning below,
-in a font (Kiwi Maru) from Google Fonts.
+in a font (Zen Maru Gothic) from Google Fonts. Its shapes are the ones taught; many rounded fonts join
+or loop ど and も.
 They take turns in the tile under the forecasts.
 
 ## Weekends and holidays

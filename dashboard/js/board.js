@@ -244,7 +244,9 @@ function renderBoardForecast() {
 // The Pi may have no Japanese font, so the Japanese word brings its own. Added from
 // here so the board never waits for it.
 document.head.insertAdjacentHTML('beforeend',
-  '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kiwi+Maru:wght@500&display=swap">');
+  '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500&display=swap">' +
+  // Only its そ and ぞ: Zen Maru Gothic's have a split top, not the shape that is taught.
+  `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kosugi+Maru&text=${encodeURIComponent('そぞ')}&display=swap">`);
 
 var BOARD_BIRD_RETRY_MS = 5 * 60 * 1000;
 var boardBird = { name: null, photos: [], askedAt: 0 };
