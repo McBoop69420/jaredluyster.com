@@ -292,7 +292,56 @@
     ['鉛筆', 'えんぴつ', 'enpitsu', 'pencil'],
     ['切符', 'きっぷ', 'kippu', 'ticket'],
     ['ほっぺ', 'ほっぺ', 'hoppe', 'cheek'],
-    ['散歩', 'さんぽ', 'sanpo', 'a walk']
+    ['散歩', 'さんぽ', 'sanpo', 'a walk'],
+    ['私', 'わたし', 'watashi', 'I; me'],
+    ['何', 'なに', 'nani', 'what'],
+    ['誰', 'だれ', 'dare', 'who'],
+    ['これ', 'これ', 'kore', 'this'],
+    ['それ', 'それ', 'sore', 'that'],
+    ['ここ', 'ここ', 'koko', 'here'],
+    ['どこ', 'どこ', 'doko', 'where'],
+    ['中', 'なか', 'naka', 'inside'],
+    ['体', 'からだ', 'karada', 'body'],
+    ['頭', 'あたま', 'atama', 'head'],
+    ['腕', 'うで', 'ude', 'arm'],
+    ['肩', 'かた', 'kata', 'shoulder'],
+    ['国', 'くに', 'kuni', 'country'],
+    ['北', 'きた', 'kita', 'north'],
+    ['南', 'みなみ', 'minami', 'south'],
+    ['東', 'ひがし', 'higashi', 'east'],
+    ['西', 'にし', 'nishi', 'west'],
+    ['谷', 'たに', 'tani', 'valley'],
+    ['池', 'いけ', 'ike', 'pond'],
+    ['滝', 'たき', 'taki', 'waterfall'],
+    ['野原', 'のはら', 'nohara', 'field; meadow'],
+    ['畑', 'はたけ', 'hatake', 'vegetable field'],
+    ['竹', 'たけ', 'take', 'bamboo'],
+    ['茸', 'きのこ', 'kinoko', 'mushroom'],
+    ['海苔', 'のり', 'nori', 'seaweed'],
+    ['蟹', 'かに', 'kani', 'crab'],
+    ['鬼', 'おに', 'oni', 'ogre'],
+    ['角', 'つの', 'tsuno', 'horn; antler'],
+    ['箱', 'はこ', 'hako', 'box'],
+    ['葉書', 'はがき', 'hagaki', 'postcard'],
+    ['建物', 'たてもの', 'tatemono', 'building'],
+    ['食べ物', 'たべもの', 'tabemono', 'food'],
+    ['飲み物', 'のみもの', 'nomimono', 'a drink'],
+    ['乗り物', 'のりもの', 'norimono', 'vehicle; ride'],
+    ['着物', 'きもの', 'kimono', 'kimono'],
+    ['出口', 'でぐち', 'deguchi', 'exit'],
+    ['電気', 'でんき', 'denki', 'electricity; light'],
+    ['歴史', 'れきし', 'rekishi', 'history'],
+    ['大学', 'だいがく', 'daigaku', 'university'],
+    ['命', 'いのち', 'inochi', 'life'],
+    ['綺麗', 'きれい', 'kirei', 'pretty; clean'],
+    ['長い', 'ながい', 'nagai', 'long'],
+    ['忘れる', 'わすれる', 'wasureru', 'to forget'],
+    ['入れる', 'いれる', 'ireru', 'to put in'],
+    ['開ける', 'あける', 'akeru', 'to open'],
+    ['出る', 'でる', 'deru', 'to go out'],
+    ['出かける', 'でかける', 'dekakeru', 'to set out'],
+    ['疲れる', 'つかれる', 'tsukareru', 'to get tired'],
+    ['晴れる', 'はれる', 'hareru', 'to clear up']
   ];
 
   const YEAR = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
@@ -419,8 +468,65 @@
     return parts;
   }
 
+  // How often each hiragana is used: its count in the readings of the example sentences in
+  // Tono, Yamazaki and Maekawa's Frequency Dictionary of Japanese, from
+  // https://gist.github.com/fasiha/0f8a49868bbd0c532614 with きゃ and the like counted as
+  // two. を is left out, as it is only a particle, and so is っ, which wasn't counted.
+  const KANA_USE = {
+    あ: 1076, い: 5943, う: 3551, え: 713, お: 1111, か: 3590, き: 1824, く: 2011, け: 878, こ: 1938,
+    さ: 1192, し: 3783, す: 1420, せ: 826, そ: 662, た: 3489, ち: 1002, つ: 1386, て: 2008, と: 1631,
+    な: 1856, に: 2435, ぬ: 54, ね: 350, の: 3334, は: 3331, ひ: 495, ふ: 342, へ: 186, ほ: 434,
+    ま: 1500, み: 582, む: 227, め: 535, も: 869, や: 416, ゆ: 215, よ: 590, ら: 994, り: 1044,
+    る: 1693, れ: 1415, ろ: 321, わ: 817, ん: 3682, が: 1980, ぎ: 262, ぐ: 80, げ: 237, ご: 350,
+    ざ: 120, じ: 1374, ず: 172, ぜ: 117, ぞ: 106, だ: 1428, ぢ: 1, づ: 47, で: 1463, ど: 466,
+    ば: 289, び: 204, ぶ: 258, べ: 217, ぼ: 110, ぱ: 57, ぴ: 17, ぷ: 18, ぺ: 5, ぽ: 22,
+    ゃ: 371, ゅ: 694, ょ: 1599
+  };
+
+  // The Japanese word for each day of two years, after which it starts over. Every word is
+  // in it, and some come round more often, so that over time each glyph is on the board
+  // about as often as it is used.
+  const JAPANESE_DAYS = 730;
+  const JAPANESE_MOST = 12;   // times a word may come round in that
+
+  function japaneseCalendar() {
+    const glyphs = Object.keys(KANA_USE);
+    const total = glyphs.reduce((sum, glyph) => sum + KANA_USE[glyph], 0);
+    const goal = glyphs.map((glyph) => KANA_USE[glyph] / total);
+    const words = JAPANESE.map(([, kana]) => [...kana].map((glyph) => glyphs.indexOf(glyph)).filter((g) => g >= 0));
+    const times = words.map(() => 1);
+    const shown = glyphs.map(() => 0);
+    let all = 0;
+    const show = (word, by) => { for (const g of word) shown[g] += by; all += by * word.length; };
+    words.forEach((word) => show(word, 1));
+    // Each day left goes to the word that brings the mix nearest the goal.
+    for (let day = words.length; day < JAPANESE_DAYS; day++) {
+      let best = -1, least = Infinity;
+      words.forEach((word, w) => {
+        if (times[w] >= JAPANESE_MOST) return;
+        show(word, 1);
+        let off = 0;
+        for (let g = 0; g < goal.length; g++) off += (shown[g] / all - goal[g]) ** 2 / (goal[g] + 0.002);
+        show(word, -1);
+        if (off < least) { least = off; best = w; }
+      });
+      times[best]++;
+      show(words[best], 1);
+    }
+    // A word's turns are evenly spaced, and neighbours on the list start far apart.
+    const turns = [];
+    times.forEach((n, w) => {
+      const start = (w * 0.618034) % 1;
+      for (let k = 0; k < n; k++) turns.push([(k + start) / n, w]);
+    });
+    return turns.sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, w]) => JAPANESE[w]);
+  }
+
+  let calendar;   // worked out once, when first asked for
+
   function japaneseOn(date) {
-    const [written, kana, sound, meaning] = pick(JAPANESE, dayNumber(date));
+    calendar = calendar || japaneseCalendar();
+    const [written, kana, sound, meaning] = calendar[dayNumber(date) % calendar.length];
     return { written, kana, sound, meaning };
   }
 
@@ -441,7 +547,7 @@
     return { name: shown[day][0] };
   }
 
-  const api = { WORDS, JAPANESE, BIRDS, wordOn, japaneseOn, glyphSounds, birdOn };
+  const api = { WORDS, JAPANESE, KANA_USE, BIRDS, wordOn, japaneseOn, glyphSounds, birdOn };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.Daily = api;
 })(typeof self !== 'undefined' ? self : this);

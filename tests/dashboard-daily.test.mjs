@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { WORDS, JAPANESE, BIRDS, wordOn, japaneseOn, glyphSounds, birdOn } = createRequire(import.meta.url)("../dashboard/js/daily.js");
+const { WORDS, JAPANESE, KANA_USE, BIRDS, wordOn, japaneseOn, glyphSounds, birdOn } = createRequire(import.meta.url)("../dashboard/js/daily.js");
 const days = (count) => Array.from({ length: count }, (_, i) => new Date(2026, 11, 28 + i, 12));
 
 test("nothing is listed twice, and it all fits its card", () => {
@@ -52,7 +52,6 @@ test("the Japanese words sound as their hiragana says, and fit the card", () => 
     assert.match(kana, new RegExp(`^${parts.join(".+")}$`), written);
     assert.ok(written.length <= 4 && kana.length <= 7 && `${sound} · ${meaning}`.length <= 28, written);
   }
-  assert.equal(new Set(days(JAPANESE.length).map((d) => japaneseOn(d).written)).size, JAPANESE.length);
 });
 
 test("each glyph has its own sound, and together they make the word's", () => {
@@ -66,6 +65,20 @@ test("each glyph has its own sound, and together they make the word's", () => {
     assert.equal(parts.map((p) => p.glyphs).join(""), kana);
     assert.equal(parts.map((p) => p.sound).join("").replace(/o[ou]/g, "ō").replace(/uu/g, "ū"), sound);
   }
+});
+
+test("the hiragana come up about as often as they are used, and no word comes back soon", () => {
+  const shown = days(730).map((d) => japaneseOn(d).kana);
+  assert.equal(new Set(shown).size, JAPANESE.length);
+  shown.forEach((kana, i) => assert.ok(!shown.slice(i + 1, i + 46).includes(kana), `${kana}, day ${i}`));
+  const overlap = (words) => {
+    const glyphs = [...words.join("")].filter((glyph) => KANA_USE[glyph]);
+    const total = Object.values(KANA_USE).reduce((a, b) => a + b);
+    return Object.entries(KANA_USE).reduce((sum, [glyph, use]) =>
+      sum + Math.min(use / total, glyphs.filter((g) => g === glyph).length / glyphs.length), 0);
+  };
+  assert.ok(overlap(shown) > 0.97, `two years: ${overlap(shown)}`);
+  assert.ok(overlap(shown.slice(0, 90)) > 0.85, `three months: ${overlap(shown.slice(0, 90))}`);
 });
 
 test("every hiragana in use is in some word, but for を, which is only a particle", () => {

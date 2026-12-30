@@ -67,6 +67,9 @@ its Wikipedia page, so a new bird's name must be a page title there. The
 Japanese word hangs on a shop curtain, a panel for each glyph with its sound under it, and the meaning below,
 in the next of four Google Fonts each time it comes round (`BOARD_KANA_FONTS` in `js/board.js`). Look at
 every glyph before adding one: many fonts join or loop ど and も, which isn't the shape that is taught.
+The words aren't shown equally often: over two years each hiragana comes up about as often as it is used in
+Japanese (`KANA_USE` in `js/daily.js`, with its source). Adding a word needs no other change; the calendar works
+itself out again, though that moves the days the other words fall on.
 They take turns in the tile under the forecasts.
 
 ## Weekends and holidays
