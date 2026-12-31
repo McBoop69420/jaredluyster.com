@@ -13,17 +13,17 @@ const hourly = (from, temps) => ({
   temperature: temps,
 });
 
-test("the high shows from 5 AM until 3 PM", () => {
-  for (const hour of [5, 12, 14]) {
+test("the high shows from 5 AM until 2 PM", () => {
+  for (const hour of [5, 12, 13]) {
     assert.deepEqual(nextExtreme({ hour, temp: 40, high: 50, hourly: hourly(hour, [40]) }), { label: "High", temp: 50 });
   }
-  for (const hour of [15, 23, 0, 4]) {
+  for (const hour of [14, 23, 0, 4]) {
     assert.equal(nextExtreme({ hour, temp: 40, high: 50, hourly: hourly(hour, [40]) }).label, "Low");
   }
 });
 
 test("the high is never below the temperature now", () => {
-  assert.equal(nextExtreme({ hour: 14, temp: 53, high: 50 }).temp, 53);
+  assert.equal(nextExtreme({ hour: 13, temp: 53, high: 50 }).temp, 53);
 });
 
 test("the low is tonight's, not a colder one the next night", () => {
