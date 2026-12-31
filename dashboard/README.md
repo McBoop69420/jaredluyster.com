@@ -77,7 +77,7 @@ every glyph before adding one: many fonts join or loop ど and も, which isn't 
 The words aren't shown equally often: over two years each hiragana comes up about as often as it is used in
 Japanese (`KANA_USE` in `js/daily.js`, with its source). Adding a word needs no other change; the calendar works
 itself out again, though that moves the days the other words fall on.
-The column beside the conditions has two halves that go through the same slides (hourly, 5-day, radar when
+The row under the conditions has two halves that go through the same slides (hourly, 5-day, radar when
 wet, word, bird, Japanese word), two or three apart and changing half a turn out of step (`BOARD_SLIDES` in
 `js/board.js`).
 

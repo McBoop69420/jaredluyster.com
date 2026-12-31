@@ -5,12 +5,13 @@
    is about a quarter of an arcminute, so type under ~35px is a smudge. Nothing
    here is smaller than 24px, and the things worth reading are 40-190px.
 
-   clock 214      | outlook 734  | sports
-   conditions 520 |              |
+   clock 140 ------------------- | sports
+   conditions 248 -------------- |
+   outlook 346   | outlook       |
    world 346 ------------------- | headlines
-        630             500           790
+        565             565           790
 
-   The outlook is in two equal parts. Both go through the same slides (the two forecasts,
+   The outlook is two equal parts side by side. Both go through the same slides (the two forecasts,
    the radar when it shows rain or snow, and the words and bird of the day), out of step.
 
    ======================================== */
@@ -48,9 +49,9 @@
 
 #board > * { position: absolute; }
 
-.board-header     { left: 0; top: 0;     width: 630px; height: 214px; }
-.board-current    { left: 0; top: 214px; width: 630px; height: 520px; }
-.board-outlook    { left: 630px; top: 0;     width: 500px; height: 734px; }
+.board-header     { left: 0; top: 0;     width: 1130px; height: 140px; }
+.board-current    { left: 0; top: 140px; width: 1130px; height: 248px; }
+.board-outlook    { left: 0; top: 388px; width: 1130px; height: 346px; }
 .board-world      { left: 0; top: 734px; width: 1130px; height: 346px; }
 .board-sports     { left: 1130px; width: 790px; top: 0; height: var(--split); }
 .board-news       { left: 1130px; width: 790px; top: var(--split); height: calc(1080px - var(--split)); }
@@ -102,17 +103,17 @@
 
 .board-alert { display: none; }
 
-.board-header.has-alert .board-clock { height: 148px; }
-.board-header.has-alert .board-time { font-size: 128px; }
-.board-header.has-alert .board-date { font-size: 52px; }
-.board-header.has-alert .board-date span { font-size: 38px; }
+.board-header.has-alert .board-clock { height: 90px; }
+.board-header.has-alert .board-time { font-size: 100px; }
+.board-header.has-alert .board-date { font-size: 40px; }
+.board-header.has-alert .board-date span { font-size: 32px; }
 
 .board-header.has-alert .board-alert {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 64px;
+  height: 48px;
   padding: 0 12px;
   box-sizing: border-box;
   font-family: 'Board Sans', Arial, sans-serif;
@@ -171,13 +172,16 @@
 /* The temperature leads, with the high or the low beside it, whichever is still
    to come (js/next-extreme.js). The sky and the details sit under it. */
 .board-current .board-body {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: 1fr 390px;
+  grid-template-areas: "main details" "cond details";
+  align-content: center;
+  column-gap: 48px;
   height: 100%;
 }
 
 .board-current-main {
+  grid-area: main;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -187,12 +191,11 @@
 
 .board-current-temp {
   margin-left: -9px;
-  font-size: 240px;
+  font-size: 180px;
   line-height: 0.95;
   letter-spacing: -0.03em;
 }
 
-.board-current-temp.is-wide { font-size: 195px; }
 
 .board-current-next {
   font-size: 96px;
@@ -210,19 +213,19 @@
 .board-current-next.is-low { color: #8fb4e0; }
 
 .board-current-cond {
+  grid-area: cond;
   display: flex;
   align-items: center;
   gap: 14px;
-  margin-top: 6px;
   font-weight: 700;
-  font-size: 58px;
+  font-size: 52px;
   line-height: 1.05;
 }
 
 .board-current-cond .board-icon {
   flex: none;
-  width: 96px;
-  height: 96px;
+  width: 64px;
+  height: 64px;
 }
 
 .board-current-cond span {
@@ -233,10 +236,12 @@
 }
 
 .board-current-details {
+  grid-area: details;
+  align-self: center;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px 32px;
-  margin: 10px 0 0;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  margin: 0;
   font-size: 34px;
   line-height: 1.2;
   white-space: nowrap;
@@ -255,8 +260,8 @@
 /* The panes of each part are laid over each other; renderBoardOutlook shows whose
    turn it is. */
 .board-tile.board-outlook { padding: 0; }
-.board-outlook > div { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 100%; height: 366px; padding: 13px 10px; }
-.board-outlook > .is-lower { top: 368px; }
+.board-outlook > div { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 50%; height: 100%; padding: 13px 10px; }
+.board-outlook > .is-lower { left: 50%; }
 .board-outlook > .board-word { padding: 10px 24px 16px; }
 .board-outlook > :is(.board-japanese, .board-bird, .board-radar) { padding: 0; }
 
@@ -290,9 +295,9 @@
 .board-radar { overflow: hidden; }
 
 /* mountRadarView builds the radar on a 1620x1080 stage (the map artwork's
-   size). It fills the tile's height, and a little is cut off each side. */
+   size). It fills the tile's width, and a little is cut off the top and bottom. */
 .board-radar .dashboard-radar-stage {
-  transform: translate(-50%, -50%) scale(calc(366 / 1080));
+  transform: translate(-50%, -50%) scale(calc(565 / 1620));
 }
 
 /* Only the banner and colour key at the top of the Weatherscan art. */
@@ -773,18 +778,15 @@
   .board-header  { order: 1; width: 900px; height: 150px; zoom: var(--zoom-900); }
   .board-header.has-alert { height: 214px; }
   .board-current { order: 2; width: 900px; height: auto; zoom: var(--zoom-900); }
-  .board-current .board-body {
-    display: grid;
-    grid-template-columns: 1fr 390px;
-    grid-template-areas: "main details" "cond details";
-    column-gap: 48px;
-    height: auto;
-  }
-  .board-current-main { grid-area: main; }
-  .board-current-cond { grid-area: cond; }
-  .board-current-temp, .board-current-temp.is-wide { font-size: 180px; }
+  .board-current .board-body { height: auto; }
   .board-current-next { font-size: 84px; }
-  .board-current-details { grid-area: details; grid-template-columns: 1fr; align-content: center; margin: 0; }
+  .board-current-cond { margin-top: 6px; font-size: 58px; }
+  .board-current-cond .board-icon { width: 96px; height: 96px; }
+  .board-header.has-alert .board-clock { height: 148px; }
+  .board-header.has-alert .board-time { font-size: 128px; }
+  .board-header.has-alert .board-date { font-size: 52px; }
+  .board-header.has-alert .board-date span { font-size: 38px; }
+  .board-header.has-alert .board-alert { height: 64px; }
 
   .board-sports  { order: 5; width: 790px; height: 800px; zoom: var(--zoom-790); }
   .board-news    { order: 6; width: 900px; height: auto; zoom: var(--zoom-900); }
@@ -795,6 +797,7 @@
   .board-outlook > div, .board-outlook > .is-lower {
     position: relative;
     top: 0;
+    left: 0;
     flex: none;
     width: 500px;
     zoom: var(--zoom-1000);
@@ -802,6 +805,7 @@
   }
   .board-outlook > div { order: 3; height: 366px; }
   .board-outlook > .is-lower { order: 4; }
+  .board-radar .dashboard-radar-stage { transform: translate(-50%, -50%) scale(calc(366 / 1080)); }
 
   .board-news .board-body { flex: none; height: 350px; }
   .board-news.has-statement .board-statement { margin-bottom: 14px; }
