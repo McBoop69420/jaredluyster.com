@@ -90,7 +90,7 @@ function fitBoardPhone() {
   // A phone's address bar coming and going changes only the height.
   if (width === boardWidth) return false;
   boardWidth = width;
-  [500, 630, 790, 1130].forEach((design) => {
+  [790, 900, 1000, 1130].forEach((design) => {
     document.documentElement.style.setProperty(`--zoom-${design}`, width / design);
   });
   return true;
@@ -737,7 +737,7 @@ function fitBoardStory(body) {
   const title = body.querySelector('.board-story-title');
   const style = getComputedStyle(body);
   const room = body.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-  for (let size = 84; size >= 28; size -= 2) {
+  for (let size = boardPhone() ? 54 : 84; size >= 28; size -= 2) {
     title.style.fontSize = `${size}px`;
     if (story.offsetHeight <= room && title.scrollWidth <= title.clientWidth) break;
   }

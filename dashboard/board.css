@@ -760,27 +760,44 @@
   .board-mode #board {
     position: static;
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    align-items: stretch;
+    justify-content: center;
     width: 100%;
     height: auto;
   }
   #board > * { position: relative; left: auto; top: auto; flex: none; }
 
-  .board-header  { order: 1; zoom: var(--zoom-630); }
-  .board-current { order: 2; zoom: var(--zoom-630); }
+  /* A short bar for the clock, and the conditions beside each other below it. */
+  .board-header  { order: 1; width: 900px; height: 150px; zoom: var(--zoom-900); }
+  .board-header.has-alert { height: 214px; }
+  .board-current { order: 2; width: 900px; height: auto; zoom: var(--zoom-900); }
+  .board-current .board-body {
+    display: grid;
+    grid-template-columns: 1fr 390px;
+    grid-template-areas: "main details" "cond details";
+    column-gap: 48px;
+    height: auto;
+  }
+  .board-current-main { grid-area: main; }
+  .board-current-cond { grid-area: cond; }
+  .board-current-temp, .board-current-temp.is-wide { font-size: 180px; }
+  .board-current-next { font-size: 84px; }
+  .board-current-details { grid-area: details; grid-template-columns: 1fr; align-content: center; margin: 0; }
+
   .board-sports  { order: 5; width: 790px; height: auto; zoom: var(--zoom-790); }
-  .board-news    { order: 6; width: 630px; height: auto; zoom: var(--zoom-630); }
+  .board-news    { order: 6; width: 900px; height: auto; zoom: var(--zoom-900); }
   .board-world   { order: 9; zoom: var(--zoom-1130); }
 
-  /* The outlook's slides become tiles of their own. */
+  /* The outlook's slides become tiles of their own, two to a row. */
   .board-tile.board-outlook { display: contents; }
   .board-outlook > div, .board-outlook > .is-lower {
     position: relative;
     top: 0;
     flex: none;
     width: 500px;
-    zoom: var(--zoom-500);
+    zoom: var(--zoom-1000);
     border-bottom: 2px solid rgba(255, 255, 255, 0.06);
   }
   .board-outlook > .board-hourly { order: 3; }
@@ -792,7 +809,7 @@
   .board-sports .board-body { flex: none; }
   #board .board-scroll { -webkit-mask-image: none; mask-image: none; overflow: visible; }
 
-  .board-news .board-body { flex: none; height: 430px; }
+  .board-news .board-body { flex: none; height: 350px; }
   .board-news.has-statement .board-statement { margin-bottom: 14px; }
 
   #window-controls, #fullscreen-button { display: none; }
