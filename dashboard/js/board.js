@@ -127,7 +127,7 @@ function boardSetScroll(selector, html, gap, fit) {
   if (fit) fit();
   const track = el.firstElementChild;
   const copy = track.firstElementChild;
-  if (boardPhone() || copy.offsetHeight <= el.clientHeight) return;
+  if (copy.offsetHeight <= el.clientHeight) return;
   track.appendChild(copy.cloneNode(true));
   const loop = copy.offsetHeight + gap;
   track.style.setProperty('--loop', `${loop}px`);

@@ -786,7 +786,7 @@
   .board-current-next { font-size: 84px; }
   .board-current-details { grid-area: details; grid-template-columns: 1fr; align-content: center; margin: 0; }
 
-  .board-sports  { order: 5; width: 790px; height: auto; zoom: var(--zoom-790); }
+  .board-sports  { order: 5; width: 790px; height: 800px; zoom: var(--zoom-790); }
   .board-news    { order: 6; width: 900px; height: auto; zoom: var(--zoom-900); }
   .board-world   { order: 9; zoom: var(--zoom-1130); }
 
@@ -804,10 +804,6 @@
   .board-outlook > .board-forecast { order: 4; }
   .board-outlook > .board-radar { order: 7; }
   .board-outlook > :is(.board-word, .board-bird, .board-japanese) { order: 8; }
-
-  /* Every game, at full length: nothing scrolls inside a tile. */
-  .board-sports .board-body { flex: none; }
-  #board .board-scroll { -webkit-mask-image: none; mask-image: none; overflow: visible; }
 
   .board-news .board-body { flex: none; height: 350px; }
   .board-news.has-statement .board-statement { margin-bottom: 14px; }
