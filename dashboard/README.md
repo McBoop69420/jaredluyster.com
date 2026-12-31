@@ -45,6 +45,12 @@ radar tiles for a day), so a screen refreshing constantly costs the upstreams on
   (`js/self-update.js`), so an edit with no new stamp isn't picked up. It holds off while the
   fullscreen button is on, since a reload would drop out of full screen.
 
+## On a phone
+
+An upright phone (600px wide or less) gets the same tiles in one column that scrolls: clock, conditions,
+hourly, 5-day, sports, headlines, radar when wet, the word or bird of the day, and the wizard. Each tile is
+zoomed to the screen rather than redrawn (PHONE in `board.css`, `BOARD_PHONE` in `js/board.js`).
+
 ## No radar when it's dry
 
 When the newest radar frame shows no rain or snow (`radarPixelsShowRain` in `js/radar-frames.js`) the

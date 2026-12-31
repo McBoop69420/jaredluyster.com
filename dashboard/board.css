@@ -743,6 +743,61 @@
   text-wrap: balance;
 }
 
+/* === PHONE === */
+/* An upright phone gets the same tiles in one column that scrolls with the page. Each
+   keeps the width it was designed at and is zoomed to the screen's (--zoom-<width>,
+   set by fitBoardPhone in js/board.js). The media query is BOARD_PHONE there. */
+@media (max-width: 600px) and (orientation: portrait) {
+  html:has(body.board-mode), body.board-mode { height: auto; min-height: 100%; overflow: hidden auto; background: #0b1626; }
+  body.board-mode #main {
+    position: static;
+    width: 100% !important;
+    height: auto;
+    overflow: visible;
+    transform: none !important;
+    will-change: auto;
+  }
+  .board-mode #board {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    height: auto;
+  }
+  #board > * { position: relative; left: auto; top: auto; flex: none; }
+
+  .board-header  { order: 1; zoom: var(--zoom-630); }
+  .board-current { order: 2; zoom: var(--zoom-630); }
+  .board-sports  { order: 5; width: 790px; height: auto; zoom: var(--zoom-790); }
+  .board-news    { order: 6; width: 630px; height: auto; zoom: var(--zoom-630); }
+  .board-world   { order: 9; zoom: var(--zoom-1130); }
+
+  /* The outlook's slides become tiles of their own. */
+  .board-tile.board-outlook { display: contents; }
+  .board-outlook > div, .board-outlook > .is-lower {
+    position: relative;
+    top: 0;
+    flex: none;
+    width: 500px;
+    zoom: var(--zoom-500);
+    border-bottom: 2px solid rgba(255, 255, 255, 0.06);
+  }
+  .board-outlook > .board-hourly { order: 3; }
+  .board-outlook > .board-forecast { order: 4; }
+  .board-outlook > .board-radar { order: 7; }
+  .board-outlook > :is(.board-word, .board-bird, .board-japanese) { order: 8; }
+
+  /* Every game, at full length: nothing scrolls inside a tile. */
+  .board-sports .board-body { flex: none; }
+  #board .board-scroll { -webkit-mask-image: none; mask-image: none; overflow: visible; }
+
+  .board-news .board-body { flex: none; height: 430px; }
+  .board-news.has-statement .board-statement { margin-bottom: 14px; }
+
+  #window-controls, #fullscreen-button { display: none; }
+}
+
 /* === WINDOW CONTROLS === */
 /* Mute, Quit and Refresh sit over the headlines, so on the board they only
    show under the mouse (or with keyboard focus). */

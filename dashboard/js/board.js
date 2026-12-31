@@ -77,6 +77,25 @@ function boardTeamLogo(url, size) {
 // re-laid-out, and its images aren't decoded again. The data is reloaded in
 // place (data.js empties its lists, then refills them), so an empty state
 // never replaces content a tile already has.
+// An upright phone: the tiles stack in one column (PHONE in board.css).
+var BOARD_PHONE = '(max-width: 600px) and (orientation: portrait)';
+function boardPhone() {
+  return window.matchMedia(BOARD_PHONE).matches;
+}
+
+// How far each tile, by the width it was designed at, is zoomed to fill the screen.
+var boardWidth = 0;
+function fitBoardPhone() {
+  const width = document.documentElement.clientWidth;
+  // A phone's address bar coming and going changes only the height.
+  if (width === boardWidth) return false;
+  boardWidth = width;
+  [500, 630, 790, 1130].forEach((design) => {
+    document.documentElement.style.setProperty(`--zoom-${design}`, width / design);
+  });
+  return true;
+}
+
 function boardSet(selector, html) {
   const el = document.querySelector(selector);
   if (!el || el.__boardHtml === html) return;
@@ -108,7 +127,7 @@ function boardSetScroll(selector, html, gap, fit) {
   if (fit) fit();
   const track = el.firstElementChild;
   const copy = track.firstElementChild;
-  if (copy.offsetHeight <= el.clientHeight) return;
+  if (boardPhone() || copy.offsetHeight <= el.clientHeight) return;
   track.appendChild(copy.cloneNode(true));
   const loop = copy.offsetHeight + gap;
   track.style.setProperty('--loop', `${loop}px`);
@@ -334,8 +353,13 @@ var boardRadarUp = false;   // see setBoardDry
 function renderBoardOutlook() {
   const slides = BOARD_SLIDES.filter((name) => name !== 'radar' || boardRadarUp);
   const turns = Date.now() / BOARD_OUTLOOK_ROTATE_MS;
-  const upper = slides[Math.floor(turns) % slides.length];
-  const lower = slides[(Math.floor(turns + 0.5) + Math.floor((slides.length - 1) / 2)) % slides.length];
+  // A phone has the forecasts and the radar up all the time, and one place for the
+  // words and the bird.
+  const phone = boardPhone();
+  const daily = ['word', 'bird', 'japanese'];
+  const upper = phone ? daily[Math.floor(turns) % daily.length] : slides[Math.floor(turns) % slides.length];
+  const lower = phone ? null : slides[(Math.floor(turns + 0.5) + Math.floor((slides.length - 1) / 2)) % slides.length];
+  const shown = phone ? slides.filter((name) => !daily.includes(name) || name === upper) : [upper, lower];
   // The bird's next photo and the Japanese word's next look go in as each leaves the
   // upper place, so they have loaded by the next turn, and both places show the same
   // one each time through.
@@ -343,7 +367,7 @@ function renderBoardOutlook() {
   BOARD_SLIDES.forEach((name) => {
     const slide = document.querySelector(`.board-${name}`);
     if (!slide.hidden && !slide.classList.contains('is-lower') && name !== upper) left.push(name);
-    slide.hidden = name !== upper && name !== lower;
+    slide.hidden = !shown.includes(name);
     slide.classList.toggle('is-lower', name === lower);
   });
   if (left.includes('bird')) boardBirdTurn++;
@@ -627,7 +651,7 @@ function renderBoardStatement() {
   if (!box) return;
   const alerts = boardAlerts().filter((a) => a.warningdesc);
   news.classList.toggle('has-statement', alerts.length > 0);
-  news.classList.toggle('statement-only', alerts.length > 0 && boardLayout() === 'evening');
+  news.classList.toggle('statement-only', alerts.length > 0 && boardLayout() === 'evening' && !boardPhone());
   if (!alerts.length) return;
   const turn = Math.floor(Date.now() / BOARD_SPORTS_ROTATE_MS);
   const alert = alerts[turn % alerts.length];
@@ -637,6 +661,12 @@ function renderBoardStatement() {
   // The Weather Service wraps its text by hand; only blank lines are breaks.
   boardSet('.board-statement-text', String(alert.warningdesc).split(/\n\s*\n/)
     .map((p) => `<p>${boardEscape(p.replace(/\s+/g, ' ').trim())}</p>`).join(''));
+
+  // A phone's page scrolls, so the whole statement is up at once.
+  if (boardPhone()) {
+    box.style.cssText = 'font-size:32px;line-height:42px';
+    return;
+  }
 
   const room = Math.floor(news.clientHeight * (boardLayout() === 'evening' ? 1 : 0.5)) - 130;
   let size = 40;
@@ -780,6 +810,14 @@ function initBoard() {
   // Wait for the map art so the radar mounts with it (without it the view has no basemap).
   Promise.resolve(buildDashboardRadarArt()).then(() => {
     mountRadarView(document.querySelector('.board-radar'), 'local', 'images/skeletons/forecast/radar-doppler.png', setBoardDry);
+  });
+
+  fitBoardPhone();
+  // Turning the phone changes which layout is up: lay the tiles out again.
+  window.addEventListener('resize', () => {
+    if (!fitBoardPhone()) return;
+    renderBoardOutlook();
+    redrawBoardScrolls();
   });
 
   document.fonts?.ready.then(redrawBoardScrolls);
