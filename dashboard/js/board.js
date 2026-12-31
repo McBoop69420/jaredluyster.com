@@ -9,7 +9,7 @@
 var BOARD_REFRESH_MS = 15 * 1000;
 var BOARD_SPORTS_REFRESH_MS = 30 * 1000;
 var BOARD_SPORTS_ROTATE_MS = 15 * 1000;
-var BOARD_OUTLOOK_ROTATE_MS = 15 * 1000;   // the forecasts and the words and bird of the day take turns
+var BOARD_OUTLOOK_ROTATE_MS = 15 * 1000;   // how long each slide in the column stays up
 // The layout changes with the time of day: morning from midnight, midday from
 // BOARD_MIDDAY_START_HOUR and evening from BOARD_EVENING_START_HOUR. Headlines
 // give way to sports as the day goes on. /board?layout=evening (or morning, midday)
@@ -250,14 +250,14 @@ var BOARD_KANA_LOOKS = [
   { look: 'game', family: "'DotGothic16'", weight: 400 },
   { look: 'poster', family: "'Rampart One'", weight: 400 }
 ];
-var boardKanaTurn = 0;   // which look is up; moves on each time the word leaves
+var boardKanaTurn = 0;   // which look is up; moves on each time the word has had its turns
 document.head.insertAdjacentHTML('beforeend',
   '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@800&family=Zen+Kurenaido&family=DotGothic16&family=Rampart+One&display=swap">' +
   `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kosugi+Maru&text=${encodeURIComponent('そぞ')}&display=swap">`);
 
 var BOARD_BIRD_RETRY_MS = 5 * 60 * 1000;
 var boardBird = { name: null, photos: [], askedAt: 0 };
-var boardBirdTurn = Math.floor(Math.random() * 1000);   // which photo is up; moves on each time the bird leaves
+var boardBirdTurn = Math.floor(Math.random() * 1000);   // which photo is up; moves on each time the bird has had its turns
 
 async function fetchBoardBirdPhotos(name) {
   const ask = async (params) => {
@@ -325,28 +325,30 @@ function renderBoardDaily() {
     <div class="board-bird-label"><i>Bird of the day</i><b ${fit(name, 56, 780)}>${boardEscape(name)}</b>${photo ? `<small>${boardEscape(photo.credit)}</small>` : ''}</div>`);
 }
 
-// Two places, each with its own turns: the forecasts in the upper one, joined by the
-// radar while it shows rain or snow, and the words and the bird in the lower.
+// Two places, one set of slides: each goes through all of them in this order. The lower
+// one is two or three slides apart from the upper and changes half a turn out of step,
+// so they never show the same slide or change together. The radar is in the set only
+// while it shows rain or snow.
+var BOARD_SLIDES = ['hourly', 'forecast', 'radar', 'word', 'bird', 'japanese'];
 var boardRadarUp = false;   // see setBoardDry
 function renderBoardOutlook() {
-  const bird = document.querySelector('.board-bird');
-  const birdWasUp = !bird.hidden;
-  const japanese = document.querySelector('.board-japanese');
-  const japaneseWasUp = !japanese.hidden;
-  const turn = Math.floor(Date.now() / BOARD_OUTLOOK_ROTATE_MS);
-  const takeTurns = (panes) => panes.forEach((pane, i) => {
-    document.querySelector(pane).hidden = i !== turn % panes.length;
+  const slides = BOARD_SLIDES.filter((name) => name !== 'radar' || boardRadarUp);
+  const turns = Date.now() / BOARD_OUTLOOK_ROTATE_MS;
+  const upper = slides[Math.floor(turns) % slides.length];
+  const lower = slides[(Math.floor(turns + 0.5) + Math.floor((slides.length - 1) / 2)) % slides.length];
+  // The bird's next photo and the Japanese word's next look go in as each leaves the
+  // upper place, so they have loaded by the next turn, and both places show the same
+  // one each time through.
+  const left = [];
+  BOARD_SLIDES.forEach((name) => {
+    const slide = document.querySelector(`.board-${name}`);
+    if (!slide.hidden && !slide.classList.contains('is-lower') && name !== upper) left.push(name);
+    slide.hidden = name !== upper && name !== lower;
+    slide.classList.toggle('is-lower', name === lower);
   });
-  takeTurns(['.board-hourly', '.board-forecast', ...(boardRadarUp ? ['.board-radar'] : [])]);
-  if (!boardRadarUp) document.querySelector('.board-radar').hidden = true;
-  takeTurns(['.board-word', '.board-bird', '.board-japanese']);
-  // The bird's next photo and the Japanese word's next look go in as each leaves, so
-  // they have loaded by its next turn.
-  const birdLeft = birdWasUp && bird.hidden;
-  const japaneseLeft = japaneseWasUp && japanese.hidden;
-  if (birdLeft) boardBirdTurn++;
-  if (japaneseLeft) boardKanaTurn++;
-  if (birdLeft || japaneseLeft) renderBoardDaily();
+  if (left.includes('bird')) boardBirdTurn++;
+  if (left.includes('japanese')) boardKanaTurn++;
+  if (left.includes('bird') || left.includes('japanese')) renderBoardDaily();
 }
 
 // Followed teams' leagues, fetched unfiltered: the main feed keeps only top-25

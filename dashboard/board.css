@@ -10,8 +10,8 @@
    world 346 ------------------- | headlines
         630             500           790
 
-   The outlook is in two parts. The two forecasts take turns in the upper one, with the
-   radar when it shows rain or snow, and the words and bird of the day in the lower.
+   The outlook is in two equal parts. Both go through the same slides (the two forecasts,
+   the radar when it shows rain or snow, and the words and bird of the day), out of step.
 
    ======================================== */
 
@@ -255,8 +255,8 @@
 /* The panes of each part are laid over each other; renderBoardOutlook shows whose
    turn it is. */
 .board-tile.board-outlook { padding: 0; }
-.board-outlook > div { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 100%; height: 342px; padding: 13px 10px; }
-.board-outlook > :is(.board-word, .board-japanese, .board-bird) { top: 344px; height: 388px; }
+.board-outlook > div { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 100%; height: 366px; padding: 13px 10px; }
+.board-outlook > .is-lower { top: 368px; }
 .board-outlook > .board-word { padding: 10px 24px 16px; }
 .board-outlook > :is(.board-japanese, .board-bird, .board-radar) { padding: 0; }
 
@@ -292,11 +292,11 @@
 /* mountRadarView builds the radar on a 1620x1080 stage (the map artwork's
    size). It fills the tile's height, and a little is cut off each side. */
 .board-radar .dashboard-radar-stage {
-  transform: translate(-50%, -50%) scale(calc(342 / 1080));
+  transform: translate(-50%, -50%) scale(calc(366 / 1080));
 }
 
 /* Only the banner and colour key at the top of the Weatherscan art. */
-.board-radar .dashboard-radar-overlay { height: 333px; clip-path: inset(0 0 50% 0); }
+.board-radar .dashboard-radar-overlay { height: 357px; clip-path: inset(0 0 50% 0); }
 
 .board-radar .dashboard-radar-timestamp {
   left: 16px;
@@ -371,7 +371,7 @@
    its rod, a notebook page, a video game's screen and a poster. */
 .board-japanese .board-body { height: 100%; }
 .board-kana { position: relative; height: 100%; text-align: center; white-space: nowrap; }
-.board-kana-glyphs { position: absolute; left: 22px; right: 22px; top: 0; height: 296px; display: flex; gap: 5px; }
+.board-kana-glyphs { position: absolute; left: 22px; right: 22px; top: 0; height: 274px; display: flex; gap: 5px; }
 .board-kana-glyphs > div { flex: 1 1 0; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; }
 #board .board-japanese :is(b, span) { text-shadow: none; }
 #board .board-kana b { line-height: 1; font-family: var(--kana), 'Hiragino Maru Gothic ProN', 'Noto Sans CJK JP', sans-serif; font-weight: var(--kana-weight); color: #fff; }
@@ -380,7 +380,7 @@
 
 .board-kana-curtain { background: linear-gradient(#e9c98f, #d9ae6b); }
 .board-kana-curtain::before { content: ''; position: absolute; z-index: 1; left: 0; right: 0; top: 20px; height: 16px; background: #4a2a16; box-shadow: 0 4px 0 #2c180c; }
-.board-kana-curtain .board-kana-glyphs { top: 14px; height: 262px; }
+.board-kana-curtain .board-kana-glyphs { top: 14px; height: 250px; }
 .board-kana-curtain .board-kana-glyphs > div {
   padding-top: 26px;
   background: linear-gradient(90deg, #1b2f6b, #243d86 30%, #1b2f6b 65%, #22397c);
@@ -395,13 +395,13 @@
 .board-kana-notebook .board-kana-glyphs > div { justify-content: flex-end; }
 #board .board-kana-notebook :is(b, .board-kana-meaning) { color: #1d2b5c; }
 #board .board-kana-notebook .board-kana-glyphs span { color: #c0282f; }
-#board .board-kana-notebook .board-kana-meaning { bottom: 27px; line-height: 58px; }
+#board .board-kana-notebook .board-kana-meaning { bottom: 5px; line-height: 58px; }
 
 .board-kana-game { background: #0b1f12; box-shadow: inset 0 0 0 10px #2b2f36; }
 #board .board-kana-game b { color: #7dff8a; }
 #board .board-kana-game .board-kana-glyphs span { color: #ffe14d; }
 
-.board-kana-poster { background: linear-gradient(#ffd21f 296px, #d7263d 0); }
+.board-kana-poster { background: linear-gradient(#ffd21f 274px, #d7263d 0); }
 #board .board-kana-poster b { color: #14213d; }
 #board .board-kana-poster .board-kana-glyphs span { color: #b3122a; }
 #board .board-kana-poster .board-kana-meaning { bottom: 0; line-height: 92px; }
