@@ -64,8 +64,9 @@ The lists are in `js/daily.js`, and the date alone picks from them. The birds ar
 Lexington that month. Each has a handful of photos in `js/bird-photos.js` (file names on Wikimedia Commons),
 and a different one goes up each time the bird's turn comes round. A bird with none there gets the photo on
 its Wikipedia page, so a new bird's name must be a page title there. The
-Japanese word hangs on a shop curtain, a panel for each glyph with its sound under it, and the meaning below,
-in the next of four Google Fonts each time it comes round (`BOARD_KANA_FONTS` in `js/board.js`). Look at
+Japanese word has a panel for each glyph with its sound under it, and the meaning below. Each time it comes
+round it is on the next of four cards, each with its own Google Font: a shop curtain, a notebook page, a video
+game's screen and a poster (`BOARD_KANA_LOOKS` in `js/board.js`, styles in `board.css`). Look at
 every glyph before adding one: many fonts join or loop ど and も, which isn't the shape that is taught.
 The words aren't shown equally often: over two years each hiragana comes up about as often as it is used in
 Japanese (`KANA_USE` in `js/daily.js`, with its source). Adding a word needs no other change; the calendar works
