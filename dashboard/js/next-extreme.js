@@ -2,7 +2,7 @@
 // morning until late afternoon, then the overnight low. Used by js/board.js.
 (function (root) {
   const HIGH_FROM_HOUR = 5;
-  const LOW_FROM_HOUR = 16;
+  const LOW_FROM_HOUR = 15;
   const NIGHT_ENDS_HOUR = 9;   // in winter the coldest hour is around 8
 
   const isNumber = (v) => v !== null && v !== '' && Number.isFinite(Number(v));

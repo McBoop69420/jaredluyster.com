@@ -87,7 +87,7 @@ The 5-day forecast tints weekends and names the holidays listed in `js/holidays.
 
 ## High or low
 
-Beside the current temperature the board shows the day's high from 5 AM to 4 PM, then the overnight low
+Beside the current temperature the board shows the day's high from 5 AM to 3 PM, then the overnight low
 (the coldest hour before 9 AM, from the hourly forecast). The rule is in `js/next-extreme.js`.
 
 ## Close games
