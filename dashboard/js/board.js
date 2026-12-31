@@ -353,13 +353,8 @@ var boardRadarUp = false;   // see setBoardDry
 function renderBoardOutlook() {
   const slides = BOARD_SLIDES.filter((name) => name !== 'radar' || boardRadarUp);
   const turns = Date.now() / BOARD_OUTLOOK_ROTATE_MS;
-  // A phone has the forecasts and the radar up all the time, and one place for the
-  // words and the bird.
-  const phone = boardPhone();
-  const daily = ['word', 'bird', 'japanese'];
-  const upper = phone ? daily[Math.floor(turns) % daily.length] : slides[Math.floor(turns) % slides.length];
-  const lower = phone ? null : slides[(Math.floor(turns + 0.5) + Math.floor((slides.length - 1) / 2)) % slides.length];
-  const shown = phone ? slides.filter((name) => !daily.includes(name) || name === upper) : [upper, lower];
+  const upper = slides[Math.floor(turns) % slides.length];
+  const lower = slides[(Math.floor(turns + 0.5) + Math.floor((slides.length - 1) / 2)) % slides.length];
   // The bird's next photo and the Japanese word's next look go in as each leaves the
   // upper place, so they have loaded by the next turn, and both places show the same
   // one each time through.
@@ -367,7 +362,7 @@ function renderBoardOutlook() {
   BOARD_SLIDES.forEach((name) => {
     const slide = document.querySelector(`.board-${name}`);
     if (!slide.hidden && !slide.classList.contains('is-lower') && name !== upper) left.push(name);
-    slide.hidden = !shown.includes(name);
+    slide.hidden = name !== upper && name !== lower;
     slide.classList.toggle('is-lower', name === lower);
   });
   if (left.includes('bird')) boardBirdTurn++;

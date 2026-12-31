@@ -790,7 +790,7 @@
   .board-news    { order: 6; width: 900px; height: auto; zoom: var(--zoom-900); }
   .board-world   { order: 9; zoom: var(--zoom-1130); }
 
-  /* The outlook's slides become tiles of their own, two to a row. */
+  /* The outlook's two places sit side by side, taking turns as on the wall. */
   .board-tile.board-outlook { display: contents; }
   .board-outlook > div, .board-outlook > .is-lower {
     position: relative;
@@ -800,10 +800,8 @@
     zoom: var(--zoom-1000);
     border-bottom: 2px solid rgba(255, 255, 255, 0.06);
   }
-  .board-outlook > .board-hourly { order: 3; }
-  .board-outlook > .board-forecast { order: 4; }
-  .board-outlook > .board-radar { order: 7; }
-  .board-outlook > :is(.board-word, .board-bird, .board-japanese) { order: 8; }
+  .board-outlook > div { order: 3; height: 366px; }
+  .board-outlook > .is-lower { order: 4; }
 
   .board-news .board-body { flex: none; height: 350px; }
   .board-news.has-statement .board-statement { margin-bottom: 14px; }

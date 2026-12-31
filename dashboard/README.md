@@ -48,7 +48,7 @@ radar tiles for a day), so a screen refreshing constantly costs the upstreams on
 ## On a phone
 
 An upright phone (600px wide or less) gets the same tiles in one column that scrolls: clock, conditions,
-hourly beside 5-day, sports, headlines, radar (when wet) beside the word or bird of the day, and the wizard. Each tile is
+the two taking-turns places side by side, sports, headlines and the wizard. Each tile is
 zoomed to the screen rather than redrawn, and sports scrolls in its own window as on the wall (PHONE in `board.css`, `BOARD_PHONE` in `js/board.js`).
 
 ## No radar when it's dry
