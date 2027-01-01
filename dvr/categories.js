@@ -6,17 +6,17 @@ window.DVR_CATEGORIES = [
     "Dan Le Batard Show", "Zaslow Show 2.0", "Pablo Torre Finds Out", "Football America!",
     "Lucy Rohden", "The Stepback with Blake Griffin", "College Football Happy Hour",
     "Jomboy Media", "Secret Base", "Michael MacKelvie", "Katie Nolan", "We Got Ice", "Jack and Zo"] },
-  { key: "tv", title: "TV, movies & comedy", channels: [
-    "Taskmaster", "Saturday Night Live", "Star Wars Explained", "The Stupendous Wave",
-    "Eddy Burback"] },
-  { key: "games", title: "Games", channels: [
-    "LoadingReadyRun", "LRRMTG", "LRR Tabletop", "LGR", "Ahoy", "NakeyJakey"] },
-  { key: "tech", title: "Science & tech", channels: [
-    "William Osman", "William Osman 2", "Safety Third", "Technology Connections", "jakkuh",
-    "Michael Reeves", "Be Smart", "sn0ren", "Speeed", "DamiLee"] },
-  { key: "history", title: "History", channels: [
-    "Epic History", "UsefulCharts", "The Present Past", "History Abridged", "Dig."] },
   { key: "news", title: "News & stories", channels: [
     "Max Fisher", "Sam Ellis", "Johnny Harris", "Morning Brew", "Good Work",
     "Wendover Productions", "Climate Town", "PBS Terra", "Christophe", "Lume"] },
+  { key: "tech", title: "Science & tech", channels: [
+    "William Osman", "William Osman 2", "Safety Third", "Technology Connections", "jakkuh",
+    "Michael Reeves", "Be Smart", "sn0ren", "Speeed", "DamiLee"] },
+  { key: "games", title: "Games", channels: [
+    "LoadingReadyRun", "LRRMTG", "LRR Tabletop", "LGR", "Ahoy", "NakeyJakey"] },
+  { key: "history", title: "History", channels: [
+    "Epic History", "UsefulCharts", "The Present Past", "History Abridged", "Dig."] },
+  { key: "tv", title: "TV, movies & comedy", channels: [
+    "Taskmaster", "Saturday Night Live", "Star Wars Explained", "The Stupendous Wave",
+    "Eddy Burback"] },
 ];
