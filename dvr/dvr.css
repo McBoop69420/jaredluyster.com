@@ -169,6 +169,8 @@ span.thumb { cursor: default; }
 .show-panel h3 a:hover { color: var(--accent-text); }
 .show-panel h3 .count, h3.sub .count { color: var(--muted); font-weight: 500; font-size: .85rem; margin-left: 6px; }
 h3.sub { scroll-margin-top: 110px; }
+h4.category { font: 700 1rem var(--font-body); text-transform: uppercase; letter-spacing: .04em; margin: 30px 0 16px; padding-bottom: 6px; border-bottom: 3px solid var(--line); scroll-margin-top: 110px; }
+h4.category .count { color: var(--muted); font-weight: 500; font-size: .85rem; margin-left: 8px; }
 .head + h3.sub { margin-top: 0; }
 
 /* A show's episode list */

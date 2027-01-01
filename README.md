@@ -70,6 +70,8 @@ read-only sign-in and asks for a Cloudflare R2 write token.
 
 The queue is in release order, newest first, whenever a video was added. Dates come from the channels' feeds, or are looked up on YouTube one video at a time; a show's episodes stay in the show's own order.
 
+The page groups the queue by category (Sports, Games, History and so on), newest first within each. The list of which channel goes where is `dvr/categories.js`; a video from any other channel sits under Other.
+
 The iPhone Home Screen icon is `dvr-icon.png`, pasted into `dvr/index.html` as a data URI (iOS 27 reportedly can't load a linked one). Add it from Safari: Firefox on iPhone ignores it and makes a letter.
 
 The DVR also adds the Dan Le Batard Show's live streams to the queue by itself

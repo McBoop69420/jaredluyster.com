@@ -321,7 +321,19 @@
     }).catch(function () { flash("Couldn't save that. Try again.", true); });
   }
 
-  // YouTube: the queue. It leaves out show episodes: each show's card, under Continue watching,
+  // The queue split by category (categories.js), "Other" last, empty ones left out. Each keeps the
+  // order it was given, newest release first.
+  function byCategory(list) {
+    var groups = (window.DVR_CATEGORIES || []).concat({ key: "other", title: "Other", channels: [] })
+      .map(function (c) { return { key: c.key, title: c.title, channels: c.channels, items: [] }; });
+    list.forEach(function (item) {
+      var group = groups.filter(function (g) { return g.channels.indexOf(item.channel) >= 0; })[0];
+      (group || groups[groups.length - 1]).items.push(item);
+    });
+    return groups.filter(function (g) { return g.items.length; });
+  }
+
+  // YouTube: the queue, by category. It leaves out show episodes: each show's card, under Continue watching,
   // holds its one.
   function renderYouTube() {
     var list = unwatched().filter(function (i) { return !i.show; });
@@ -334,9 +346,12 @@
     if (!list.length) {
       sec.appendChild(h("p", { class: "empty", text: "Your queue is empty. Paste a YouTube link above, or anywhere on this page." }));
     } else {
-      var grid = h("div", { class: "grid wide" });
-      list.forEach(function (item) { grid.appendChild(ytCard(item)); });
-      sec.appendChild(grid);
+      byCategory(list).forEach(function (group) {
+        sec.appendChild(h("h4", { class: "category", id: "cat-" + group.key }, group.title, h("span", { class: "count", text: String(group.items.length) })));
+        var grid = h("div", { class: "grid wide" });
+        group.items.forEach(function (item) { grid.appendChild(ytCard(item)); });
+        sec.appendChild(grid);
+      });
     }
     var done = watched();
     if (done.length) {

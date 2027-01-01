@@ -6,6 +6,7 @@
 // middleware 404s /tests/.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import { onRequest } from "../../functions/dvr/api/[[path]].ts";
 import { addVideo, applyPatch, emptyQueue, followShow, importPlaylist, syncShows, unfollowShow, isThumbName, MAX_ITEMS, normalizePlaylist, normalizePlexPlay, normalizeQueue, parsePatch, parseYouTubeId, removeVideo } from "../../functions/dvr/_lib/dvr.ts";
@@ -732,4 +733,14 @@ test("reads the date line under a video", () => {
   assert.equal(parseDateText("Started streaming 2 hours ago", now), "2026-12-28T18:00:00.000Z");
   assert.equal(parseDateText("Scheduled for", now), "");
   assert.equal(parseDateText(undefined, now), "");
+});
+
+test("every channel the DVR follows has one category", () => {
+  const window = {};
+  new Function("window", readFileSync(new URL("../categories.js", import.meta.url), "utf8"))(window);
+  const listed = window.DVR_CATEGORIES.flatMap((c) => c.channels);
+  assert.equal(new Set(listed).size, listed.length);
+  const followed = ["Dan Le Batard Show", ...FEED_SHOWS.map((s) => s.channel)];
+  assert.deepEqual(followed.filter((c) => !listed.includes(c)), []);
+  assert.deepEqual(listed.filter((c) => !followed.includes(c)), []);
 });
