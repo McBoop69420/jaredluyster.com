@@ -113,11 +113,19 @@ export const feedUrl = (show: FeedShow): string =>
   `https://www.youtube.com/feeds/videos.xml?${show.manyShorts ? `playlist_id=UULF${show.channelId.slice(2)}` : `channel_id=${show.channelId}`}`;
 const XML_ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&apos;": "'" };
 export const LIVE_CHECK_MS = 5 * 60 * 1000;
+// Channels asked in one page load. Cloudflare's free plan lets a load make 50 requests, and a failed
+// channel is asked twice, so this stays well under half. The page loads again at once while `more`
+// says channels are still waiting, so a longer list only means more loads, each as small as this.
+export const PER_CHECK = 16;
 
-// `checkedAt` is when YouTube was last asked, so page loads in between don't ask again.
-// `sources` is which channels that check covered: adding one makes the next page load check at once.
-export type LiveSnapshot = { checkedAt: string; items: PlaylistItem[]; sources?: string };
-const SOURCES = FEED_SHOWS.map((show) => show.channelId).join(" ");
+// `checkedAt` is when YouTube was last asked anything, `seen` when each source was (by its key).
+// `more` (never saved) is set only by a load that asked YouTube: true if other sources are due too.
+export type LiveSnapshot = { checkedAt: string; items: PlaylistItem[]; seen?: Record<string, string>; more?: boolean };
+type Source = { key: string; channel: string; url: string; parse: (body: string, now: Date) => PlaylistItem[] };
+const SOURCES: Source[] = [
+  { key: "streams", channel: CHANNEL, url: `${CHANNEL_URL}/streams`, parse: parseStreams },
+  ...FEED_SHOWS.map((show) => ({ key: show.channelId, channel: show.channel, url: feedUrl(show), parse: (xml: string, now: Date) => parseFeed(xml, show, now) })),
+];
 
 // The air date in a title ("... | 12/14/26 | ...") as UTC milliseconds, or null without one.
 function airDate(title: string): number | null {
@@ -191,7 +199,8 @@ export function livePlaylist(snapshot: LiveSnapshot): Playlist {
   return { syncedAt: snapshot.checkedAt, title: CHANNEL, items: [...CATCH_UP, ...snapshot.items.slice().reverse()] };
 }
 
-// Asks YouTube again when the last answer is old. A failed or unreadable answer keeps the last one.
+// Asks YouTube about the sources last asked 5 minutes ago or more, longest ago first (a new one has
+// never been asked), up to PER_CHECK of them. One that can't be read keeps its last answer.
 export async function readLive(bucket: R2Bucket, now: Date): Promise<LiveSnapshot> {
   const obj = await bucket.get("youtube-live.json");
   let last: LiveSnapshot = { checkedAt: "", items: [] };
@@ -201,16 +210,19 @@ export async function readLive(bucket: R2Bucket, now: Date): Promise<LiveSnapsho
   } catch {
     // unreadable: check again
   }
-  if (last.sources === SOURCES && now.getTime() - (Date.parse(last.checkedAt) || 0) < LIVE_CHECK_MS) return last;
-  const found = await Promise.all([
-    check(`${CHANNEL_URL}/streams`, parseStreams),
-    ...FEED_SHOWS.map((show) =>
-      check(feedUrl(show), (xml) => parseFeed(xml, show, now))),
-  ]);
-  const items = found.flat();
-  const next = { checkedAt: now.toISOString(), items: items.length ? items : last.items, sources: SOURCES };
+  const askedAt = (s: Source) => Date.parse(last.seen?.[s.key] ?? "") || 0;
+  const due = SOURCES.filter((s) => now.getTime() - askedAt(s) >= LIVE_CHECK_MS).sort((a, b) => askedAt(a) - askedAt(b));
+  if (!due.length) return last;
+  const batch = due.slice(0, PER_CHECK);
+  const found = new Map(await Promise.all(batch.map(async (s) => [s.key, await check(s.url, (body) => s.parse(body, now))] as const)));
+  const items = SOURCES.flatMap((s) => found.get(s.key) ?? last.items.filter((i) => i.channel === s.channel));
+  const seen = Object.fromEntries(SOURCES.flatMap((s) => {
+    const at = found.has(s.key) ? now.toISOString() : last.seen?.[s.key];
+    return at ? [[s.key, at]] : [];
+  }));
+  const next: LiveSnapshot = { checkedAt: now.toISOString(), items, seen };
   await bucket.put("youtube-live.json", JSON.stringify(next), { httpMetadata: { contentType: "application/json" } });
-  return next;
+  return { ...next, more: due.length > batch.length };
 }
 
 // The day in the line under a video's title: "Sep 11, 2025", "Premiered Dec 12, 2026", "Streamed live on
@@ -252,9 +264,9 @@ export async function releaseDate(id: string, now: Date): Promise<string> {
   }
 }
 
-// One source's shows, or none if it can't be read. With this many channels one request now and then
+// One source's shows, or null if it can't be read. With this many channels one request now and then
 // fails, so a failed one is asked once more rather than leaving that channel out until the next check.
-async function check(url: string, parse: (body: string) => PlaylistItem[]): Promise<PlaylistItem[]> {
+async function check(url: string, parse: (body: string) => PlaylistItem[]): Promise<PlaylistItem[] | null> {
   for (const timeout of [5000, 3000]) {
     try {
       const res = await fetch(url, {
@@ -267,5 +279,5 @@ async function check(url: string, parse: (body: string) => PlaylistItem[]): Prom
       console.warn(`dvr show check failed: ${(e as Error).message}`);
     }
   }
-  return [];
+  return null;
 }

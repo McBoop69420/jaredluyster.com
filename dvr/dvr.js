@@ -67,6 +67,7 @@
     });
   }
 
+  var MAX_ROUNDS = 12; // requests in a row, so a server that always says "more" can't loop the page
   function load() {
     return api("state").then(function (data) {
       state.queue = data.queue || { items: [] };
@@ -76,6 +77,7 @@
       state.plexPlay = Array.isArray(data.plexPlay) ? data.plexPlay : [];
       statusEl.textContent = "";
       render();
+      if (data.more) lookForNew(MAX_ROUNDS);
     }).catch(function (err) {
       if (err.status === 401) statusEl.textContent = "Your sign-in has expired. Reload the page to sign in again.";
       else if (err.status === 403) statusEl.textContent = "This account doesn't have access to the DVR.";
@@ -1153,18 +1155,24 @@
 
   // An open page also looks for new videos (a show going live) without a reload. It redraws only
   // when there is one (or a release date came in), and leaves things alone while something is playing.
-  setInterval(function () {
+  // The server checks a few channels per request, so while it says there are `more` this asks again.
+  function lookForNew(rounds) {
     if (document.visibilityState !== "visible" || playing || plexNow) return;
+    var before = state.queue;
     api("state").then(function (data) {
       if (playing || plexNow || !data.queue) return;
-      if (data.queue.items.every(function (i) {
+      // A queue changed here meanwhile (Watched pressed) is newer than this answer.
+      if (state.queue === before && !data.queue.items.every(function (i) {
         var have = queueItem(i.id);
         return have && have.published === i.published;
-      })) return;
-      state.queue = data.queue;
-      render();
+      })) {
+        state.queue = data.queue;
+        render();
+      }
+      if (data.more && rounds > 1) lookForNew(rounds - 1);
     }).catch(function () { /* the next check tries again */ });
-  }, 2 * 60 * 1000);
+  }
+  setInterval(function () { lookForNew(MAX_ROUNDS); }, 2 * 60 * 1000);
 
   load();
 })();

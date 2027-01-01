@@ -73,7 +73,8 @@ The queue is in release order, newest first, whenever a video was added. Dates c
 The DVR also adds the Dan Le Batard Show's live streams to the queue by itself
 (`functions/dvr/_lib/live.ts`): when the page loads, and every 2 minutes while it stays open, it checks the channel's Streams tab (at most
 every 5 minutes) and takes in the one on air and any finished
-since December 14, 2026.
+since December 14, 2026. One request checks at most 16 channels (`PER_CHECK`), and the page asks again at once until
+all are done: Cloudflare's free plan allows 50 requests per load, and this way the channel list can keep growing.
 It does the same with Zaslow Show 2.0's full episodes ("FULL SHOW" or "PART ONE"/"TWO" uploads
 on that show's own channel, read from its public feed; each one waits until 5:30 PM Eastern on the
 day it's uploaded), and with Pablo Torre Finds Out's (every

@@ -15,7 +15,8 @@
 //
 //   GET    state          the queue, the latest Plex snapshot (or null), the YouTube playlist's
 //                         sync status (or null), the show catalog, the Plex servers that play
-//                         here (machine ids only), and who is signed in. New
+//                         here (machine ids only), who is signed in, and `more`: true while
+//                         some channels still wait to be checked (load again at once). New
 //                         videos in the playlist snapshot, new Dan Le Batard live shows (live.ts),
 //                         and followed shows' next episodes are taken into the queue here.
 //   POST   queue          add a video: {"url": "<any YouTube link>"}; a repeat moves it to the top
@@ -127,14 +128,14 @@ export const onRequest = async (context: Context): Promise<Response> => {
       // New playlist videos, live shows or a show's next episode: take them in (a clash leaves it for next load).
       queue = (await mutate(bucket, catchUp)) ?? queue;
     }
-    const need = live.checkedAt === loadedAt.toISOString() ? [] : undated(queue).slice(0, MAX_DATES);
+    const need = live.more === undefined ? undated(queue).slice(0, MAX_DATES) : [];
     if (need.length) {
       const dates = new Map(await Promise.all(need.map(async (id) => [id, await releaseDate(id, loadedAt)] as const)));
       queue = (await mutate(bucket, (q) => setPublished(q, dates))) ?? queue;
     }
     const youtube = playlist ? { title: playlist.title, syncedAt: playlist.syncedAt, count: playlist.items.length } : null;
     const plexPlay = play.map((s) => s.machineId);
-    return json({ queue, plex, playlist: youtube, shows: catalogView(SHOWS), plexPlay, email });
+    return json({ queue, plex, playlist: youtube, shows: catalogView(SHOWS), plexPlay, email, more: !!live.more });
   }
 
   if (seg.length === 1 && seg[0] === "queue") {

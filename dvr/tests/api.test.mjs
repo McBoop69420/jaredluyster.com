@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { onRequest } from "../../functions/dvr/api/[[path]].ts";
 import { addVideo, applyPatch, emptyQueue, followShow, importPlaylist, syncShows, unfollowShow, isThumbName, MAX_ITEMS, normalizePlaylist, normalizePlexPlay, normalizeQueue, parsePatch, parseYouTubeId, removeVideo } from "../../functions/dvr/_lib/dvr.ts";
 import { SHOWS } from "../../functions/dvr/_lib/shows.ts";
-import { CATCH_UP, parseDateText, parseStreams, parseFeed, feedUrl, readLive, FEED_SHOWS, PABLO, TASKMASTER, SNL, ZASLOW } from "../../functions/dvr/_lib/live.ts";
+import { CATCH_UP, parseDateText, parseStreams, parseFeed, feedUrl, readLive, PER_CHECK, LIVE_CHECK_MS, FEED_SHOWS, PABLO, TASKMASTER, SNL, ZASLOW } from "../../functions/dvr/_lib/live.ts";
 import { describe, describeEp, parseDropout } from "../../scripts/dvr-show-catalog.mjs";
 
 function fakeR2() {
@@ -453,6 +453,16 @@ test("show catalog: titles read right, ids unique", () => {
   }
 });
 
+// Checks every channel, as the page does: again while there are more.
+const SOURCE_COUNT = 1 + FEED_SHOWS.length;
+async function readAll(bucket, now) {
+  for (let n = 0; n < 50; n++) {
+    const live = await readLive(bucket, now);
+    if (!live.more) return live;
+  }
+  throw new Error("never done");
+}
+
 // One Streams tab entry, in the order YouTube writes its parts.
 const stream = (id, title, badge) =>
   `{"lockupViewModel":{"contentImage":{${badge}},"metadata":{"lockupMetadataViewModel":{"title":{"content":${JSON.stringify(title)}}}},"contentId":"${id}"}}`;
@@ -483,9 +493,13 @@ test("loading the DVR adds live shows, newest first, and a removed one stays rem
   const first = await (await call(e, "state")).json();
   assert.deepEqual(first.queue.items.map((i) => i.id), ["onairaaaaaa", "finished001", "finished002"]);
   await call(e, "queue/onairaaaaaa", { method: "DELETE" });
-  const again = await (await call(e, "state")).json();
+  assert.equal(first.more, true);
+  let again = first;
+  while (again.more) again = await (await call(e, "state")).json();
+  again = await (await call(e, "state")).json();
+  assert.equal(again.more, false);
   assert.deepEqual(again.queue.items.map((i) => i.id), ["finished001", "finished002"]);
-  assert.equal(asked, 1 + FEED_SHOWS.length); // one ask per source; the second load is within the 5 minutes
+  assert.equal(asked, SOURCE_COUNT); // one ask per source; the last load is within the 5 minutes
 });
 
 test("a channel added since the last check is asked for right away, not after 5 minutes", async () => {
@@ -493,13 +507,45 @@ test("a channel added since the last check is asked for right away, not after 5 
   globalThis.fetch = async () => { asked++; return new Response("<feed></feed>"); };
   const bucket = fakeR2();
   const now = new Date("2026-12-28T22:30:00Z");
-  const saved = (sources) => bucket.put("youtube-live.json", JSON.stringify({ checkedAt: now.toISOString(), items: [], sources }));
-  await saved("UCanolderlistofchannels0");
-  const next = await readLive(bucket, now);
-  assert.equal(asked, 1 + FEED_SHOWS.length);
-  await saved(next.sources);
+  await readAll(bucket, now);
+  assert.equal(asked, SOURCE_COUNT);
   await readLive(bucket, now);
-  assert.equal(asked, 1 + FEED_SHOWS.length, "the same channels wait for the 5 minutes");
+  assert.equal(asked, SOURCE_COUNT, "the same channels wait for the 5 minutes");
+  const live = JSON.parse(bucket.store.get("youtube-live.json").text);
+  delete live.seen[ZASLOW.channelId];
+  await bucket.put("youtube-live.json", JSON.stringify(live));
+  await readLive(bucket, now);
+  assert.equal(asked, SOURCE_COUNT + 1, "only the new one is asked");
+});
+
+test("one load never nears Cloudflare's 50 requests, and every channel gets its turn", async () => {
+  let urls = [];
+  globalThis.fetch = async (url) => { urls.push(String(url)); return new Response("", { status: 500 }); };
+  const bucket = fakeR2();
+  const now = new Date("2026-12-28T22:30:00Z");
+  const all = new Set();
+  let live, loads = 0;
+  do {
+    urls = [];
+    live = await readLive(bucket, now);
+    assert.ok(urls.length <= 2 * PER_CHECK && urls.length < 40, `${urls.length} requests`); // every one failing, so asked twice
+    urls.forEach((u) => all.add(u));
+    loads++;
+  } while (live.more && loads < 50);
+  assert.equal(all.size, SOURCE_COUNT);
+  assert.equal(loads, Math.ceil(SOURCE_COUNT / PER_CHECK));
+});
+
+test("a channel that can't be read keeps its last answer, and so do the ones not asked this time", async () => {
+  const url = feedUrl(ZASLOW);
+  const feed = "<feed>" + entry("zasfull0001", "12/15 FULL SHOW - Heat", "2026-12-15T19:00:00+00:00") + "</feed>";
+  globalThis.fetch = async (u) => new Response(u === url ? feed : "<feed></feed>");
+  const bucket = fakeR2();
+  const now = new Date("2026-12-28T22:30:00Z");
+  assert.deepEqual((await readAll(bucket, now)).items.map((i) => i.id), ["zasfull0001"]);
+  globalThis.fetch = async () => { throw new Error("offline"); };
+  const later = new Date(now.getTime() + LIVE_CHECK_MS);
+  assert.deepEqual((await readAll(bucket, later)).items.map((i) => i.id), ["zasfull0001"]);
 });
 
 test("a channel whose request fails once is asked again right away", async () => {
@@ -509,7 +555,7 @@ test("a channel whose request fails once is asked again right away", async () =>
     if (u !== url) return new Response("<feed></feed>");
     return ++asked === 1 ? new Response("", { status: 500 }) : new Response("<feed>" + entry("climate0001", "A video", "2026-12-16T18:00:00+00:00") + "</feed>");
   };
-  const live = await readLive(fakeR2(), new Date("2026-12-28T22:30:00Z"));
+  const live = await readAll(fakeR2(), new Date("2026-12-28T22:30:00Z"));
   assert.deepEqual(live.items.map((i) => i.id), ["climate0001"]);
   assert.equal(asked, 2);
 });
@@ -657,7 +703,7 @@ test("release dates: from the feeds, looked up for the rest, a stand-in date rep
   assert.equal(added.item.published, "2025-09-11T17:00:00.000Z");
 
   // Videos from before dates were kept, on a load that doesn't also check the channels.
-  await call(e, "state");
+  while ((await (await call(e, "state")).json()).more);
   const live = JSON.parse(bucket.store.get("youtube-live.json").text);
   live.items = [{ id: "feedvideo01", title: "F", channel: "", channelUrl: "", embeddable: true, addedAt: "", duration: 0, published: "2026-12-18T19:00:00.000Z" }];
   bucket.store.set("youtube-live.json", { text: JSON.stringify(live), etag: "y" });
