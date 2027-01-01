@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>DVR</title>
+<!-- A doorway to dvr.jaredluyster.com for an iPhone's Home Screen. Added from the DVR itself the icon
+     is only a letter, most likely because that host is behind a sign-in; this page is public. Once it
+     has loaded, its address becomes /tv/?open, which is what the Home Screen saves, and that address
+     goes straight to the DVR. -->
+<link rel="icon" type="image/png" href="/dvr-icon.png" sizes="180x180" />
+<link rel="apple-touch-icon" href="/dvr-icon.png" sizes="180x180" />
+<meta name="apple-mobile-web-app-title" content="DVR" />
+<script>
+  if (location.search === "?open" || navigator.standalone) location.replace("https://dvr.jaredluyster.com/");
+  else window.addEventListener("load", function () { history.replaceState(null, "", "/tv/?open"); });
+</script>
+<style>
+  body { margin: 0; padding: 48px 24px; background: #9e3a30; color: #f6e7c8; font: 18px/1.5 -apple-system, sans-serif; text-align: center; }
+  img { width: 140px; height: 140px; border-radius: 30px; border: 3px solid #f6e7c8; }
+  ol { max-width: 20em; margin: 24px auto; padding-left: 1.4em; text-align: left; }
+  a { color: inherit; font-weight: 700; }
+</style>
+</head>
+<body>
+<img src="/dvr-icon.png" alt="" />
+<h1>DVR</h1>
+<ol>
+  <li>Tap Share, then Add to Home Screen.</li>
+  <li>Turn off Open as Web App.</li>
+  <li>Tap Add.</li>
+</ol>
+<p><a href="https://dvr.jaredluyster.com/">Open the DVR</a></p>
+</body>
+</html>
