@@ -229,7 +229,6 @@
     ['果物', 'くだもの', 'kudamono', 'fruit'],
     ['塩', 'しお', 'shio', 'salt'],
     ['砂糖', 'さとう', 'satō', 'sugar'],
-    ['寿司', 'すし', 'sushi', 'sushi'],
     ['お菓子', 'おかし', 'okashi', 'sweets; snacks'],
     ['朝ご飯', 'あさごはん', 'asagohan', 'breakfast'],
     ['晩ご飯', 'ばんごはん', 'bangohan', 'dinner'],
@@ -487,7 +486,7 @@
   // in it, and some come round more often, so that over time each glyph is on the board
   // about as often as it is used.
   const JAPANESE_DAYS = 730;
-  const JAPANESE_MOST = 12;   // times a word may come round in that
+  const JAPANESE_MOST = 11;   // times a word may come round in that
 
   function japaneseCalendar() {
     const glyphs = Object.keys(KANA_USE);
