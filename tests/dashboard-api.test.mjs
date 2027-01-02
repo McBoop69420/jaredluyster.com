@@ -216,6 +216,21 @@ const story = (title, hoursAgo = 1, extra = {}) =>
   ({ title, pubDate: new Date(NOW - hoursAgo * 3600e3).toISOString(), source: "", ...extra });
 const titles = (items) => items.map((i) => i.title);
 
+test("a statewide outlet's stories are local when they mention Kentucky, and national when not", async () => {
+  const item = (title, summary = "") =>
+    `<item><title>${title}</title><description>${summary}</description><pubDate>${new Date().toUTCString()}</pubDate></item>`;
+  espn.__setFetchForTests(fakeFetch([
+    ["kentuckylantern.com", () => new Response(`<rss>${item("House passes school funding bill", "FRANKFORT lawmakers voted Friday.")}`
+      + `${item("Senate passes budget bill", "The post Senate passes budget bill appeared first on Kentucky Lantern.")}</rss>`)],
+    ["thehill.com", () => new Response(`<rss>${item("Budget bill passes Senate")}</rss>`)],
+  ]));
+  const news = await espn.produceNews({ query: { city: "Lexington", state: "KY", stateFull: "Kentucky" } });
+  const board = (label) => news.board.items.filter((i) => i.label === label).map((i) => i.title);
+  assert.deepEqual(board("Local"), ["House passes school funding bill"]);
+  assert.equal(board("Big news").length, 1);
+  assert.match(board("Big news")[0], /budget bill/i);
+});
+
 test("board local news is useful things nearby, not crime, crashes or funerals", () => {
   assert.deepEqual(titles(picks.pickLocal([
     story("Harrodsburg 18-year-old accused of shooting, killing teen"),

@@ -60,7 +60,8 @@ radar isn't shown. With the first frame that shows some, it takes turns with the
 ## Headlines
 
 One story at a time, in full, 12 seconds each. Nothing over 12 hours old. `_lib/board-news.mjs` picks them: useful local news
-(no crime, crashes or funerals) and Kentucky state news, national and world stories that more than one outlet is running (no crime),
+(no crime, crashes or funerals) and Kentucky state news (WUKY, Kentucky Today and Kentucky Lantern stories that don't mention Kentucky count as national),
+national and world stories that more than one outlet is running (no crime),
 ESPN and BBC Sport stories about the followed teams (no fan sites), AI and cybersecurity stories (no consumer tech), and science and games. The word lists and the team
 list are at the top of that file; a team added to the sports tile needs adding there too.
 

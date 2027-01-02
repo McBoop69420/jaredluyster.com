@@ -1175,23 +1175,35 @@ const LOCAL_STATIONS = {
     { id: 'fox56', name: 'FOX 56', url: 'https://fox56news.com/news/local/feed/' },
     { id: 'weku',  name: 'WEKU',   url: 'https://www.weku.org/news.rss' },
     { id: 'uknow', name: 'UKNow',  url: 'https://uknow.uky.edu/rss.xml' },
-    // `state`: also carries national stories, so only the ones naming Kentucky count.
+    // `state`: also carries national stories. The ones about Kentucky are local; the rest are national.
     { id: 'wuky',    name: 'WUKY',             url: 'https://www.wuky.org/news.rss', state: true },
     { id: 'kytoday', name: 'Kentucky Today',   url: 'https://www.kentuckytoday.com/search/?f=rss&t=article&l=25&s=start_time&sd=desc', state: true },
     { id: 'lantern', name: 'Kentucky Lantern', url: 'https://kentuckylantern.com/feed/', state: true },
   ],
 };
 
-// Everything recent from each station; the board picks the useful ones.
+// The headline or the summary says so. A feed's own name, and the "appeared first on"
+// line some add under the summary, don't count.
+function aboutKentucky(item, outlet) {
+  const summary = String(item.description || '').replace(/The post\b.*$/s, '').replaceAll(outlet, '');
+  // Any case: datelines are often all capitals.
+  return new RegExp(NAMES_KENTUCKY.source, 'i').test(`${item.title} ${summary}`);
+}
+
+// Everything recent from each station, split into local and national; the board picks from both.
 async function fetchStationNews(stations) {
   const results = await fetchRssFeeds(stations, {
     itemsPerFeed: (feed) => feed.state ? 25 : 40,
     transform: (feed, items) => items
-      .filter((item) => !LOCAL_NEWS_NOISE.test(item.title) && (!feed.state || NAMES_KENTUCKY.test(item.title)))
+      .filter((item) => !LOCAL_NEWS_NOISE.test(item.title))
       .sort(newestFirst)
-      .map((item) => ({ ...item, source: feed.name, state: Boolean(feed.state) }))
+      .map((item) => ({ ...item, source: feed.name, state: Boolean(feed.state), national: Boolean(feed.state) && !aboutKentucky(item, feed.name) }))
   });
-  return Object.values(results).map((feed) => feed.items);
+  const feeds = Object.values(results);
+  return {
+    local: feeds.map((feed) => feed.items.filter((item) => !item.national)),
+    national: feeds.map((feed) => ({ name: feed.name, items: feed.items.filter((item) => item.national) })),
+  };
 }
 
 // Sources only the board's headlines use (board-news.mjs). A Worker on the free plan gets 50
@@ -1268,14 +1280,14 @@ export async function produceNews(snapshot) {
         .sort(newestFirst)
       : items
   };
-  const [results, stationLists, extra, teamNews] = await Promise.all([
+  const [results, stationNews, extra, teamNews] = await Promise.all([
     fetchRssFeeds(feeds, options),
-    stations ? fetchStationNews(stations) : [],
+    stations ? fetchStationNews(stations) : { local: [], national: [] },
     fetchRssFeeds([...BOARD_FEEDS, ...TEAM_SITES], { itemsPerFeed: 30 }),
     fetchTeamNews(),
   ]);
   // The latest few from each station, so one that posts a lot doesn't fill the list.
-  const stationItems = stationLists.flatMap((items) => items.slice(0, 3)).sort(newestFirst).slice(0, 8);
+  const stationItems = stationNews.local.flatMap((items) => items.slice(0, 3)).sort(newestFirst).slice(0, 8);
   const topItems = results.top.items;
   const nprItems = results.national.items;
   if (topItems.length) results.national = { name: 'National Headlines', items: [...topItems].sort(newestFirst).slice(0, 8) };
@@ -1284,7 +1296,7 @@ export async function produceNews(snapshot) {
   else if (stations) Object.assign(results, await fetchRssFeeds([googleLocal], options));
 
   const now = Date.now();
-  const localItems = stationItems.length ? stationLists.flat() : results.local?.items || [];
+  const localItems = stationItems.length ? stationNews.local.flat() : results.local?.items || [];
   results.board = {
     name: 'Board',
     items: interleave([
@@ -1294,6 +1306,7 @@ export async function produceNews(snapshot) {
         { name: 'NPR', items: nprItems },
         { name: 'CBS News', items: extra.cbs.items },
         ...['bbc', 'abc', 'nbc', 'pbs', 'hill', 'aljazeera'].map((id) => extra[id]),
+        ...stationNews.national,
       ], now) },
       { label: 'Teams', items: pickTeams(teamNews, now, TEAM_SITES.map((site) => ({ ...site, items: extra[site.id].items }))) },
       { label: 'Tech', items: pickTopics([
