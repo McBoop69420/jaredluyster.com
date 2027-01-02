@@ -52,6 +52,9 @@ const CONSUMER_TECH = /\b(iphones?|ipads?|ios \d+|android|smartphones?|galaxy (s
 const SECURITY = /\b(cyber\w*|hack\w*|breach\w*|malware|ransomware|phishing|spyware|vulnerabilit\w*|flaws?|zero[- ]days?|security)\b/i;
 const consumerTech = (title) => CONSUMER_TECH.test(title) && !SECURITY.test(title);
 
+// Human interest: none of it, local or national.
+const HUMAN_INTEREST = /\b(heartwarming|heartfelt|inspir(es?|ed|ing|ation\w*)|hero(es|ic)?|good samaritan|beloved|surpris(es|ed) (with|by)|reunit\w*|birthday|turns 1\d\d|miracle|against all odds|to honou?r|in (his|her|their) (honou?r|memory)|gives? back|kindness|dreams?|journey|passion|meet the|(shares?|sharing) (\w+ )?(story|stories|hopes|memories)|hopes for|first baby|back to life|goes viral)\b/i;
+
 const STOP_WORDS = new Set(('a an and are as at be been but by for from had has have he her his how in into is it its more new '
   + 'no not now of off on or our out over said say says she than that the their them they this to up us was we were what when '
   + 'where who why will with you your after about against amid before between could during first former just may one two three '
@@ -79,15 +82,14 @@ function dedupe(items) {
 // Useful things first, nearest first, then state news (`item.state`, from the statewide outlets).
 export function pickLocal(items, now, limit = 6) {
   const kept = items
-    .filter((item) => recent(item, now) && !NOT_NEWS.test(item.title))
+    .filter((item) => recent(item, now) && !NOT_NEWS.test(item.title) && !HUMAN_INTEREST.test(item.title))
     .filter((item) => !LOCAL_DROP.test(item.title) || ROAD_SHUT.test(item.title))
     .filter((item) => NEARBY.test(item.title) || !FAR.test(item.title))
     .map((item) => ({ item, near: NEARBY.test(item.title) ? 1 : 0, useful: LOCAL_USEFUL.test(item.title) ? 2 : item.state ? 1 : 0 }))
     .sort((a, b) => (b.near + b.useful) - (a.near + a.useful) || newest(a.item, b.item));
   const useful = kept.filter((entry) => entry.useful);
-  // On a slow day, other news from around town rather than an empty section.
-  const rest = kept.filter((entry) => !entry.useful && entry.near);
-  return dedupe([...useful, ...rest.slice(0, Math.max(0, 3 - useful.length))].map((entry) => entry.item)).slice(0, limit);
+  // A slow day leaves the section short or empty: filling it would let in human interest.
+  return dedupe(useful.map((entry) => entry.item)).slice(0, limit);
 }
 
 function words(title) {
@@ -104,7 +106,7 @@ export function pickBig(outlets, now, limit = 5) {
   for (const { name, items } of outlets) {
     for (const raw of items) {
       const item = { ...raw, title: cleanTitle(raw), source: raw.source && name === 'Google' ? raw.source : name };
-      if (!recent(item, now) || NOT_NEWS.test(item.title) || consumerTech(item.title)) continue;
+      if (!recent(item, now) || NOT_NEWS.test(item.title) || HUMAN_INTEREST.test(item.title) || consumerTech(item.title)) continue;
       const own = words(item.title);
       const group = groups.find((g) => [...own].filter((word) => g.words.has(word)).length >= 2);
       if (group) {

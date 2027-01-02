@@ -243,6 +243,16 @@ test("board local news is useful things nearby, not crime, crashes or funerals",
   ], NOW)), ["Lexington Public Library shows free movies over winter break", "I-75 lanes closed after crash near Georgetown"]);
 });
 
+test("board headlines have no human interest stories, even on a slow day", () => {
+  assert.deepEqual(picks.pickLocal([
+    story("Residents share hopes for Lexington in 2027"),
+    story("Son runs 61 miles to honor his mother", 1, { state: true }),
+    story("Lexington man collects old bottle caps"),
+  ], NOW), []);
+  const items = [story("Heartwarming reunion at the airport"), story("Senate passes budget bill")];
+  assert.deepEqual(titles(picks.pickBig([{ name: "NPR", items }], NOW)), ["Senate passes budget bill"]);
+});
+
 test("board local news puts state news after useful things nearby, without commentary", () => {
   assert.deepEqual(titles(picks.pickLocal([
     story("Kentucky lawmakers plan to tackle data centers", 1, { state: true }),
