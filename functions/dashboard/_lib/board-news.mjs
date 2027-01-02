@@ -3,7 +3,8 @@
 // picking over items already fetched (espn-news.mjs does the fetching), so it is easy to test.
 
 const HOUR = 60 * 60 * 1000;
-// Nothing older than this goes up, even if a section is short or empty for a while.
+// Nothing older than this goes up, even if a section is short or empty for a while. Government
+// sources post a few times a week, so their items carry their own, longer `hours`.
 const MAX_AGE_HOURS = 12;
 
 // ESPN team news. `path` and `id` are ESPN's; the teams are the ones the sports tile follows
@@ -62,7 +63,7 @@ const STOP_WORDS = new Set(('a an and are as at be been but by for from had has 
 
 const time = (item) => Date.parse(item.pubDate) || 0;
 const newest = (a, b) => time(b) - time(a);
-const recent = (item, now) => time(item) >= now - MAX_AGE_HOURS * HOUR && time(item) < now + HOUR;
+const recent = (item, now) => time(item) >= now - (item.hours || MAX_AGE_HOURS) * HOUR && time(item) < now + HOUR;
 
 // Google News titles end " - Publisher".
 export function cleanTitle(item) {
@@ -82,10 +83,12 @@ function dedupe(items) {
 // Useful things first, nearest first, then state news (`item.state`, from the statewide outlets).
 export function pickLocal(items, now, limit = 6) {
   const kept = items
-    .filter((item) => recent(item, now) && !NOT_NEWS.test(item.title) && !HUMAN_INTEREST.test(item.title))
-    .filter((item) => !LOCAL_DROP.test(item.title) || ROAD_SHUT.test(item.title))
-    .filter((item) => NEARBY.test(item.title) || !FAR.test(item.title))
-    .map((item) => ({ item, near: NEARBY.test(item.title) ? 1 : 0, useful: LOCAL_USEFUL.test(item.title) ? 2 : item.state ? 1 : 0 }))
+    .filter((item) => recent(item, now) && !HUMAN_INTEREST.test(item.title))
+    // Government sources skip the rest: their headlines often end in a question, or mention police budgets.
+    .filter((item) => item.government || !NOT_NEWS.test(item.title))
+    .filter((item) => item.government || !LOCAL_DROP.test(item.title) || ROAD_SHUT.test(item.title))
+    .filter((item) => item.government || NEARBY.test(item.title) || !FAR.test(item.title))
+    .map((item) => ({ item, near: item.lexington || NEARBY.test(item.title) ? 1 : 0, useful: item.government || LOCAL_USEFUL.test(item.title) ? 2 : item.state ? 1 : 0 }))
     .sort((a, b) => (b.near + b.useful) - (a.near + a.useful) || newest(a.item, b.item));
   const useful = kept.filter((entry) => entry.useful);
   // A slow day leaves the section short or empty: filling it would let in human interest.
@@ -182,8 +185,8 @@ export function interleave(sections) {
   for (let i = 0; i < longest; i++) {
     for (const { label, items } of sections) {
       if (items[i]) {
-        const { title, source, pubDate } = items[i];
-        out.push({ label: items[i].label || label, title: cleanTitle(items[i]), source, pubDate });
+        const { title, source, pubDate, dateOnly } = items[i];
+        out.push({ label: items[i].label || label, title: cleanTitle(items[i]), source, pubDate, ...(dateOnly && { dateOnly }) });
       }
     }
   }

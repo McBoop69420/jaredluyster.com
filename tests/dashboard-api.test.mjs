@@ -253,6 +253,22 @@ test("board headlines have no human interest stories, even on a slow day", () =>
   assert.deepEqual(titles(picks.pickBig([{ name: "NPR", items }], NOW)), ["Senate passes budget bill"]);
 });
 
+test("government news stays up two days, questions and police budgets included", () => {
+  const gov = { government: true, hours: 48, state: true };
+  assert.deepEqual(titles(picks.pickLocal([
+    story("Council weighs police budget. What's next?", 40, { ...gov, lexington: true }),
+    story("Housing reform highlighted during committee meeting", 20, gov),
+    story("Council rejects zone change", 60, gov),
+    story("Lexington road construction starts", 20),
+  ], NOW)), ["Council weighs police budget. What's next?", "Housing reform highlighted during committee meeting"]);
+});
+
+test("the legislature's releases are read from its page", () => {
+  const post = (title, day) => `<h2 class="blog-post-title">${title}</h2>\n<p class="blog-post-meta"><time datetime="${day}">x</time></p>`;
+  assert.deepEqual(espn.parseLrcReleases(`<!-- ${post("Draft", "2027-01-01")} -->${post("Lawmakers to\n convene", "2026-12-21")}`),
+    [{ title: "Lawmakers to convene", pubDate: "2026-12-21T12:00:00Z", dateOnly: true }]);
+});
+
 test("board local news puts state news after useful things nearby, without commentary", () => {
   assert.deepEqual(titles(picks.pickLocal([
     story("Kentucky lawmakers plan to tackle data centers", 1, { state: true }),

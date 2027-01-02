@@ -59,7 +59,8 @@ radar isn't shown. With the first frame that shows some, it takes turns with the
 
 ## Headlines
 
-One story at a time, in full, 12 seconds each. Nothing over 12 hours old. `_lib/board-news.mjs` picks them: useful local news
+One story at a time, in full, 12 seconds each. Nothing over 12 hours old, except CivicLex and the
+Kentucky Legislature's news releases, which stay up two days. `_lib/board-news.mjs` picks them: useful local news
 (no crime, crashes, funerals or human interest) and Kentucky state news (WUKY, Kentucky Today and Kentucky Lantern stories that don't mention Kentucky count as national),
 national and world stories that more than one outlet is running (no crime),
 ESPN and BBC Sport stories about the followed teams (no fan sites), AI and cybersecurity stories (no consumer tech), and science and games. The word lists and the team

@@ -622,12 +622,14 @@ function renderBoardWorld() {
   TinyWorld.draw(canvas.getContext('2d'), s, boardWorld.frame++, boardWorld.snow, TinyWorld.WIDE);
 }
 
-function boardNewsTime(pubDate) {
+function boardNewsTime(pubDate, dateOnly) {
   const date = new Date(pubDate);
   if (Number.isNaN(date.getTime())) return '';
   // A bare time would make yesterday's story look like today's.
   const now = new Date();
   if (date.toDateString() === now.toDateString()) {
+    // Some sources give a day but no time.
+    if (dateOnly) return 'Today';
     return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   }
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
@@ -720,7 +722,7 @@ function drawBoardStory() {
   boardSet('.board-news .board-pin', boardTag(story.label));
   boardSet('.board-news .board-body', `
     <div class="board-story"><div class="board-story-paper">
-      <div class="board-story-meta"><b>${boardEscape(story.source)}</b><span>${boardEscape(boardNewsTime(story.pubDate))}</span></div>
+      <div class="board-story-meta"><b>${boardEscape(story.source)}</b><span>${boardEscape(boardNewsTime(story.pubDate, story.dateOnly))}</span></div>
       <div class="board-story-title">${boardEscape(story.title)}</div>
     </div></div>`);
   fitBoardStory(body);

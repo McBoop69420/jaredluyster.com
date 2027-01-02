@@ -839,7 +839,7 @@ async function fetchRssFeeds(feeds, { itemsPerFeed = 8, transform } = {}) {
       }
       const limit = typeof itemsPerFeed === 'function' ? itemsPerFeed(feed) : itemsPerFeed;
       const xml = await fetchText(feed.url);
-      const parsed = parseRSSItems(xml, limit);
+      const parsed = (feed.parse || parseRSSItems)(xml, limit);
       const items = typeof transform === 'function' ? transform(feed, parsed) : parsed;
       if (items.length > 0) {
         rememberRssItems(feed.url, items);
@@ -1190,6 +1190,36 @@ function aboutKentucky(item, outlet) {
   return new RegExp(NAMES_KENTUCKY.source, 'i').test(`${item.title} ${summary}`);
 }
 
+// Government news, by "city, state", for the board only. Each post stays up two days.
+const GOVERNMENT_HOURS = 48;
+const LOCAL_GOVERNMENT = {
+  'lexington, ky': [
+    { id: 'civiclex', name: 'CivicLex', url: 'https://news.civiclex.org/latest/rss/', lexington: true },
+    // A web page, not a feed.
+    { id: 'lrc', name: 'Kentucky Legislature', url: 'https://apps.legislature.ky.gov/publicservices/pio/release.html', parse: parseLrcReleases },
+  ],
+};
+
+// The Legislative Research Commission's releases. They are dated but not timed.
+export function parseLrcReleases(html, max = 8) {
+  const re = /<h2 class="blog-post-title">([\s\S]*?)<\/h2>[\s\S]*?<time datetime="(\d{4}-\d\d-\d\d)"/g;
+  return [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(re)].slice(0, max).map(([, title, day]) => ({
+    title: decodeBasicEntities(stripHtml(title)).replace(/\s+/g, ' ').trim(),
+    pubDate: `${day}T12:00:00Z`,
+    dateOnly: true,
+  }));
+}
+
+async function fetchGovernmentNews(feeds) {
+  const results = await fetchRssFeeds(feeds, {
+    transform: (feed, items) => items.map((item) => ({
+      ...item, source: feed.name, government: true, lexington: Boolean(feed.lexington), state: true, hours: GOVERNMENT_HOURS,
+    })),
+  });
+  // Two apiece, so they don't crowd out the stations.
+  return Object.values(results).flatMap((feed) => [...feed.items].sort(newestFirst).slice(0, 2));
+}
+
 // Everything recent from each station, split into local and national; the board picks from both.
 async function fetchStationNews(stations) {
   const results = await fetchRssFeeds(stations, {
@@ -1207,7 +1237,7 @@ async function fetchStationNews(stations) {
 }
 
 // Sources only the board's headlines use (board-news.mjs). A Worker on the free plan gets 50
-// fetches a request, and /news makes about 43: take one out before adding another.
+// fetches a request, and /news makes about 45: take one out before adding another.
 const BOARD_FEEDS = [
   { id: 'cbs',       name: 'CBS News',     url: 'https://www.cbsnews.com/latest/rss/main' },
   { id: 'bbc',       name: 'BBC',          url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
@@ -1280,11 +1310,13 @@ export async function produceNews(snapshot) {
         .sort(newestFirst)
       : items
   };
-  const [results, stationNews, extra, teamNews] = await Promise.all([
+  const government = LOCAL_GOVERNMENT[`${query.city}, ${query.state}`.toLowerCase()];
+  const [results, stationNews, extra, teamNews, governmentItems] = await Promise.all([
     fetchRssFeeds(feeds, options),
     stations ? fetchStationNews(stations) : { local: [], national: [] },
     fetchRssFeeds([...BOARD_FEEDS, ...TEAM_SITES], { itemsPerFeed: 30 }),
     fetchTeamNews(),
+    government ? fetchGovernmentNews(government) : [],
   ]);
   // The latest few from each station, so one that posts a lot doesn't fill the list.
   const stationItems = stationNews.local.flatMap((items) => items.slice(0, 3)).sort(newestFirst).slice(0, 8);
@@ -1300,7 +1332,7 @@ export async function produceNews(snapshot) {
   results.board = {
     name: 'Board',
     items: interleave([
-      { label: 'Local', items: pickLocal(localItems, now) },
+      { label: 'Local', items: pickLocal([...localItems, ...governmentItems], now) },
       { label: 'Big news', items: pickBig([
         { name: 'Google', items: topItems },
         { name: 'NPR', items: nprItems },
