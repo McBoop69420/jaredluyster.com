@@ -4,7 +4,7 @@
 // cooldowns, last-good RSS items, MLB details) lasts as long as the isolate does, which is a
 // best-effort optimisation only; the HTTP caching lives in index.ts.
 
-import { NAMES_KENTUCKY, TABLETOP_NEWS, TEAM_FEEDS, interleave, pickBig, pickLocal, pickTeams, pickTopics } from './board-news.mjs';
+import { AI_SECURITY, NAMES_KENTUCKY, TABLETOP_NEWS, TEAM_FEEDS, interleave, pickBig, pickLocal, pickTeams, pickTopics } from './board-news.mjs';
 
 const DEFAULT_FETCH_TIMEOUT_MS = 15 * 1000;
 const DEFAULT_FETCH_HEADERS = { 'User-Agent': 'Mozilla/5.0' };
@@ -1205,10 +1205,10 @@ const BOARD_FEEDS = [
   { id: 'hill',      name: 'The Hill',     url: 'https://thehill.com/homenews/feed/' },
   { id: 'aljazeera', name: 'Al Jazeera',   url: 'https://www.aljazeera.com/xml/rss/all.xml' },
   { id: 'verge',     name: 'The Verge',    url: 'https://www.theverge.com/rss/index.xml' },
-  { id: 'engadget',  name: 'Engadget',     url: 'https://www.engadget.com/rss.xml' },
   { id: 'phys',      name: 'Phys.org',     url: 'https://phys.org/rss-feed/breaking/' },
   { id: 'ign',       name: 'IGN',          url: 'https://feeds.feedburner.com/ign/games-all' },
   { id: 'ars',       name: 'Ars Technica', url: 'https://feeds.arstechnica.com/arstechnica/index' },
+  { id: 'bleeping',  name: 'BleepingComputer', url: 'https://www.bleepingcomputer.com/feed/' },
   { id: 'eurogamer', name: 'Eurogamer',    url: 'https://www.eurogamer.net/feed/news' },
   { id: 'wargamer',  name: 'Wargamer',     url: 'https://www.wargamer.com/feed' },
 ];
@@ -1297,9 +1297,9 @@ export async function produceNews(snapshot) {
       ], now) },
       { label: 'Teams', items: pickTeams(teamNews, now, TEAM_SITES.map((site) => ({ ...site, items: extra[site.id].items }))) },
       { label: 'Tech', items: pickTopics([
-        { name: 'Ars Technica', label: 'Tech & science', items: extra.ars.items, max: 2 },
-        { name: 'The Verge', label: 'Tech', items: extra.verge.items, max: 1 },
-        { name: 'Engadget', label: 'Tech', items: extra.engadget.items, max: 1 },
+        { name: 'Ars Technica', label: 'Tech', items: extra.ars.items, max: 1, only: AI_SECURITY },
+        { name: 'The Verge', label: 'Tech', items: extra.verge.items, max: 1, only: AI_SECURITY },
+        { name: 'BleepingComputer', label: 'Tech', items: extra.bleeping.items, max: 2, only: AI_SECURITY },
         { name: 'Phys.org', label: 'Science', items: extra.phys.items, max: 1 },
         { name: 'NPR', label: 'Science', items: results.science.items, max: 1 },
         { name: 'Eurogamer', label: 'Games', items: extra.eurogamer.items, max: 2 },

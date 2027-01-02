@@ -256,6 +256,13 @@ test("board big news leaves out crime, however one outlet words it, but not wars
   assert.deepEqual(titles(big), same);
 });
 
+test("board headlines keep AI and security stories and drop consumer tech", () => {
+  const items = [story("OpenAI releases a new model", 1), story("Ransomware shuts a hospital network", 2), story("Apple patches iPhone security flaw", 3), story("Samsung shows AI smart glasses at CES", 1), story("4 accessories for adding extra USB ports", 1), story("A nicer keyboard", 1)];
+  assert.deepEqual(titles(picks.pickTopics([{ name: "Ars Technica", label: "Tech", items, max: 9, only: picks.AI_SECURITY }], NOW)),
+    ["OpenAI releases a new model", "Ransomware shuts a hospital network", "Apple patches iPhone security flaw"]);
+  assert.deepEqual(titles(picks.pickBig([{ name: "NPR", items: [story("Apple unveils a thinner iPhone"), story("Senate passes budget bill")] }], NOW)), ["Senate passes budget bill"]);
+});
+
 test("board team news mixes in other outlets, two stories a team, without their regular columns", () => {
   const items = [story("Burrow returns", 1), story("Bengals News: Tuesday links", 1), story("Bengals sign a guard", 2), story("Bengals lose a tackle", 3)];
   const got = picks.pickTeams([], NOW, [{ name: "BBC Sport", label: "Bengals", items }]);
@@ -266,11 +273,11 @@ test("Atom feeds are read, and videos are not news", async () => {
   const iso = new Date().toISOString();
   const entry = (title) => `<entry><title type="html"><![CDATA[${title}]]></title><link rel="alternate" href="https://x.example/a" /><published>${iso}</published></entry>`;
   espn.__setFetchForTests(fakeFetch([
-    ["theverge.com", () => new Response(`<feed>${entry("Wooting makes a new keyboard")}${entry("WATCH: A keyboard")}</feed>`)],
+    ["theverge.com", () => new Response(`<feed>${entry("Wooting makes a new keyboard")}${entry("Hackers steal hospital records")}${entry("WATCH: A keyboard")}</feed>`)],
     ["", () => new Response("no", { status: 500 })],
   ]));
   const news = await espn.produceNews({ query: { city: "Dayton", state: "OH", stateFull: "Ohio" } });
-  assert.deepEqual(news.board.items.filter((i) => i.source === "The Verge").map((i) => [i.label, i.title]), [["Tech", "Wooting makes a new keyboard"]]);
+  assert.deepEqual(news.board.items.filter((i) => i.source === "The Verge").map((i) => [i.label, i.title]), [["Tech", "Hackers steal hospital records"]]);
 });
 
 test("no board section shows a story over 12 hours old", () => {

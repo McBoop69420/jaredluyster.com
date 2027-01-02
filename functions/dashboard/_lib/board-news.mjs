@@ -1,5 +1,5 @@
 // Which stories the board's headlines tile shows, and in what order: useful local news, the
-// big national and world stories, the followed teams, and tech, science and games. Pure
+// big national and world stories, the followed teams, and AI, security, science and games. Pure
 // picking over items already fetched (espn-news.mjs does the fetching), so it is easy to test.
 
 const HOUR = 60 * 60 * 1000;
@@ -44,6 +44,13 @@ const CRIME = /\b(shooting|shooter|gunman|gunmen|gunfire|shot (dead|and killed)|
 
 // Not a story of its own: programs, roundups, shopping, advice, lists.
 const NOT_NEWS = /\b(news brief|newsletter|podcast|deals?|discounts?|coupons?|gift guide|best price|tips for|simple ways|how to|what to know|what to expect|here's (what|how|why)|things to|to watch in|in memoriam|top picks|our picks|best .*(20\d\d|ever)|top \d+|\d+ best|the best|review|ranking|ranked|quiz|crossword|sweepstakes|charity drive|from the archives|release schedule|explained|cards to buy)\b|\. And, |\?$|^(commentary|column|watch|watch live|video|photos|in pictures|opinion|feature|replay|exclusive discounts)\b.{0,12}:|\$\d+ off|low price/i;
+
+// The only tech stories wanted are about AI and cybersecurity.
+export const AI_SECURITY = /\b(AI|A\.I\.|artificial intelligence|chatbots?|OpenAI|ChatGPT|Anthropic|LLMs?|deepfakes?|cyber\w*|hack(s|ed|ers?|ing)?|data breach\w*|malware|ransomware|phishing|spyware|botnets?|zero[- ]days?|vulnerabilit\w*|security (flaws?|holes?|bugs?)|flaws?|exploit\w*|backdoor\w*|infostealer\w*|encryption)\b/i;
+// Gadgets and the like never go up, in any section, unless the story is about their security.
+const CONSUMER_TECH = /\b(iphones?|ipads?|ios \d+|android|smartphones?|galaxy (s|z|a|watch|buds|tab)\w*|pixel \d\w*|laptops?|macbooks?|headphones?|earbuds?|airpods|smartwatch\w*|apple watch|smart (glasses|home|speakers?|rings?|tvs?)|gadgets?|accessor(y|ies)|usb|chargers?|power banks?|robot vacuums?|e-?readers?|kindle|CES)\b/i;
+const SECURITY = /\b(cyber\w*|hack\w*|breach\w*|malware|ransomware|phishing|spyware|vulnerabilit\w*|flaws?|zero[- ]days?|security)\b/i;
+const consumerTech = (title) => CONSUMER_TECH.test(title) && !SECURITY.test(title);
 
 const STOP_WORDS = new Set(('a an and are as at be been but by for from had has have he her his how in into is it its more new '
   + 'no not now of off on or our out over said say says she than that the their them they this to up us was we were what when '
@@ -97,7 +104,7 @@ export function pickBig(outlets, now, limit = 5) {
   for (const { name, items } of outlets) {
     for (const raw of items) {
       const item = { ...raw, title: cleanTitle(raw), source: raw.source && name === 'Google' ? raw.source : name };
-      if (!recent(item, now) || NOT_NEWS.test(item.title)) continue;
+      if (!recent(item, now) || NOT_NEWS.test(item.title) || consumerTech(item.title)) continue;
       const own = words(item.title);
       const group = groups.find((g) => [...own].filter((word) => g.words.has(word)).length >= 2);
       if (group) {
@@ -159,7 +166,7 @@ export function pickTopics(sources, now, limit = 8) {
   const picked = sources.flatMap(({ name, label, items, max, only }) => items
     .map((item) => ({ ...item, title: cleanTitle(item), source: name, label }))
     // The gaming sites write some very long headlines; they'd be small type on the board.
-    .filter((item) => recent(item, now) && item.title.length <= 110 && !NOT_NEWS.test(item.title))
+    .filter((item) => recent(item, now) && item.title.length <= 110 && !NOT_NEWS.test(item.title) && !consumerTech(item.title))
     .filter((item) => !EXPLAINER.test(item.title) && (!only || only.test(item.title)))
     .sort(newest)
     .slice(0, max));
